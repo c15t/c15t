@@ -54,6 +54,7 @@ const languageModules: Record<OtherLanguage, () => LanguageModule> = {
 	nb: () => import('@c15t/translations/nb'),
 	nl: () => import('@c15t/translations/nl'),
 	nn: () => import('@c15t/translations/nn'),
+	or: () => import('@c15t/translations/or'),
 	pa: () => import('@c15t/translations/pa'),
 	pl: () => import('@c15t/translations/pl'),
 	pt: () => import('@c15t/translations/pt'),

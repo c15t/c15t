@@ -221,6 +221,11 @@
 			"import": "./dist/languages/nn.js",
 			"default": "./dist/languages/nn.js"
 		},
+		"./or": {
+			"types": "./dist-types/languages/or.d.ts",
+			"import": "./dist/languages/or.js",
+			"default": "./dist/languages/or.js"
+		},
 		"./pa": {
 			"types": "./dist-types/languages/pa.d.ts",
 			"import": "./dist/languages/pa.js",
