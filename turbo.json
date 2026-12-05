@@ -705,7 +705,7 @@
 			"cache": false,
 			"inputs": ["**"],
 			"outputs": [],
-			"tags": ["ci", "ci:cpus:4"]
+			"tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
 		}
 	}
 }
