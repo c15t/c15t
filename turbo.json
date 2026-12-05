@@ -699,10 +699,10 @@
 		"//#lint:repo": {
 			"inputs": ["**"],
 			"outputs": [],
-			"tags": ["ci"]
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"//#test:scripts": {
-			"dependsOn": ["transit"],
+			"cache": false,
 			"inputs": ["**"],
 			"outputs": [],
 			"tags": ["ci", "ci:cpus:4"]
