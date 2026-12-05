@@ -42,6 +42,43 @@ npm publishing stays on GitHub's `ubuntu-latest`, because npm trusted publishing
 accepts only GitHub-hosted runners. macOS jobs and Pullfrog stay on GitHub's
 runners too.
 
+## Vercel CI
+
+Vercel CI runs package types, test types and package tests on every push. It
+picks the tasks tagged `ci` in `turbo.json`, skips the ones the push does not
+affect or that Vercel Remote Cache already has, and runs each remaining task on
+its own Linux machine with 4 CPUs (`ci:cpus:4`). It builds the packages those
+tasks depend on in the same run.
+
+Each task gets only the outputs of the tasks it depends on, not a shared build
+of the whole graph. A test that imports another package's source by relative
+path must depend on that package's build when the source needs generated files
+such as `src/version.ts`; `@c15t/dev-tools#test` depends on `@c15t/iab#build`
+for this reason.
+
+Vercel CI runs every task on one Node release (26.14 in runs so far), so
+`ci.yml` keeps its Node 22, 24 and 26 legs. These still run only in GitHub
+Actions:
+
+- Tests that need Chromium: `react`, `nextjs`, `tanstack-start`, `browser`
+  and `integrations`. Each opts out with `"tags": ["!ci"]` in its package
+  `turbo.json`, except `integrations`, whose root `@c15t/integrations#test`
+  entry has no `ci` tag.
+- Database tests in `backend`, and example acceptance.
+- Lint, formatting, repository tooling tests and docs generation. These check
+  the whole repository from root scripts, which are not Turbo tasks yet.
+- Browser groups, bundle and runtime comparisons, releases, scheduled runs and
+  macOS jobs.
+
+The root `vercel.json` sets `ci.bootstrapping.installCommand` to install with
+Bun 1.3.11, matching `packageManager`. Without it, Vercel CI installs with the
+newest Bun, which rejects this lockfile. Tasks still run with the Bun 1 release
+on the image.
+
+Read runs with `vercel ci list`, `vercel ci inspect <run>` and
+`vercel ci logs <run> --failed`, adding `--scope inth`. Fork pull requests wait
+until a team member approves the run in the Vercel dashboard.
+
 ## Selection and local commands
 
 ### Native frontend CLI commands
