@@ -304,6 +304,22 @@ describe('release validation', () => {
 		);
 	});
 
+	it('waits for Vercel CI in releases and full validation', () => {
+		for (const name of ['release', 'validation']) {
+			expect(readWorkflow(name), name).toMatchObject({
+				jobs: {
+					vercel_ci: {
+						permissions: { statuses: 'read' },
+						uses: './.github/workflows/wait-for-vercel-ci.yml',
+					},
+				},
+			});
+		}
+		expect(readWorkflow('wait-for-vercel-ci')).toMatchObject({
+			on: { workflow_call: null },
+		});
+	});
+
 	it('runs full canary comparisons separately on push, nightly, and manually', () => {
 		expect(readWorkflow('benchmark-regression')).toMatchObject({
 			jobs: {
