@@ -702,6 +702,7 @@
 			"tags": ["ci"]
 		},
 		"//#test:scripts": {
+			"dependsOn": ["transit"],
 			"inputs": ["**"],
 			"outputs": [],
 			"tags": ["ci", "ci:cpus:4"]
