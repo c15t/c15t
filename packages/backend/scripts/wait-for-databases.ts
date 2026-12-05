@@ -7,7 +7,6 @@
 
 const checks = [
 	{
-		name: 'Postgres',
 		command: [
 			'docker',
 			'exec',
@@ -18,11 +17,11 @@ const checks = [
 			'-U',
 			'postgres',
 		],
+		name: 'Postgres',
 	},
 	{
 		// MySQL's first-boot server skips TCP, so a TCP ping only answers once
 		// the real server is up.
-		name: 'MySQL',
 		command: [
 			'docker',
 			'exec',
@@ -35,6 +34,7 @@ const checks = [
 			'-pc15t',
 			'--silent',
 		],
+		name: 'MySQL',
 	},
 ];
 
