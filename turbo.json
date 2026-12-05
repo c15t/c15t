@@ -646,7 +646,8 @@
 				"$TURBO_ROOT$/scripts/rewrite-package-doc-links.ts",
 				"package.json"
 			],
-			"outputs": ["docs/**", "AGENTS.md", "SKILL.md"]
+			"outputs": ["docs/**", "AGENTS.md", "SKILL.md"],
+			"tags": ["ci"]
 		},
 		"check-types:test": {
 			"dependsOn": ["build", "^build"],
@@ -689,6 +690,22 @@
 			"dependsOn": ["build", "^build", "transit"],
 			"outputs": [],
 			"tags": ["ci", "ci:cpus:4"]
+		},
+		"//#fmt:check": {
+			"inputs": ["**"],
+			"outputs": [],
+			"tags": ["ci"]
+		},
+		"//#lint:repo": {
+			"inputs": ["**"],
+			"outputs": [],
+			"tags": ["ci", "ci:cpus:4"]
+		},
+		"//#test:scripts": {
+			"cache": false,
+			"inputs": ["**"],
+			"outputs": [],
+			"tags": ["ci", "ci:cpus:4", "ci:os:ubuntu"]
 		}
 	}
 }

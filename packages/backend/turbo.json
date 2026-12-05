@@ -2,9 +2,23 @@
 	"$schema": "https://turborepo.dev/schema.v2.json",
 	"extends": ["//"],
 	"tasks": {
-		// Needs Postgres and MySQL. GitHub Actions runs these tests with database services.
+		// Vercel CI runs test:databases instead, which adds Postgres and MySQL.
 		"test": {
 			"tags": ["!ci"]
+		},
+		"test:databases": {
+			"dependsOn": ["build", "^build", "transit"],
+			"with": ["db:postgres", "db:mysql"],
+			"outputs": ["coverage/**"],
+			"tags": ["ci", "ci:cpus:8"]
+		},
+		"db:postgres": {
+			"cache": false,
+			"persistent": true
+		},
+		"db:mysql": {
+			"cache": false,
+			"persistent": true
 		}
 	}
 }

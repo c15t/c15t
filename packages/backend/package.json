@@ -82,11 +82,14 @@
 	"scripts": {
 		"build": "rslib build && bun ../../scripts/normalize-dist-types.mjs",
 		"check-types": "bun prebuild && tsc --noEmit",
+		"db:mysql": "docker rm -f c15t-ci-mysql >/dev/null 2>&1; docker run --rm --name c15t-ci-mysql -p 127.0.0.1:3399:3306 -e MYSQL_ROOT_PASSWORD=c15t -e MYSQL_DATABASE=c15t mysql:8@sha256:b3b90af2a6552ae30c266fdb7d5dd55f3afb72404bb78d37fe8a23eb857fd3fb",
+		"db:postgres": "docker rm -f c15t-ci-postgres >/dev/null 2>&1; docker run --rm --name c15t-ci-postgres -p 127.0.0.1:5499:5432 -e POSTGRES_PASSWORD=c15t -e POSTGRES_DB=c15t postgres:16@sha256:33f923b05f64ca54ac4401c01126a6b92afe839a0aa0a52bc5aeb5cc958e5f20",
 		"dev": "sh -c 'rslib build --no-dts --no-clean && rslib build --watch --no-dts --no-clean'",
 		"fmt": "bun oxfmt .",
 		"lint": "bun oxlint ./src",
 		"prebuild": "genversion --esm --semi src/version.ts",
 		"test": "vitest run --passWithNoTests",
+		"test:databases": "bun scripts/wait-for-databases.ts && C15T_TEST_PG_URL=postgres://postgres:c15t@127.0.0.1:5499/c15t C15T_TEST_MYSQL_URL=mysql://root:c15t@127.0.0.1:3399/c15t vitest run",
 		"test:watch": "vitest"
 	},
 	"dependencies": {

@@ -1,0 +1,18 @@
+{
+	"$schema": "https://turborepo.dev/schema.v2.json",
+	"extends": ["//"],
+	"tasks": {
+		// Vercel CI runs Vitest browser mode through test:chromium, which uses
+		// the Playwright image because Vercel CI's task images lack browser
+		// libraries.
+		"test:chromium": {
+			"dependsOn": ["build", "^build", "transit"],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/scripts/run-in-playwright-image.ts"
+			],
+			"outputs": ["coverage/**"],
+			"tags": ["ci", "ci:cpus:8"]
+		}
+	}
+}
