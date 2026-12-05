@@ -49,7 +49,8 @@ Vercel CI runs on every push. It picks the tasks tagged `ci` in `turbo.json`,
 skips the ones the push does not affect or that Vercel Remote Cache already
 has, and runs each remaining task on its own Linux machine. It builds the
 packages those tasks depend on in the same run. It reports one `Vercel CI`
-commit status, and `release.yml` waits for that status before publishing.
+commit status. `release.yml` and the nightly `validation.yml` wait for that
+status through `wait-for-vercel-ci.yml`.
 
 | Task | What it checks | Machine |
 | --- | --- | --- |
@@ -74,7 +75,9 @@ task images have no browser libraries. Locally, run `test` as before.
 `test:databases` starts `db:postgres` and `db:mysql` beside the tests with
 Turbo's `with`, waits until both accept connections, then runs Vitest with
 `C15T_TEST_PG_URL` and `C15T_TEST_MYSQL_URL` set. It needs Docker, so it is a
-separate task and `bun run test` stays Docker-free.
+separate task and `bun run test` stays Docker-free. Both containers listen on
+`127.0.0.1` only. Run locally, the MySQL container can outlive the task; the
+next run removes it before starting.
 
 Each task gets only the outputs of the tasks it depends on, not a shared build
 of the whole graph. A test that imports another package's source by relative
