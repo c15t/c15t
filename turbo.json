@@ -682,7 +682,7 @@
 			"tags": ["ci", "ci:cpus:4"]
 		},
 		"@c15t/dev-tools#test": {
-			"dependsOn": ["build", "^build", "transit"],
+			"dependsOn": ["build", "^build", "transit", "@c15t/iab#build"],
 			"outputs": [],
 			"tags": ["ci", "ci:cpus:4"]
 		},
