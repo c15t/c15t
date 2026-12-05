@@ -9,7 +9,7 @@
 			"tags": ["!ci"]
 		},
 		"test:chromium": {
-			"dependsOn": ["build", "^build", "transit"],
+			"dependsOn": ["build", "^build", "transit", "@c15t/integrations#build"],
 			"outputs": ["coverage/**"],
 			"tags": ["ci", "ci:cpus:8"]
 		}
