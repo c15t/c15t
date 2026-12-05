@@ -47,9 +47,41 @@ jobs:
       # failed or is still running stays in range.
       release_affected: ${{ github.ref == 'refs/heads/canary' || startsWith(github.event.head_commit.message, 'Version Packages') }}
 
+  # Package types, package tests on Node 26, database tests, browser-mode
+  # tests, lint, formatting and docs generation run on Vercel CI, which
+  # reports a `Vercel CI` commit status. A success covers every tagged task
+  # for this tree: tasks Vercel CI skips were restored from earlier successful
+  # runs.
+  vercel_ci:
+    name: Vercel CI
+    if: github.repository == 'c15t/c15t' && !(github.event_name == 'workflow_dispatch' && inputs.skip_tests)
+    permissions:
+      statuses: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 95
+    steps:
+      - name: Wait for the Vercel CI status
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 1 540); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status" \
+              --jq '[.statuses[] | select(.context == "Vercel CI")][0].state // "missing"')
+            case "$state" in
+              success) exit 0 ;;
+              failure | error)
+                echo "::error::Vercel CI reported $state for $GITHUB_SHA."
+                exit 1
+                ;;
+            esac
+            sleep 10
+          done
+          echo "::error::Vercel CI did not report on $GITHUB_SHA within 90 minutes."
+          exit 1
+
   publish:
     name: Release ${{ github.ref == 'refs/heads/canary' && 'Canary' || '' }}
-    needs: checks
+    needs: [checks, vercel_ci]
     # Only one release per branch publishes at a time.
     concurrency:
       group: release-${{ github.ref }}
@@ -62,7 +94,7 @@ jobs:
       id-token: write # Required for OIDC trusted publishing with npm (bypasses 2FA requirement)
 
     if: >-
-      !cancelled() && github.repository == 'c15t/c15t' && (needs.checks.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.skip_tests && needs.checks.result == 'skipped'))
+      !cancelled() && github.repository == 'c15t/c15t' && ((needs.checks.result == 'success' && needs.vercel_ci.result == 'success') || (github.event_name == 'workflow_dispatch' && inputs.skip_tests && needs.checks.result == 'skipped' && needs.vercel_ci.result == 'skipped'))
     steps:
       - name: Check out code
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
