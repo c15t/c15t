@@ -1,0 +1,10 @@
+{
+	"$schema": "https://turborepo.dev/schema.v2.json",
+	"extends": ["//"],
+	"tasks": {
+		// Vitest browser mode needs Chromium, which Vercel CI does not provide yet. GitHub Actions runs these tests.
+		"test": {
+			"tags": ["!ci"]
+		}
+	}
+}
