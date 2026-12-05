@@ -1,0 +1,10 @@
+{
+	"$schema": "https://turborepo.dev/schema.v2.json",
+	"extends": ["//"],
+	"tasks": {
+		// Example acceptance runs in the GitHub Actions browser groups.
+		"test": {
+			"tags": ["!ci"]
+		}
+	}
+}

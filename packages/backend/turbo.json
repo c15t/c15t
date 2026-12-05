@@ -1,0 +1,10 @@
+{
+	"$schema": "https://turborepo.dev/schema.v2.json",
+	"extends": ["//"],
+	"tasks": {
+		// Needs Postgres and MySQL. GitHub Actions runs these tests with database services.
+		"test": {
+			"tags": ["!ci"]
+		}
+	}
+}

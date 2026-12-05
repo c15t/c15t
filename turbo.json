@@ -1,5 +1,6 @@
 {
 	"$schema": "https://turborepo.dev/schema.v2.json",
+	"agentGuidance": false,
 	"concurrency": "20",
 	"ui": "tui",
 	"tasks": {
@@ -248,7 +249,8 @@
 			"dependsOn": ["transit"]
 		},
 		"check-types": {
-			"dependsOn": ["build", "^build"]
+			"dependsOn": ["build", "^build"],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"dev": {
 			"cache": false,
@@ -502,25 +504,32 @@
 				"coverage/coverage-final.json",
 				"coverage/html/**"
 			],
-			"env": ["C15T_TEST_PG_URL", "C15T_TEST_MYSQL_URL"]
+			"env": ["C15T_TEST_PG_URL", "C15T_TEST_MYSQL_URL"],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"@c15t/next-compat-15-app#check-types": {
-			"dependsOn": []
+			"dependsOn": [],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"@c15t/next-compat-15-pages#check-types": {
-			"dependsOn": []
+			"dependsOn": [],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"@c15t/next-compat-16-app#check-types": {
-			"dependsOn": []
+			"dependsOn": [],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"@c15t/next-compat-16-cache-components#check-types": {
-			"dependsOn": []
+			"dependsOn": [],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"@c15t/next-compat-16-pages#check-types": {
-			"dependsOn": []
+			"dependsOn": [],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"@c15t/next-compat-16-static-export#check-types": {
-			"dependsOn": []
+			"dependsOn": [],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"test:compat": {
 			"cache": false,
@@ -573,7 +582,8 @@
 		},
 		"c15t#test": {
 			"dependsOn": ["build", "^build", "transit"],
-			"outputs": []
+			"outputs": [],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"@c15t/consent-observers#test": {
 			"dependsOn": ["build", "^build", "transit"],
@@ -581,7 +591,8 @@
 				"$TURBO_DEFAULT$",
 				"$TURBO_ROOT$/internals/next-compat/shared/scripts/pack.ts"
 			],
-			"outputs": []
+			"outputs": [],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"@c15t/integrations#test": {
 			"dependsOn": ["build", "^build", "transit"],
@@ -593,7 +604,8 @@
 		},
 		"@c15t/scripts#test": {
 			"dependsOn": ["build", "^build", "transit"],
-			"outputs": []
+			"outputs": [],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"transit": {
 			"dependsOn": ["^transit"],
@@ -643,11 +655,13 @@
 			"outputs": ["docs/**", "AGENTS.md", "SKILL.md"]
 		},
 		"check-types:test": {
-			"dependsOn": ["build", "^build"]
+			"dependsOn": ["build", "^build"],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"@c15t/next-bundle-bench#test": {
 			"dependsOn": ["^build", "transit"],
-			"outputs": []
+			"outputs": [],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"@c15t/backend-bench#build": {
 			"dependsOn": ["^build"],
@@ -659,23 +673,28 @@
 		},
 		"@c15t/conformance#test": {
 			"dependsOn": ["build", "^build", "transit"],
-			"outputs": []
+			"outputs": [],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"@c15t/parity-runner#test": {
 			"dependsOn": ["build", "^build", "transit"],
-			"outputs": []
+			"outputs": [],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"@c15t/dev-tools#test": {
 			"dependsOn": ["build", "^build", "transit"],
-			"outputs": []
+			"outputs": [],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"@c15t/benchmarking#test": {
 			"dependsOn": ["build", "^build", "transit"],
-			"outputs": []
+			"outputs": [],
+			"tags": ["ci", "ci:cpus:4"]
 		},
 		"@c15t/playground#test": {
 			"dependsOn": ["build", "^build", "transit"],
-			"outputs": []
+			"outputs": [],
+			"tags": ["ci", "ci:cpus:4"]
 		}
 	}
 }
