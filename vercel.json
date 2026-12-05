@@ -7,6 +7,12 @@
 		},
 		"tasks": [
 			{
+				"name": "transit",
+				"env": {
+					"C15T_CI_NODE": { "constant": { "value": "26" } }
+				}
+			},
+			{
 				"name": "test",
 				"env": {
 					"C15T_CI_NODE": { "constant": { "value": "26" } }
