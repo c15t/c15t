@@ -65,8 +65,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for _ in $(seq 1 540); do
-            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status" \
-              --jq '[.statuses[] | select(.context == "Vercel CI")][0].state // "missing"')
+            # A failed API call is retried on the next poll, not fatal.
+            if ! state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status" \
+              --jq '[.statuses[] | select(.context == "Vercel CI")][0].state // "missing"'); then
+              state=unavailable
+            fi
             case "$state" in
               success) exit 0 ;;
               failure | error)

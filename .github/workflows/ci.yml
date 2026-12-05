@@ -47,7 +47,6 @@ jobs:
     outputs:
       build: ${{ steps.plan.outputs.build }}
       packageChecks: ${{ steps.plan.outputs.packageChecks }}
-      backend: ${{ steps.plan.outputs.backend }}
       integrations: ${{ steps.plan.outputs.integrations }}
       testBrowsers: ${{ steps.plan.outputs.testBrowsers }}
       bundle: ${{ steps.plan.outputs.bundle }}
