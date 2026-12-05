@@ -17,11 +17,12 @@ benchmark should reuse an existing group unless it proves a different contract.
 | Consumer bundles | Initial/deferred JS, CSS, compressed sizes, import boundaries and tarballs | Per-package Rsdoctor comments |
 | Runtime comparisons | Public operation costs, policy resolution, script lifecycle; full browser metrics in separate canary runs and full validation | Routine microbench runs |
 
-Package tests and browser groups run on Node 22, 24 and 26. Coverage and the
-Turbo cache save run on the Node 24 leg only. Type checks run once, on Node 24,
-in their own job beside the test legs. Each leg sets
-`C15T_CI_NODE`, which the `transit` task hashes, so a cached test result from
-one Node version never passes another.
+Repository checks, package types, database behavior, browser-mode package
+tests and package tests on Node 26 run on Vercel CI (see below). In GitHub
+Actions, package tests run on Node 22 and 24, and browser groups on Node 22, 24
+and 26. Coverage and the Turbo cache save run on the Node 24 leg only. Each leg
+sets `C15T_CI_NODE`, which the `transit` task hashes, so a cached test result
+from one Node version never passes another.
 
 ## Runners
 
@@ -44,20 +45,46 @@ runners too.
 
 ## Vercel CI
 
-Vercel CI runs package types, test types and package tests on every push. It
-picks the tasks tagged `ci` in `turbo.json`, skips the ones the push does not
-affect or that Vercel Remote Cache already has, and runs each remaining task on
-its own Linux machine with 4 CPUs (`ci:cpus:4`). It builds the packages those
-tasks depend on in the same run.
+Vercel CI runs on every push. It picks the tasks tagged `ci` in `turbo.json`,
+skips the ones the push does not affect or that Vercel Remote Cache already
+has, and runs each remaining task on its own Linux machine. It builds the
+packages those tasks depend on in the same run. It reports one `Vercel CI`
+commit status, and `release.yml` waits for that status before publishing.
+
+| Task | What it checks | Machine |
+| --- | --- | --- |
+| `//#lint:repo`, `//#fmt:check` | Oxlint and Oxfmt over the repository | 4 CPUs (lint), 2 CPUs |
+| `//#test:scripts` | Repository tooling tests | 4 CPUs, Ubuntu image |
+| `build:docs` | Generated package docs | 2 CPUs |
+| `check-types`, `check-types:test` | Package and test types | 4 CPUs |
+| `test` | Package tests on Node 26 | 4 CPUs |
+| `test:chromium` | Vitest browser mode in `react`, `nextjs`, `tanstack-start`, `browser` and `integrations` | 8 CPUs |
+| `@c15t/backend#test:databases` | Backend tests against Postgres 16 and MySQL 8 | 8 CPUs |
+
+Root tasks use `inputs: ["**"]`, so Turbo's affected selection runs them for a
+change anywhere. Oxlint's JS plugins reserve more memory than a 4 GB machine
+allows, so `lint:repo` gets 4 CPUs (8 GB). The Amazon Linux image has no `ps`,
+which the tooling tests need, so `test:scripts` runs on the Ubuntu image.
+
+`test:chromium` runs Vitest through `scripts/run-in-playwright-image.ts`, which
+starts the `mcr.microsoft.com/playwright` image for the Playwright version the
+package resolves, with the repository mounted at the same path. Vercel CI's
+task images have no browser libraries. Locally, run `test` as before.
+
+`test:databases` starts `db:postgres` and `db:mysql` beside the tests with
+Turbo's `with`, waits until both accept connections, then runs Vitest with
+`C15T_TEST_PG_URL` and `C15T_TEST_MYSQL_URL` set. It needs Docker, so it is a
+separate task and `bun run test` stays Docker-free.
 
 Each task gets only the outputs of the tasks it depends on, not a shared build
 of the whole graph. A test that imports another package's source by relative
 path must depend on that package's build when the source needs generated files
 such as `src/version.ts` or a `dist/` entry behind a `#` import. For this
-reason `@c15t/dev-tools#test` depends on `@c15t/iab#build`, and the Vue and
-Svelte tasks depend on `@c15t/integrations#build`. Files a build generates
-inside `src/`, such as `routeTree.gen.ts`, must be listed in that build's
-`outputs`, or a cache hit leaves them missing.
+reason `@c15t/dev-tools#test` depends on `@c15t/iab#build`, and the Vue,
+Svelte, React, Next.js and TanStack Start tests depend on
+`@c15t/integrations#build`. Files a build generates inside `src/`, such as
+`routeTree.gen.ts`, must be listed in that build's `outputs`, or a cache hit
+leaves them missing.
 
 Turbo selects a tagged task even when the package has no script for it, and
 still runs that empty task's `build` dependency. Packages without test or type
@@ -65,29 +92,21 @@ scripts, such as the Storybooks and benchmark apps, therefore build in a full
 run, then come from Remote Cache. A package whose build cannot run on its own
 opts out with `!ci`, as `next-16-static-export` does.
 
-Vercel CI runs every task on one Node release (26.14 in runs so far), so
-`ci.yml` keeps its Node 22, 24 and 26 legs. Vercel CI test results are not
-keyed by Node version: setting `C15T_CI_NODE` as a `vercel.json` constant did
-not change which tasks Vercel CI restored from cache, and `vercel ci rerun`
-has no option to skip the cache. If the image moves to a new Node major, a
-cached result from the old one can still pass until a change to the package
-invalidates it. These still run only in GitHub
-Actions:
-
-- Tests that need Chromium: `react`, `nextjs`, `tanstack-start`, `browser`
-  and `integrations`. Each opts out with `"tags": ["!ci"]` in its package
-  `turbo.json`, except `integrations`, whose root `@c15t/integrations#test`
-  entry has no `ci` tag.
-- Database tests in `backend`, and example acceptance.
-- Lint, formatting, repository tooling tests and docs generation. These check
-  the whole repository from root scripts, which are not Turbo tasks yet.
-- Browser groups, bundle and runtime comparisons, releases, scheduled runs and
-  macOS jobs.
+Vercel CI runs every task on one Node release (26.14 in runs so far). Its test
+results are not keyed by Node version: setting `C15T_CI_NODE` as a
+`vercel.json` constant did not change which tasks Vercel CI restored from
+cache, and `vercel ci rerun` has no option to skip the cache. If the image
+moves to a new Node major, a cached result from the old one can still pass
+until a change to the package invalidates it.
 
 The root `vercel.json` sets `ci.bootstrapping.installCommand` to install with
 Bun 1.3.11, matching `packageManager`. Without it, Vercel CI installs with the
 newest Bun, which rejects this lockfile. Tasks still run with the Bun 1 release
 on the image.
+
+GitHub Actions keeps what Vercel CI cannot run: package tests on Node 22 and
+24, browser groups, bundle and runtime comparisons, the CLI native suite,
+releases, previews, scheduled runs and macOS jobs.
 
 Read runs with `vercel ci list`, `vercel ci inspect <run>` and
 `vercel ci logs <run> --failed`, adding `--scope inth`. Fork pull requests wait
@@ -195,8 +214,8 @@ On `canary`, release checks compare with the last successful ancestor run of
 `release.yml`. `main` runs full checks, except for a commit whose message starts
 with `Version Packages`, which selects the same way. The workflow does not check
 where that commit came from; it is normally a merged version PR, whose parent
-has already passed release checks, so publishing waits only for repository
-checks (lint, formatting, tooling tests and docs) and builds. Failed and
+has already passed release checks, so publishing waits only for Vercel CI and
+builds. Failed and
 superseded pushes stay in that range until a later run validates them. Missing
 history, API errors, and unreadable revisions fall back to full checks. Release
 selection ignores workspace-version-only changes in `bun.lock`. Publish-lock

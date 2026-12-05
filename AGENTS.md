@@ -127,26 +127,30 @@ When adding or changing user-facing package behavior:
 ## CI on pull requests
 
 Vercel CI runs on every push. It runs the Turborepo tasks tagged `ci` in
-`turbo.json` (`check-types`, `check-types:test` and `test`) for affected
-packages, plus the builds they depend on. Each task gets only its own
+`turbo.json` for affected packages, plus the builds they depend on: repository
+lint, formatting, tooling tests and docs generation (root `//#` tasks), package
+types, package tests on Node 26, Vitest browser mode (`test:chromium`, inside
+the Playwright image) and the backend database tests (`test:databases`, with
+Postgres and MySQL in Docker). It reports a `Vercel CI` commit status, and
+`release.yml` waits for it before publishing. Each task gets only its own
 dependencies' outputs, so a test that imports another package's source must
-depend on that package's build in `turbo.json`. A package whose tests need
-Chromium or a database opts out with `"tags": ["!ci"]` in its own `turbo.json`,
-and GitHub Actions keeps running those tests. Tag a new task with `ci` only when
-it needs no secrets, browsers or services. `vercel.json` pins the Bun release
-that installs dependencies; tasks run with the Bun 1 release on the Vercel CI
-image. Debug runs with `vercel ci inspect`, `vercel ci logs --failed` and
-`vercel ci rerun` (`--scope inth`).
+depend on that package's build in `turbo.json`. Tag a new task with `ci` only
+when it needs no secrets. `vercel.json` pins the Bun release that installs
+dependencies; tasks run with the Bun 1 release on the Vercel CI image. Debug
+runs with `vercel ci inspect`, `vercel ci logs --failed` and `vercel ci rerun`
+(`--scope inth`). See [.github/CI.md](.github/CI.md) for task sizing and
+images.
 
-`ci.yml` selects checks from changed files and the workspace dependency graph.
-Docs-only PRs run lint, formatting, repository tests and docs generation.
+`ci.yml` keeps what Vercel CI cannot run: package tests on Node 22 and 24,
+browser groups, and bundle and runtime comparisons. It selects checks from
+changed files and the workspace dependency graph.
 Runtime changes select affected packages and their dependents; lockfile, root
 configuration and unknown inputs select the full graph. Package code builds
 once and downstream jobs restore its outputs and Turbo cache from `ci-build`.
 Docs generation is a separate `build:docs` task. Root `build` and release
 commands include both tasks.
 
-Package tests, test-type checks, database tests and browser integration groups
+Package tests and browser integration groups
 report through Actions summaries and artifacts. Coverage reports show changed
 instrumented lines and branches. Bundle and runtime comparisons fail on
 missing measurements. These workflows do not post PR comments. Superseded PR
