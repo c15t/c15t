@@ -53,8 +53,17 @@ tasks depend on in the same run.
 Each task gets only the outputs of the tasks it depends on, not a shared build
 of the whole graph. A test that imports another package's source by relative
 path must depend on that package's build when the source needs generated files
-such as `src/version.ts`; `@c15t/dev-tools#test` depends on `@c15t/iab#build`
-for this reason.
+such as `src/version.ts` or a `dist/` entry behind a `#` import. For this
+reason `@c15t/dev-tools#test` depends on `@c15t/iab#build`, and the Vue and
+Svelte tasks depend on `@c15t/integrations#build`. Files a build generates
+inside `src/`, such as `routeTree.gen.ts`, must be listed in that build's
+`outputs`, or a cache hit leaves them missing.
+
+Turbo selects a tagged task even when the package has no script for it, and
+still runs that empty task's `build` dependency. Packages without test or type
+scripts, such as the Storybooks and benchmark apps, therefore build in a full
+run, then come from Remote Cache. A package whose build cannot run on its own
+opts out with `!ci`, as `next-16-static-export` does.
 
 Vercel CI runs every task on one Node release (26.14 in runs so far), so
 `ci.yml` keeps its Node 22, 24 and 26 legs. These still run only in GitHub
