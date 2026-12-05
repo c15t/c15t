@@ -7,6 +7,10 @@
 		// libraries.
 		"test:chromium": {
 			"dependsOn": ["build", "^build", "transit"],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/scripts/run-in-playwright-image.ts"
+			],
 			"outputs": ["coverage/**"],
 			"tags": ["ci", "ci:cpus:8"]
 		}
