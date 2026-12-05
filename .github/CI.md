@@ -66,7 +66,10 @@ run, then come from Remote Cache. A package whose build cannot run on its own
 opts out with `!ci`, as `next-16-static-export` does.
 
 Vercel CI runs every task on one Node release (26.14 in runs so far), so
-`ci.yml` keeps its Node 22, 24 and 26 legs. These still run only in GitHub
+`ci.yml` keeps its Node 22, 24 and 26 legs. `vercel.json` sets
+`C15T_CI_NODE` to `26` for test tasks, so their cached results stay keyed by
+Node major as they are in GitHub Actions. Update it when the Node major in the
+Vercel CI logs changes. These still run only in GitHub
 Actions:
 
 - Tests that need Chromium: `react`, `nextjs`, `tanstack-start`, `browser`
