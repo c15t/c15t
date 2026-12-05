@@ -190,7 +190,7 @@
 				"!README.md",
 				"!readme.json"
 			],
-			"outputs": ["dist/**"],
+			"outputs": ["dist/**", "src/routeTree.gen.ts"],
 			"env": ["VERCEL", "VITE_C15T_BACKEND_URL"]
 		},
 		"@c15t/benchmarking#build": {
@@ -508,28 +508,22 @@
 			"tags": ["ci", "ci:cpus:4"]
 		},
 		"@c15t/next-compat-15-app#check-types": {
-			"dependsOn": [],
-			"tags": ["ci", "ci:cpus:4"]
+			"dependsOn": []
 		},
 		"@c15t/next-compat-15-pages#check-types": {
-			"dependsOn": [],
-			"tags": ["ci", "ci:cpus:4"]
+			"dependsOn": []
 		},
 		"@c15t/next-compat-16-app#check-types": {
-			"dependsOn": [],
-			"tags": ["ci", "ci:cpus:4"]
+			"dependsOn": []
 		},
 		"@c15t/next-compat-16-cache-components#check-types": {
-			"dependsOn": [],
-			"tags": ["ci", "ci:cpus:4"]
+			"dependsOn": []
 		},
 		"@c15t/next-compat-16-pages#check-types": {
-			"dependsOn": [],
-			"tags": ["ci", "ci:cpus:4"]
+			"dependsOn": []
 		},
 		"@c15t/next-compat-16-static-export#check-types": {
-			"dependsOn": [],
-			"tags": ["ci", "ci:cpus:4"]
+			"dependsOn": []
 		},
 		"test:compat": {
 			"cache": false,
