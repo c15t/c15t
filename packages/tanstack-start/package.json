@@ -132,6 +132,7 @@
 		"prebuild": "genversion --esm --semi src/version.ts",
 		"prepack": "bun run build:docs && bun ../../scripts/verify-package-artifacts.ts",
 		"test": "bun prebuild && vitest run --passWithNoTests",
+		"test:chromium": "bun prebuild && bun ../../scripts/run-in-playwright-image.ts vitest run --passWithNoTests",
 		"test:watch": "bun prebuild && vitest --passWithNoTests"
 	},
 	"dependencies": {
