@@ -1,0 +1,11 @@
+{
+	"name": "c15t-d1-integration-test",
+	"compatibility_date": "2026-11-01",
+	"d1_databases": [
+		{
+			"binding": "CONSENT_DB",
+			"database_name": "c15t-integration-test",
+			"database_id": "00000000-0000-4000-8000-000000000001",
+		},
+	],
+}

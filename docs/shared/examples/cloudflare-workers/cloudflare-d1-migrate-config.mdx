@@ -1,0 +1,13 @@
+{/* Generated from internals/doc-snippets/cloudflare-workers/c15t-backend.config.ts (docs:cloudflare-d1-migrate-config) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```ts title="c15t-backend.config.ts"
+// Read by `c15t self-host migrate` only. The Worker passes its binding to
+// `c15tInstance` itself.
+export default {
+	database: {
+		binding: 'CONSENT_DB',
+		dialect: 'd1',
+		wranglerConfigPath: './wrangler.jsonc',
+	},
+};
+```

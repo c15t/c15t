@@ -1,0 +1,16 @@
+{
+	"name": "@c15t/doc-snippets-cloudflare-workers",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"check-types": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@c15t/backend": "workspace:*",
+		"@effect/sql-d1": "4.0.0"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "^5.20261104.1",
+		"typescript": "6.0.3"
+	}
+}

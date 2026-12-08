@@ -218,11 +218,20 @@ export const TABLES: readonly TableSpec[] = [
 export const createTableSql = function createTableSql(
 	table: TableSpec,
 	types: PhysicalTypes,
-	quote: (name: string) => string
+	quote: (name: string) => string,
+	d1 = false
 ): string {
 	const columns = table.columns.map((column) => {
 		const physical = types[column.type];
-		const nullability = column.nullable ? '' : ' not null';
+		// A fresh D1 install creates `jurisdiction` nullable from the start, so
+		// migration 7 never has to rebuild a table D1 just created.
+		const nullable =
+			column.nullable ||
+			(d1 &&
+				table.name === 'runtimePolicyDecision' &&
+				column.name === 'jurisdiction');
+
+		const nullability = nullable ? '' : ' not null';
 		const primary = column.name === 'id' ? ' primary key' : '';
 		const unique = column.unique ? ' unique' : '';
 		return `${quote(column.name)} ${physical}${nullability}${primary}${unique}`;

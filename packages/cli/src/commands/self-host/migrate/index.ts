@@ -28,6 +28,7 @@ import {
 	describePlan,
 	isUpToDate,
 } from '~/commands/self-host/migrate/report';
+import { resolveMigrationDatabase } from '~/commands/self-host/migrate/resolve-d1';
 import type { CliContext } from '~/context/types';
 import { CliError } from '~/core/errors';
 import { TelemetryEventName } from '~/utils/telemetry';
@@ -40,6 +41,7 @@ interface MigrateDependencies {
 	installDependencies: typeof installDependencies;
 	isUpToDate: typeof isUpToDate;
 	readDatabaseConfig: typeof readDatabaseConfig;
+	resolveMigrationDatabase: typeof resolveMigrationDatabase;
 }
 
 const defaultMigrateDependencies: MigrateDependencies = {
@@ -50,6 +52,7 @@ const defaultMigrateDependencies: MigrateDependencies = {
 	installDependencies,
 	isUpToDate,
 	readDatabaseConfig,
+	resolveMigrationDatabase,
 };
 
 export const migrate = async function migrate(
@@ -94,11 +97,19 @@ export const migrate = async function migrate(
 		configResult.path
 	);
 
-	// Disposed at the end: it owns the connection pool, and a CLI process
-	// holding one open does not exit.
-	const migrator = dependencies.createMigrator(database);
+	// A D1 binding description becomes a live binding here, through a Wrangler
+	// proxy that, like the migrator's pool, must be released for the process
+	// to exit.
+	const resolved = await dependencies.resolveMigrationDatabase(
+		database,
+		configResult.path
+	);
+	let migrator: ReturnType<typeof createMigrator> | undefined;
 
 	try {
+		// Disposed at the end: it owns the connection pool, and a CLI process
+		// holding one open does not exit.
+		migrator = dependencies.createMigrator(resolved.database);
 		const planned = await migrator.plan();
 
 		if (planned.blocked !== undefined) {
@@ -144,6 +155,10 @@ export const migrate = async function migrate(
 		});
 		return { report: applied, status: 'applied' };
 	} finally {
-		await migrator.dispose();
+		try {
+			await migrator?.dispose();
+		} finally {
+			await resolved.dispose();
+		}
 	}
 };

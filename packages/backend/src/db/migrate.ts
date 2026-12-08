@@ -33,7 +33,8 @@ import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
 import type { SqlError } from 'effect/sql';
 
-import { apply, LEDGER_TABLE, plan } from './adopt';
+import { D1Binding } from '../sql/d1';
+import { apply, LEDGER_TABLE, planFor } from './adopt';
 import type { ApplyOptions } from './adopt';
 import { classify } from './classify';
 import type { DatabaseClassification } from './classify';
@@ -45,7 +46,10 @@ import { up as receiptsUp } from './migrations/3-consent-receipts-and-privacy-di
 import { up as vendorChoiceUp } from './migrations/4-vendor-choice';
 import { up as dropIdentityAuthorityUp } from './migrations/5-drop-subject-identity-authority';
 import { up as attributionUp } from './migrations/6-experiment-attribution';
-import { up as optionalJurisdictionUp } from './migrations/7-optional-decision-jurisdiction';
+import {
+	rebuildD1,
+	up as optionalJurisdictionUp,
+} from './migrations/7-optional-decision-jurisdiction';
 import { up as verifiedExternalIdUp } from './migrations/8-verified-external-id';
 import { up as additionalConsentUp } from './migrations/9-additional-consent';
 import { encodeRow, encoder } from './values';
@@ -108,6 +112,12 @@ export interface MigrateOptions extends ApplyOptions {
 	 * package that touches other people's data.
 	 */
 	readonly dryRun?: boolean;
+	/**
+	 * Whether the configured database is Cloudflare D1.
+	 *
+	 * @internal
+	 */
+	readonly d1?: boolean;
 }
 
 export interface MigrateReport {
@@ -257,7 +267,7 @@ export const migrate = Effect.fn('db.migrate')(function* migrate(
 	yield* ensureSchema;
 
 	const classification = yield* classify;
-	const adoption = yield* plan;
+	const adoption = yield* planFor(options.d1 === true);
 
 	// A blocked plan is reported, not attempted. The caller decides whether to
 	// re-run with `skipForeignKeys`, which is the only blocker that can be
@@ -303,6 +313,52 @@ export const migrate = Effect.fn('db.migrate')(function* migrate(
 	}
 
 	for (const migration of pending) {
+		// D1 cannot run migration 7's SQLite table rebuild: it has no
+		// interactive transaction, and the rebuild must not leave the table
+		// half-copied. `rebuildD1` runs the rebuild and the ledger entry as one
+		// batch instead. A table already created with a nullable column, as a
+		// fresh D1 install does, falls through to the regular, no-op path.
+		if (options.d1 === true && migration.id === 7) {
+			const sql = yield* SqlClient.SqlClient;
+
+			const columns = yield* sql<{
+				name: string;
+				notnull: number;
+			}>`
+				select name, "notnull"
+				from pragma_table_info('runtimePolicyDecision')
+				where name = 'jurisdiction'
+			`;
+
+			if (columns[0]?.notnull === 1) {
+				const binding = yield* Effect.serviceOption(D1Binding);
+
+				if (binding._tag === 'None') {
+					return yield* Effect.die(
+						new Error('D1 migration 7: database binding unavailable')
+					);
+				}
+
+				const encoded = encodeRow(yield* encoder, {
+					appliedAt: new Date(),
+					id: migration.id,
+					name: migration.name,
+				});
+
+				yield* Effect.tryPromise({
+					catch: (cause) => new Error('D1 migration 7 failed', { cause }),
+					try: () =>
+						rebuildD1(binding.value, {
+							appliedAt: encoded.appliedAt as string | number,
+							id: migration.id,
+							name: migration.name,
+						}),
+				});
+
+				continue;
+			}
+		}
+
 		yield* migration.up;
 		yield* stamp(migration);
 	}

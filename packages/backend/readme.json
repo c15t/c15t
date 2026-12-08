@@ -2,7 +2,7 @@
 	"title": "@c15t/backend: Self-hosted consent management backend",
 	"description": "Run the c15t cookie consent backend on your own server and database. It resolves consent policies for GDPR and other privacy laws, stores consent records and audit history, and serves every c15t frontend through one web `Request` handler.",
 	"features": [
-		"You own the data: consent records stay in your PostgreSQL, MySQL, or SQLite database",
+		"You own the data: consent records stay in your PostgreSQL, MySQL, SQLite, or Cloudflare D1 (experimental) database",
 		"Policy rules by region, with presets such as `policyRulePresets.europeOptIn()`",
 		"One web-standard `Request` to `Response` handler that mounts in Next.js, Nuxt, SvelteKit, TanStack Start, or any server",
 		"Geolocation from host headers, server-side translations, and audit logs",
@@ -12,7 +12,7 @@
 	"prerequisites": [
 		"Node.js 20.19 or later",
 		"A PostgreSQL, MySQL, or SQLite database, plus its driver: `@effect/sql-pg`, `@effect/sql-mysql2`, or `@effect/sql-sqlite-node`",
-		"A server that runs Node.js. A static export cannot run the backend"
+		"A server that runs Node.js, or a Cloudflare Worker with a D1 binding and `@effect/sql-d1`. A static export cannot run the backend"
 	],
 	"manualInstallation": [
 		"",
@@ -27,7 +27,7 @@
 		"Mount the handler on a catch-all route for `GET`, `POST`, `PUT`, `PATCH`, and `OPTIONS`",
 		"```ts\n// app/api/c15t/[[...path]]/route.ts (Next.js)\nimport { c15tInstance } from '@c15t/backend'\n\nimport config from '../../../../c15t-backend.config'\n\nexport const runtime = 'nodejs'\nconst backend = c15tInstance({ ...config, basePath: '/api/c15t' })\n\nexport const GET = (request: Request) => backend.handler(request)\nexport const POST = GET\nexport const PUT = GET\nexport const PATCH = GET\nexport const OPTIONS = GET\n```",
 		"Point your frontend at the backend URL, such as `https://app.example.com/api/c15t`, where the quickstart asks for the Inth URL",
-		"For other servers, PostgreSQL, and deployment checks, see the [self-hosting guide](https://c15t.com/docs/self-host/quickstart)"
+		"For other servers, PostgreSQL, Cloudflare Workers with D1, and deployment checks, see the [self-hosting guide](https://c15t.com/docs/self-host/quickstart)"
 	],
 	"docsLink": "https://c15t.com/docs/self-host/overview",
 	"quickStartLink": "https://c15t.com/docs/self-host/quickstart",

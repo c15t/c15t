@@ -30,7 +30,10 @@
 
 // oxlint-disable-next-line max-classes-per-file -- Preserve declaration order, interface shape, and public compatibility.
 import { Effect, Layer, Redacted } from 'effect';
-import type { SqlClient } from 'effect/sql';
+import { SqlClient } from 'effect/sql';
+
+import { D1Binding } from '../sql/d1';
+import type { D1Database } from '../sql/d1';
 
 /** A database this backend can connect to, described rather than constructed. */
 export type DatabaseConfig =
@@ -67,6 +70,11 @@ export type DatabaseConfig =
 			readonly dialect: 'sqlite';
 			/** A path, or `':memory:'`. */
 			readonly filename: string;
+	  }
+	| {
+			readonly dialect: 'd1';
+			/** Cloudflare D1 binding. */
+			readonly db: D1Database;
 	  };
 
 /**
@@ -123,6 +131,7 @@ export class DriverNotInstalledError extends Error {
 }
 
 const driver = {
+	d1: '@effect/sql-d1',
 	mysql: '@effect/sql-mysql2',
 	postgres: '@effect/sql-pg',
 	sqlite: '@effect/sql-sqlite-node',
@@ -242,6 +251,28 @@ const fromConfig = (
 	// connect" at layer-construction time.
 ): Layer.Layer<SqlClient.SqlClient, unknown> => {
 	switch (config.dialect) {
+		case 'd1':
+			return Layer.unwrap(
+				Effect.map(
+					loadDriver('d1', () => import('@effect/sql-d1')),
+					({ D1Client }) => {
+						const sqlLayer = Layer.effect(
+							SqlClient.SqlClient,
+							D1Client.D1Client
+						).pipe(
+							Layer.provide(
+								D1Client.layer({
+									// `config.db` is the Worker's real binding; c15t only types the
+									// part of it that the backend calls itself.
+									db: config.db as Parameters<typeof D1Client.layer>[0]['db'],
+								})
+							)
+						);
+
+						return Layer.merge(sqlLayer, Layer.succeed(D1Binding, config.db));
+					}
+				)
+			);
 		case 'postgres':
 			return Layer.unwrap(
 				Effect.map(

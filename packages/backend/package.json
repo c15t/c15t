@@ -113,6 +113,8 @@
 		"@c15t/migration-fixtures": "workspace:*",
 		"@c15t/typescript-config": "workspace:*",
 		"@c15t/vitest-config": "workspace:*",
+		"@cloudflare/workers-types": "^5.20261104.1",
+		"@effect/sql-d1": "4.0.0",
 		"@effect/sql-mysql2": "4.0.0",
 		"@effect/sql-pg": "4.0.0",
 		"@effect/sql-pglite": "4.0.0",
@@ -120,15 +122,20 @@
 		"@effect/vitest": "4.0.0",
 		"@types/node": "^24.10.1",
 		"genversion": "3.2.0",
-		"typescript": "7.0.2"
+		"typescript": "7.0.2",
+		"wrangler": "4.158.0"
 	},
 	"peerDependencies": {
+		"@effect/sql-d1": "4.0.0",
 		"@effect/sql-mysql2": "4.0.0",
 		"@effect/sql-pg": "4.0.0",
 		"@effect/sql-sqlite-node": "4.0.0",
 		"@upstash/redis": "^1.38.0"
 	},
 	"peerDependenciesMeta": {
+		"@effect/sql-d1": {
+			"optional": true
+		},
 		"@effect/sql-mysql2": {
 			"optional": true
 		},

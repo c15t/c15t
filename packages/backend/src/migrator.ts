@@ -40,11 +40,11 @@ export interface Migrator {
 	 * how a database that must not be migrated says so.
 	 */
 	readonly plan: (
-		options?: Omit<MigrateOptions, 'dryRun'>
+		options?: Omit<MigrateOptions, 'dryRun' | 'd1'>
 	) => Promise<MigrateReport>;
 	/** Migrates the database. */
 	readonly apply: (
-		options?: Omit<MigrateOptions, 'dryRun'>
+		options?: Omit<MigrateOptions, 'dryRun' | 'd1'>
 	) => Promise<MigrateReport>;
 	/** Closes the connection pool. */
 	readonly dispose: () => Promise<void>;
@@ -58,12 +58,13 @@ export const createMigrator = (database: DatabaseOption): Migrator => {
 	const runtime = ManagedRuntime.make(
 		toLayer(database) as Layer.Layer<SqlClient.SqlClient, never>
 	);
+	const d1 = 'dialect' in database && database.dialect === 'd1';
 
 	return {
 		apply: (options) =>
-			runtime.runPromise(migrate({ ...options, dryRun: false })),
+			runtime.runPromise(migrate({ ...options, d1, dryRun: false })),
 		dispose: () => runtime.dispose(),
 		plan: (options) =>
-			runtime.runPromise(migrate({ ...options, dryRun: true })),
+			runtime.runPromise(migrate({ ...options, d1, dryRun: true })),
 	};
 };
