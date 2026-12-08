@@ -31,6 +31,9 @@ isolate's lifetime rather than building one per request:
 
 <include src="../../shared/examples/cloudflare-workers/cloudflare-d1-worker.mdx" />
 
+Install `@effect/sql-d1` next to `@c15t/backend`. The drivers for the other
+databases can stay uninstalled: the Worker still bundles without them.
+
 Replace `example.com` with the hosts whose pages record consent. To serve the
 backend from an existing Hono app instead, route its path to the same
 `getBackend`:

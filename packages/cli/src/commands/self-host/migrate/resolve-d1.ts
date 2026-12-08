@@ -11,7 +11,9 @@
  * which database a migration touches.
  */
 
+import { createRequire } from 'node:module';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import type { D1Database, DatabaseOption } from '@c15t/backend';
 
@@ -20,6 +22,11 @@ export interface D1CliConfig {
 	/** The `binding` name declared under `d1_databases` in the Wrangler config. */
 	readonly binding: string;
 	readonly dialect: 'd1';
+	/**
+	 * Wrangler environment (`env.<name>` in the Wrangler config) whose binding
+	 * to open. Defaults to the top-level bindings.
+	 */
+	readonly environment?: string;
 	/**
 	 * Path to the Wrangler config, relative to the backend config file.
 	 * Defaults to `./wrangler.jsonc`.
@@ -43,6 +50,7 @@ interface PlatformProxy {
 
 interface PlatformProxyOptions {
 	readonly configPath: string;
+	readonly environment?: string;
 	readonly persist: { readonly path: string };
 	readonly remoteBindings: boolean;
 }
@@ -54,11 +62,16 @@ interface Wrangler {
 }
 
 interface ResolveD1Dependencies {
-	readonly importWrangler: () => Promise<Wrangler>;
+	readonly importWrangler: (backendConfigPath: string) => Promise<Wrangler>;
 }
 
 const defaultResolveD1Dependencies: ResolveD1Dependencies = {
-	importWrangler: () => import('wrangler') as Promise<Wrangler>,
+	// Resolved from the project rather than from this file: under `npx` the CLI
+	// lives in a cache that cannot see the project's dependencies.
+	importWrangler: async (backendConfigPath) => {
+		const resolved = createRequire(backendConfigPath).resolve('wrangler');
+		return (await import(pathToFileURL(resolved).href)) as Wrangler;
+	},
 };
 
 const DEFAULT_WRANGLER_CONFIG = './wrangler.jsonc';
@@ -93,10 +106,11 @@ const isD1Database = (value: unknown): value is D1Database =>
 	typeof (value as Partial<D1Database>).batch === 'function';
 
 const loadWrangler = async function loadWrangler(
-	dependencies: ResolveD1Dependencies
+	dependencies: ResolveD1Dependencies,
+	backendConfigPath: string
 ): Promise<Wrangler> {
 	try {
-		return await dependencies.importWrangler();
+		return await dependencies.importWrangler(backendConfigPath);
 	} catch (error) {
 		if (isModuleNotFound(error)) {
 			throw new Error(
@@ -135,13 +149,17 @@ export const resolveD1 = async function resolveD1(
 		path.dirname(backendConfigPath),
 		database.wranglerConfigPath ?? DEFAULT_WRANGLER_CONFIG
 	);
-	const { getPlatformProxy } = await loadWrangler(dependencies);
+	const { getPlatformProxy } = await loadWrangler(
+		dependencies,
+		backendConfigPath
+	);
 
 	// Persist where `wrangler dev` does, so a local migration targets the same
 	// database the Worker reads. `remoteBindings` defers to each binding's
 	// `remote` flag rather than forcing every binding remote.
 	const platform = await getPlatformProxy({
 		configPath: wranglerPath,
+		environment: database.environment,
 		persist: {
 			path: path.join(path.dirname(wranglerPath), '.wrangler/state/v3'),
 		},
@@ -151,8 +169,11 @@ export const resolveD1 = async function resolveD1(
 	const db = platform.env[database.binding];
 	if (!isD1Database(db)) {
 		await platform.dispose();
+		const scope = database.environment
+			? ` (environment "${database.environment}")`
+			: '';
 		throw new Error(
-			`No D1 binding named "${database.binding}" in ${wranglerPath}.`
+			`No D1 binding named "${database.binding}" in ${wranglerPath}${scope}.`
 		);
 	}
 

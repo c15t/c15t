@@ -35,6 +35,7 @@ import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
 
 import type { D1Database } from '../../sql/d1';
+import { INSPECTABLE_SQLITE_TABLES } from '../adopt';
 import * as Dialect from '../dialect';
 
 export const DECISION_TABLE = 'runtimePolicyDecision';
@@ -317,11 +318,11 @@ export const rebuildD1 = async (
 
 	// Never rebuild a parent table whose drop could fire destructive
 	// actions on its children.
+	// Skips internal tables by exact prefix. D1 refuses a pragma on its
+	// reserved `_cf_*` tables, and a `like` pattern would also skip
+	// application tables.
 	const tables = await db
-		.prepare(
-			`SELECT name FROM sqlite_master
-       WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`
-		)
+		.prepare(INSPECTABLE_SQLITE_TABLES)
 		.all<{ name: string }>();
 
 	const foreignKeyLists = await Promise.all(
@@ -345,7 +346,9 @@ export const rebuildD1 = async (
 
 	for (const candidate of foreignKeyLists) {
 		for (const fk of candidate.foreignKeys) {
-			if (fk.table !== table) {
+			// SQLite identifiers ignore case, and the pragma reports the
+			// spelling the child table declared.
+			if (fk.table.toLowerCase() !== table.toLowerCase()) {
 				continue;
 			}
 
@@ -377,6 +380,9 @@ export const rebuildD1 = async (
 	// all of it.
 	const statements = [
 		db.prepare('PRAGMA defer_foreign_keys = ON'),
+		// As in the SQLite rebuild: views and other tables' triggers that name
+		// the table would make the default rename fail while it is dropped.
+		db.prepare('PRAGMA legacy_alter_table = ON'),
 
 		db.prepare(`
 			CREATE TABLE "${links}" (
@@ -411,6 +417,7 @@ export const rebuildD1 = async (
 			ALTER TABLE "${temporary}"
 			RENAME TO "${table}"
 		`),
+		db.prepare('PRAGMA legacy_alter_table = OFF'),
 
 		...attached.results.map(({ sql }) => db.prepare(sql)),
 

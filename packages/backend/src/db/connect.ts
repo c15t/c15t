@@ -243,6 +243,17 @@ export const withMysqlUtc = (url: string): string => {
 	return parsed.toString();
 };
 
+/**
+ * Rethrows a failed driver import.
+ *
+ * The `.catch` on each `import()` matters to bundlers: esbuild, which Wrangler
+ * uses, then leaves a driver that is not installed to fail at run time instead
+ * of failing the build. Each application installs only its own driver.
+ */
+const rethrow = (error: unknown): never => {
+	throw error;
+};
+
 const fromConfig = (
 	config: DatabaseConfig
 	// The three drivers do not agree on an error channel — MySQL's adds
@@ -254,7 +265,8 @@ const fromConfig = (
 		case 'd1':
 			return Layer.unwrap(
 				Effect.map(
-					loadDriver('d1', () => import('@effect/sql-d1')),
+					// oxlint-disable-next-line promise/prefer-await-to-then -- Bundlers recognise `.catch` on the import itself.
+					loadDriver('d1', () => import('@effect/sql-d1').catch(rethrow)),
 					({ D1Client }) => {
 						const sqlLayer = Layer.effect(
 							SqlClient.SqlClient,
@@ -262,8 +274,9 @@ const fromConfig = (
 						).pipe(
 							Layer.provide(
 								D1Client.layer({
-									// `config.db` is the Worker's real binding; c15t only types the
-									// part of it that the backend calls itself.
+									// The driver is typed against Cloudflare's whole binding but
+									// calls only what `D1Database` declares. Naming Cloudflare's
+									// type here would put an optional package in our public types.
 									db: config.db as Parameters<typeof D1Client.layer>[0]['db'],
 								})
 							)
@@ -276,7 +289,8 @@ const fromConfig = (
 		case 'postgres':
 			return Layer.unwrap(
 				Effect.map(
-					loadDriver('postgres', () => import('@effect/sql-pg')),
+					// oxlint-disable-next-line promise/prefer-await-to-then -- Bundlers recognise `.catch` on the import itself.
+					loadDriver('postgres', () => import('@effect/sql-pg').catch(rethrow)),
 					// Redacted because the URL carries credentials, and Effect keeps
 					// them out of logs and error messages by construction.
 					({ PgClient }) =>
@@ -290,7 +304,10 @@ const fromConfig = (
 		case 'mysql':
 			return Layer.unwrap(
 				Effect.map(
-					loadDriver('mysql', () => import('@effect/sql-mysql2')),
+					loadDriver('mysql', () =>
+						// oxlint-disable-next-line promise/prefer-await-to-then -- Bundlers recognise `.catch` on the import itself.
+						import('@effect/sql-mysql2').catch(rethrow)
+					),
 					({ MysqlClient }) =>
 						MysqlClient.layer({ url: Redacted.make(withMysqlUtc(config.url)) })
 				)
@@ -298,7 +315,10 @@ const fromConfig = (
 		case 'sqlite':
 			return Layer.unwrap(
 				Effect.map(
-					loadDriver('sqlite', () => import('@effect/sql-sqlite-node')),
+					loadDriver('sqlite', () =>
+						// oxlint-disable-next-line promise/prefer-await-to-then -- Bundlers recognise `.catch` on the import itself.
+						import('@effect/sql-sqlite-node').catch(rethrow)
+					),
 					({ SqliteClient }) =>
 						SqliteClient.layer({ filename: config.filename })
 				)

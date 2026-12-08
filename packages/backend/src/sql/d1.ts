@@ -20,7 +20,6 @@ import { SqlError } from 'effect/sql';
  */
 export interface D1Result<RowType = Record<string, unknown>> {
 	readonly results: RowType[];
-	readonly meta: { readonly changes: number };
 }
 
 /**
@@ -37,6 +36,8 @@ export interface D1PreparedStatement {
 	readonly all: <RowType = Record<string, unknown>>() => Promise<
 		D1Result<RowType>
 	>;
+	/** Rows as value arrays, which `@effect/sql-d1` reads for `.values`. */
+	readonly raw: <RowType = unknown[]>() => Promise<RowType[]>;
 }
 
 /**
@@ -70,11 +71,17 @@ export const D1Binding = Context.Service<D1Database>('@c15t/backend/D1Binding');
  *
  * The write must affect zero or one row. The audit statement must be written
  * as `insert ... select ... where changes() = 1`, so it inserts only when the
- * write applied; the batch then commits both or neither.
+ * write applied. The guard must raise an SQL error when the write applied but
+ * the audit row is missing, which a host trigger can cause without an error of
+ * its own. The batch then commits both or neither.
+ *
+ * Counts come from `changes()`, not from the result's `meta.changes`: the
+ * latter also counts rows written by triggers the host application defined.
  *
  * @param db - The D1 binding.
  * @param update - The conditional update or upsert.
  * @param audit - The audit insert guarded by `changes() = 1`.
+ * @param guard - A `select` that fails when the write lacks its audit row.
  * @returns Whether the write applied.
  * @throws {Error} When the batch result does not show exactly matching
  *   write and audit counts, which means a statement was not written as
@@ -85,17 +92,25 @@ export const D1Binding = Context.Service<D1Database>('@c15t/backend/D1Binding');
 export const batchConditionalUpdate = async function batchConditionalUpdate(
 	db: D1Database,
 	update: D1PreparedStatement,
-	audit: D1PreparedStatement
+	audit: D1PreparedStatement,
+	guard: D1PreparedStatement
 ): Promise<{ updated: boolean }> {
-	const results = await db.batch([update, audit]);
-	const [updateResult, auditResult] = results;
+	// A `select` leaves `changes()` untouched, so the audit guard still sees
+	// the count of the write.
+	const count = () => db.prepare('SELECT changes() AS "count"');
+	const results = await db.batch<{ count: number }>([
+		update,
+		count(),
+		audit,
+		count(),
+		guard,
+	]);
+	const updateCount = results[1]?.results[0]?.count;
+	const auditCount = results[3]?.results[0]?.count;
 
-	if (!updateResult || !auditResult || results.length !== 2) {
+	if (results.length !== 5) {
 		throw new Error('D1 audited write: unexpected batch result count');
 	}
-
-	const updateCount = updateResult.meta.changes;
-	const auditCount = auditResult.meta.changes;
 
 	if ((updateCount !== 0 && updateCount !== 1) || auditCount !== updateCount) {
 		throw new Error(

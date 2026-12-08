@@ -83,6 +83,12 @@ database that `wrangler dev` uses, under `.wrangler/state/v3` next to the
 Wrangler config. With `"remote": true`, it migrates the database on Cloudflare.
 Check the flag before running `--apply`.
 
+To migrate the database of a
+[Wrangler environment](https://developers.cloudflare.com/workers/wrangler/environments/),
+add `environment` with its name, such as `environment: 'staging'`. The CLI then
+opens the binding declared under `env.staging`, and that binding's own `remote`
+flag applies. Without `environment`, it uses the top-level bindings.
+
 ### How D1 differs from the other databases
 
 - D1 has no interactive transactions. Writes that other databases commit in one

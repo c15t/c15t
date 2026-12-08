@@ -107,37 +107,39 @@ export const syncCurrent = Effect.fn('legalDocument.syncCurrent')(
 		if (Option.isSome(d1)) {
 			const db = d1.value;
 			const ownerTenantId = tenantId ?? null;
-			const effectiveDate = encode(release.effectiveDate) as number;
-			const now = encode(new Date()) as number;
+			const effectiveDate = release.effectiveDate.getTime();
+			const now = Date.now();
 
-			// Keep the existing domain error for conflicts that are already visible.
-			const existing = yield* sql<{
-				version: string;
-				effectiveDate: unknown;
-			}>`
-				select ${sql('version')}, ${sql('effectiveDate')}
-				from ${sql('consentPolicy')}
-				where ${sql('id')} = ${id} and ${scope}
-			`;
+			// Keep the existing domain error for a stored release that disagrees.
+			const rejectConflict = Effect.gen(function* rejectConflict() {
+				const [found] = yield* sql<{
+					version: string;
+					effectiveDate: unknown;
+				}>`
+					select ${sql('version')}, ${sql('effectiveDate')}
+					from ${sql('consentPolicy')}
+					where ${sql('id')} = ${id} and ${scope}
+				`;
 
-			const [found] = existing;
+				if (
+					found &&
+					(found.version !== release.version ||
+						toDate(found.effectiveDate).getTime() !==
+							release.effectiveDate.getTime())
+				) {
+					return yield* new LegalDocumentConflictError({
+						message: 'Release metadata conflicts with existing consent policy',
+					});
+				}
+			});
 
-			if (
-				found &&
-				(found.version !== release.version ||
-					toDate(found.effectiveDate).getTime() !==
-						release.effectiveDate.getTime())
-			) {
-				return yield* new LegalDocumentConflictError({
-					message: 'Release metadata conflicts with existing consent policy',
-				});
-			}
+			yield* rejectConflict;
 
 			// Another sync may create this id between the select and the batch, so
 			// check the metadata again inside the batch.
 			//
-			// A mismatch deliberately collides on the primary key, which rolls
-			// back the whole batch.
+			// A mismatch deliberately inserts a bare id, which breaks the table's
+			// constraints and rolls back the whole batch.
 			const guard = db
 				.prepare(`
 				INSERT INTO "consentPolicy" ("id")
@@ -196,6 +198,11 @@ export const syncCurrent = Effect.fn('legalDocument.syncCurrent')(
 
 			yield* d1Try('legalDocument.syncCurrent', () =>
 				db.batch([guard, activate, deactivateOthers])
+			).pipe(
+				// The guard may be what failed. Any other error stays as it was.
+				Effect.catchTag('SqlError', (error) =>
+					Effect.andThen(rejectConflict, Effect.fail(error))
+				)
 			);
 
 			return {

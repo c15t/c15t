@@ -33,9 +33,9 @@ c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-co
 
 ## Prerequisites
 
-- Node.js 20.19 or later
-- A PostgreSQL, MySQL, or SQLite database, plus its driver: `@effect/sql-pg`, `@effect/sql-mysql2`, or `@effect/sql-sqlite-node`
-- A server that runs Node.js, or a Cloudflare Worker with a D1 binding and `@effect/sql-d1`. A static export cannot run the backend
+- A server with Node.js 20.19 or later, and a PostgreSQL, MySQL, or SQLite database with its driver: `@effect/sql-pg`, `@effect/sql-mysql2`, or `@effect/sql-sqlite-node`
+- Or a Cloudflare Worker with a D1 binding and `@effect/sql-d1` (experimental)
+- A static export cannot run the backend
 
 ## Installation
 

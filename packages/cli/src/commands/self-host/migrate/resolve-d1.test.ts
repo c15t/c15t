@@ -6,6 +6,8 @@
  * than surface a bare module resolution failure.
  */
 
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
@@ -90,6 +92,20 @@ describe('resolveD1', () => {
 		);
 	});
 
+	it('opens the binding of the requested Wrangler environment', async () => {
+		const wrangler = wranglerWith({ CONSENT_DB: fakeD1() });
+
+		await resolveD1(
+			{ binding: 'CONSENT_DB', dialect: 'd1', environment: 'staging' },
+			BACKEND_CONFIG,
+			wrangler
+		);
+
+		expect(wrangler.getPlatformProxy).toHaveBeenCalledWith(
+			expect.objectContaining({ environment: 'staging' })
+		);
+	});
+
 	it('rejects an empty binding name before starting Wrangler', async () => {
 		const importWrangler = vi.fn();
 
@@ -140,5 +156,33 @@ describe('resolveD1', () => {
 			)
 		).rejects.toThrow(MISSING_BINDING_RE);
 		expect(wrangler.dispose).toHaveBeenCalledOnce();
+	});
+});
+
+describe('default Wrangler resolution', () => {
+	it('loads the Wrangler installed beside the backend config', async () => {
+		const project = await mkdtemp(path.join(tmpdir(), 'c15t-d1-'));
+		const wrangler = path.join(project, 'node_modules', 'wrangler');
+		await mkdir(wrangler, { recursive: true });
+		await writeFile(
+			path.join(wrangler, 'package.json'),
+			JSON.stringify({ main: 'index.js', name: 'wrangler' })
+		);
+		await writeFile(
+			path.join(wrangler, 'index.js'),
+			'exports.getPlatformProxy = async () => ({ env: { CONSENT_DB: { batch() {}, prepare() {} } }, dispose: async () => {} });'
+		);
+
+		try {
+			const resolved = await resolveD1(
+				{ binding: 'CONSENT_DB', dialect: 'd1' },
+				path.join(project, 'c15t-backend.config.ts')
+			);
+
+			expect(resolved.database).toMatchObject({ dialect: 'd1' });
+			await resolved.dispose();
+		} finally {
+			await rm(project, { force: true, recursive: true });
+		}
 	});
 });
