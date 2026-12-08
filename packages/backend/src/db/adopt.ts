@@ -88,6 +88,21 @@ interface Existing {
 const fkKey = (table: string, column: string) => `${table}.${column}`;
 const assignInOrder = Object.assign;
 
+/**
+ * SQLite tables whose schema adoption inspects. Excludes SQLite's own
+ * `sqlite_*` tables and Cloudflare D1's reserved `_cf_*` tables by exact
+ * prefix: `_` is a wildcard in `like`, so a `like` pattern would also skip
+ * application tables such as `xcfy`.
+ *
+ * @internal
+ */
+export const INSPECTABLE_SQLITE_TABLES = `
+	select name from sqlite_master
+	where type = 'table'
+		and substr(name, 1, 7) <> 'sqlite_'
+		and substr(name, 1, 4) <> '_cf_'
+`;
+
 const observeExisting = Effect.fn('adopt.observe')(function* observeExisting() {
 	const sql = yield* SqlClient.SqlClient;
 
@@ -95,13 +110,16 @@ const observeExisting = Effect.fn('adopt.observe')(function* observeExisting() {
 		assignInOrder(
 			{},
 			{
+				// The table list is materialized before any pragma runs: Cloudflare
+				// D1 rejects pragma calls on its internal tables with SQLITE_AUTH,
+				// and a plain join may evaluate them before the filter applies.
 				sqlite: () =>
 					sql<{ table_name: string; column_name: string }>`
-				select m.name as table_name, c.name as column_name
-				from sqlite_master m
-				join pragma_table_info(m.name) c
-				where m.type = 'table'
-			`,
+					with inspected as materialized (${sql.literal(INSPECTABLE_SQLITE_TABLES)})
+					select m.name as table_name, c.name as column_name
+					from inspected m
+					join pragma_table_info(m.name) c
+				`,
 			},
 			{
 				mysql: () =>
@@ -137,9 +155,10 @@ const observeExisting = Effect.fn('adopt.observe')(function* observeExisting() {
 				{
 					sqlite: () =>
 						sql<{ table_name: string; column_name: string }>`
+					with inspected as materialized (${sql.literal(INSPECTABLE_SQLITE_TABLES)})
 					select m.name as table_name, f."from" as column_name
-					from sqlite_master m join pragma_foreign_key_list(m.name) f
-					where m.type = 'table'
+					from inspected m
+					join pragma_foreign_key_list(m.name) f
 				`,
 				},
 				{
@@ -231,7 +250,9 @@ const isForeignKeyResolvable = (
  *
  * Safe against production, and intended to be exactly what `--dry-run` prints.
  */
-export const plan: Effect.Effect<Plan, SqlError.SqlError, SqlClient.SqlClient> =
+export const planFor = (
+	d1 = false
+): Effect.Effect<Plan, SqlError.SqlError, SqlClient.SqlClient> =>
 	Effect.gen(function* plan() {
 		const classification = yield* classify;
 		const dialect = yield* Dialect.current.pipe(
@@ -274,7 +295,7 @@ export const plan: Effect.Effect<Plan, SqlError.SqlError, SqlClient.SqlClient> =
 				steps.push({
 					description: `Create "${table.name}"`,
 					kind: 'create-table',
-					sql: createTableSql(table, types, quote),
+					sql: createTableSql(table, types, quote, d1),
 				});
 				continue;
 			}
@@ -401,6 +422,8 @@ export const plan: Effect.Effect<Plan, SqlError.SqlError, SqlClient.SqlClient> =
 			steps,
 		};
 	});
+
+export const plan = planFor();
 
 export interface ApplyOptions {
 	/**

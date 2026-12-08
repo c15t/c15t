@@ -34,13 +34,14 @@
 // oxlint-disable-next-line max-classes-per-file -- One tagged error per repository failure, beside the code that raises it.
 import { generateEntityId } from '@c15t/schema';
 import type { SubjectChoiceWire, VendorChoiceWire } from '@c15t/schema';
-import { Data, Effect } from 'effect';
+import { Data, Effect, Option } from 'effect';
 import { SqlClient, Statement } from 'effect/sql';
 import type { SqlError } from 'effect/sql';
 
 import { insertOnce } from '../db/insert-once';
 import { currentTenantId, tenantScope } from '../db/tenant';
 import { encodeTenantRow, encoder, toDate, toDateOrNull } from '../db/values';
+import { D1Binding, batchConditionalUpdate, d1Try } from '../sql/d1';
 import { purposeCodesById } from './consent-purpose';
 import {
 	decodePreferences,
@@ -449,6 +450,61 @@ export class IdentityConflictError extends Data.TaggedError(
 	readonly message: string;
 }> {}
 
+/** The identity columns of a stored subject. */
+interface StoredIdentity {
+	readonly externalId: string | null;
+	readonly identityProvider: string | null;
+	readonly verifiedExternalId: string | null;
+}
+
+/**
+ * What a link request does to a stored identity. Shared by the transactional
+ * and D1 write paths, so both apply the same rules.
+ */
+const planLink = (
+	before: StoredIdentity,
+	input: {
+		readonly externalId: string;
+		readonly identityProvider: string;
+		readonly verifiedBy: 'api_key' | 'identity_token' | null;
+	}
+):
+	| { readonly kind: 'keep' }
+	| { readonly kind: 'refuse' }
+	| { readonly kind: 'write'; readonly verifiedExternalId: string | null } => {
+	const wasVerified =
+		before.externalId !== null &&
+		before.verifiedExternalId === before.externalId;
+	const verified = input.verifiedBy !== null;
+
+	if (!verified && wasVerified) {
+		// A null provider is the default one: rows written outside this
+		// backend may leave it empty, and the route fills in `external`.
+		const unchanged =
+			before.externalId === input.externalId &&
+			(before.identityProvider ?? 'external') === input.identityProvider;
+		return { kind: unchanged ? 'keep' : 'refuse' };
+	}
+
+	const verifiedExternalId = verified ? input.externalId : null;
+
+	// A retry of a link already stored changes nothing, so it writes nothing:
+	// an audit entry for a change that never happened is worse than none.
+	// Compared exactly, a null provider included.
+	if (
+		before.externalId === input.externalId &&
+		before.identityProvider === input.identityProvider &&
+		before.verifiedExternalId === verifiedExternalId
+	) {
+		return { kind: 'keep' };
+	}
+
+	return { kind: 'write', verifiedExternalId };
+};
+
+const VERIFIED_IDENTITY_MESSAGE =
+	'This subject is linked to a verified identity. Changing it needs an API key or an identity token.';
+
 /**
  * Links a subject to an external identity.
  *
@@ -480,6 +536,8 @@ export const linkExternalId = Effect.fn('repository.linkExternalId')(
 		verifiedBy: 'api_key' | 'identity_token' | null;
 		ipAddress: string | null;
 		userAgent: string | null;
+		/** D1 only: create the subject atomically with its identity audit. */
+		createIfMissing?: boolean;
 	}) {
 		const sql = yield* SqlClient.SqlClient;
 		const encode = yield* encoder;
@@ -489,6 +547,214 @@ export const linkExternalId = Effect.fn('repository.linkExternalId')(
 			id: input.subjectId,
 			identityProvider: input.identityProvider,
 		};
+
+		const d1 = yield* Effect.serviceOption(D1Binding);
+
+		if (Option.isSome(d1)) {
+			const db = d1.value;
+			const tenantId = (yield* currentTenantId) ?? null;
+
+			// Tenant-scoped read, as on the transactional path.
+			const rows = yield* sql<{
+				externalId: string | null;
+				identityProvider: string | null;
+				verifiedExternalId: string | null;
+			}>`
+				select
+					${sql('externalId')},
+					${sql('identityProvider')},
+					${sql('verifiedExternalId')}
+				from ${sql('subject')}
+				where ${sql('id')} = ${input.subjectId} and ${scope}
+			`;
+
+			const [found] = rows;
+
+			if (found === undefined && !input.createIfMissing) {
+				return undefined;
+			}
+
+			const before = found ?? {
+				externalId: null,
+				identityProvider: 'anonymous',
+				verifiedExternalId: null,
+			};
+
+			const plan = planLink(before, input);
+
+			if (plan.kind === 'keep') {
+				return result;
+			}
+
+			if (plan.kind === 'refuse') {
+				return yield* new IdentityConflictError({
+					message: VERIFIED_IDENTITY_MESSAGE,
+				});
+			}
+
+			const { verifiedExternalId } = plan;
+			const changes = JSON.stringify({
+				externalId: { from: before.externalId, to: input.externalId },
+				identityProvider: {
+					from: before.identityProvider,
+					to: input.identityProvider,
+				},
+				verifiedExternalId: {
+					from: before.verifiedExternalId,
+					to: verifiedExternalId,
+				},
+			});
+			const metadata = JSON.stringify({
+				externalId: input.externalId,
+				identityProvider: input.identityProvider,
+				verifiedBy: input.verifiedBy,
+			});
+
+			// `is` comparisons are null-safe in SQLite. They stop an update based
+			// on a stale read.
+			// D1 stores timestamps as epoch milliseconds.
+			const now = Date.now();
+
+			const update = found
+				? db
+						.prepare(`
+						UPDATE "subject"
+						SET "externalId" = ?,
+								"identityProvider" = ?,
+								"verifiedExternalId" = ?,
+								"updatedAt" = ?
+						WHERE "id" = ?
+							AND "tenantId" IS ?
+							AND "externalId" IS ?
+							AND "identityProvider" IS ?
+							AND "verifiedExternalId" IS ?
+					`)
+						.bind(
+							input.externalId,
+							input.identityProvider,
+							verifiedExternalId,
+							now,
+							input.subjectId,
+							tenantId,
+							before.externalId,
+							before.identityProvider,
+							before.verifiedExternalId
+						)
+				: db
+						.prepare(`
+						INSERT INTO "subject" (
+							"id",
+							"externalId",
+							"identityProvider",
+							"verifiedExternalId",
+							"createdAt",
+							"updatedAt",
+							"tenantId"
+						)
+						VALUES (?, ?, ?, ?, ?, ?, ?)
+						ON CONFLICT ("id") DO UPDATE SET
+							"externalId" = excluded."externalId",
+							"identityProvider" = excluded."identityProvider",
+							"verifiedExternalId" = excluded."verifiedExternalId",
+							"updatedAt" = excluded."updatedAt"
+						WHERE "subject"."tenantId" IS ?
+							AND "subject"."externalId" IS NULL
+							AND "subject"."identityProvider" IS 'anonymous'
+							AND "subject"."verifiedExternalId" IS NULL
+					`)
+						.bind(
+							input.subjectId,
+							input.externalId,
+							input.identityProvider,
+							verifiedExternalId,
+							now,
+							now,
+							tenantId,
+							tenantId
+						);
+
+			const auditId = generateEntityId('auditLog');
+			const audit = db
+				.prepare(`
+				INSERT INTO "auditLog" (
+					"id", "entityType", "entityId", "actionType",
+					"subjectId", "ipAddress", "userAgent",
+					"changes", "metadata", "tenantId", "createdAt"
+				)
+				SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+				WHERE changes() = 1
+			`)
+				.bind(
+					auditId,
+					'subject',
+					input.subjectId,
+					'identify_user',
+					input.subjectId,
+					input.ipAddress,
+					input.userAgent,
+					changes,
+					metadata,
+					tenantId,
+					now
+				);
+
+			// Fails the batch if the subject carries this write but its audit row
+			// is missing. `json()` on invalid input is an error a trigger cannot
+			// swallow, unlike one raised by another insert.
+			const guard = db
+				.prepare(`
+				SELECT json('c15t: audit row missing')
+				FROM "subject"
+				WHERE "id" = ?
+					AND "tenantId" IS ?
+					AND "externalId" IS ?
+					AND "identityProvider" IS ?
+					AND "verifiedExternalId" IS ?
+					AND "updatedAt" = ?
+					AND NOT EXISTS (SELECT 1 FROM "auditLog" WHERE "id" = ?)
+			`)
+				.bind(
+					input.subjectId,
+					tenantId,
+					input.externalId,
+					input.identityProvider,
+					verifiedExternalId,
+					now,
+					auditId
+				);
+
+			const outcome = yield* d1Try('subject.linkExternalId', () =>
+				batchConditionalUpdate(db, update, audit, guard)
+			);
+
+			if (!outcome.updated) {
+				// Detect a collision with a subject owned by another tenant.
+				const owner = yield* sql<{ tenantId: string | null }>`
+					SELECT ${sql('tenantId')}
+					FROM ${sql('subject')}
+					WHERE ${sql('id')} = ${input.subjectId}
+				`;
+
+				// Deleted since the read: not found, as on the transactional path.
+				// A subject the caller may create gets the retry message instead.
+				if (owner[0] === undefined && !input.createIfMissing) {
+					return undefined;
+				}
+
+				if (owner[0] !== undefined && owner[0].tenantId !== tenantId) {
+					return yield* new SubjectTenantConflictError({
+						message: `subjectId "${input.subjectId}" already belongs to another tenant`,
+					});
+				}
+
+				return yield* new IdentityConflictError({
+					message:
+						'This subject identity changed while the request was in flight. Retry the request.',
+				});
+			}
+
+			return result;
+		}
 
 		return yield* sql.withTransaction(
 			// oxlint-disable-next-line no-shadow -- Preserve established bindings and assignment semantics.
@@ -519,38 +785,18 @@ export const linkExternalId = Effect.fn('repository.linkExternalId')(
 					return undefined;
 				}
 
-				const wasVerified =
-					before.externalId !== null &&
-					before.verifiedExternalId === before.externalId;
-				const verified = input.verifiedBy !== null;
-				// A null provider is the default one: rows written outside this
-				// backend may leave it empty, and the route fills in `external`.
-				const unchanged =
-					before.externalId === input.externalId &&
-					(before.identityProvider ?? 'external') === input.identityProvider;
-
-				if (!verified && wasVerified) {
-					if (unchanged) {
-						return result;
-					}
+				const plan = planLink(before, input);
+				if (plan.kind === 'keep') {
+					return result;
+				}
+				if (plan.kind === 'refuse') {
 					return yield* new IdentityConflictError({
-						message:
-							'This subject is linked to a verified identity. Changing it needs an API key or an identity token.',
+						message: VERIFIED_IDENTITY_MESSAGE,
 					});
 				}
 
-				const verifiedExternalId = verified ? input.externalId : null;
-
-				// A retry of a link already stored changes nothing, so it writes
-				// nothing: an audit entry for a change that never happened is
-				// worse than none. Compared exactly, a null provider included.
-				if (
-					before.externalId === input.externalId &&
-					before.identityProvider === input.identityProvider &&
-					before.verifiedExternalId === verifiedExternalId
-				) {
-					return result;
-				}
+				const verified = input.verifiedBy !== null;
+				const { verifiedExternalId } = plan;
 
 				const target = [sql`${sql('id')} = ${input.subjectId}`, scope];
 				if (!verified) {

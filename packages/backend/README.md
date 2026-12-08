@@ -24,7 +24,7 @@ c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-co
 
 ## Key Features
 
-- You own the data: consent records stay in your PostgreSQL, MySQL, or SQLite database
+- You own the data: consent records stay in your PostgreSQL, MySQL, SQLite, or Cloudflare D1 (experimental) database
 - Policy rules by region, with presets such as `policyRulePresets.europeOptIn()`
 - One web-standard `Request` to `Response` handler that mounts in Next.js, Nuxt, SvelteKit, TanStack Start, or any server
 - Geolocation from host headers, server-side translations, and audit logs
@@ -33,9 +33,9 @@ c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-co
 
 ## Prerequisites
 
-- Node.js 20.19 or later
-- A PostgreSQL, MySQL, or SQLite database, plus its driver: `@effect/sql-pg`, `@effect/sql-mysql2`, or `@effect/sql-sqlite-node`
-- A server that runs Node.js. A static export cannot run the backend
+- A server with Node.js 20.19 or later, and a PostgreSQL, MySQL, or SQLite database with its driver: `@effect/sql-pg`, `@effect/sql-mysql2`, or `@effect/sql-sqlite-node`
+- Or a Cloudflare Worker with a D1 binding and `@effect/sql-d1` (experimental)
+- A static export cannot run the backend
 
 ## Installation
 
@@ -80,7 +80,7 @@ export const OPTIONS = GET
 ```
 
 4. Point your frontend at the backend URL, such as `https://app.example.com/api/c15t`, where the quickstart asks for the Inth URL
-5. For other servers, PostgreSQL, and deployment checks, see the [self-hosting guide](https://c15t.com/docs/self-host/quickstart)
+5. For other servers, PostgreSQL, Cloudflare Workers with D1, and deployment checks, see the [self-hosting guide](https://c15t.com/docs/self-host/quickstart)
 
 ## Documentation
 

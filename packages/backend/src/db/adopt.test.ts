@@ -9,7 +9,7 @@ import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
 
 import { ENGINES, resetDatabase } from '../__tests__/engines';
-import { apply, LEDGER_TABLE, plan } from './adopt';
+import { apply, INSPECTABLE_SQLITE_TABLES, LEDGER_TABLE, plan } from './adopt';
 import { classify } from './classify';
 import * as Dialect from './dialect';
 import { up as baseline } from './migrations/1-baseline';
@@ -613,3 +613,36 @@ for (const engine of ENGINES) {
 	 * excuse for not covering it.
 	 */
 }
+
+const sqlite = ENGINES.find((engine) => engine.name === 'sqlite');
+
+describe('adopt: SQLite table inspection', () => {
+	(sqlite ? it.effect : it.effect.skip)(
+		'skips reserved tables by exact prefix, not by like wildcard',
+		() =>
+			Effect.gen(function* gen() {
+				const sql = yield* SqlClient.SqlClient;
+
+				// Cloudflare D1 keeps internal tables such as `_cf_KV` and refuses
+				// pragma calls on them. `xcfy_data` matches the `like '_cf_%'`
+				// pattern an earlier filter used, but is an ordinary table.
+				yield* sql.unsafe('create table "_cf_KV" ("key" text)');
+				yield* sql.unsafe('create table "xcfy_data" ("id" text)');
+				yield* sql.unsafe(
+					'create table "counter" ("id" integer primary key autoincrement)'
+				);
+
+				const rows = yield* sql.unsafe<{ name: string }>(
+					INSPECTABLE_SQLITE_TABLES
+				);
+				const names = rows.map((row) => row.name).toSorted();
+
+				assert.deepStrictEqual(names, ['counter', 'xcfy_data']);
+
+				const adoption = yield* plan;
+				assert.strictEqual(adoption.classification._tag, 'Empty');
+				assert.isUndefined(adoption.blocked);
+			}).pipe(Effect.provide((sqlite as NonNullable<typeof sqlite>).layer)),
+		{ timeout: 60_000 }
+	);
+});

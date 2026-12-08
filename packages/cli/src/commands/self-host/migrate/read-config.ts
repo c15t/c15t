@@ -13,13 +13,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import type { DatabaseOption } from '@c15t/backend';
 import { loadConfig } from 'c12';
 
 import type { CliContext } from '~/context/types';
 
+import type { CliDatabaseOption } from './resolve-d1';
+
 interface BackendConfig extends Record<string, unknown> {
-	database?: DatabaseOption;
+	database?: CliDatabaseOption;
 }
 
 interface ReadDatabaseConfigDependencies {
@@ -39,7 +40,7 @@ export const readDatabaseConfig = async function readDatabaseConfig(
 	context: CliContext,
 	absoluteConfigPath: string,
 	dependencies: ReadDatabaseConfigDependencies = defaultReadDatabaseConfigDependencies
-): Promise<DatabaseOption> {
+): Promise<CliDatabaseOption> {
 	const { logger } = context;
 	const resolvedPath = path.resolve(absoluteConfigPath);
 

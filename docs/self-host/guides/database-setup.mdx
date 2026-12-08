@@ -1,6 +1,6 @@
 ---
 title: Backend database setup
-description: Connect a self-hosted c15t backend to PostgreSQL, MySQL or SQLite, apply migrations, and upgrade a v2 backend database.
+description: Connect a self-hosted c15t backend to PostgreSQL, MySQL, SQLite or Cloudflare D1, apply migrations, and upgrade a v2 backend database.
 seoDescription: Connect a self-hosted c15t backend to PostgreSQL, MySQL or SQLite, store timestamps in UTC, run migrations and upgrade a v2 database.
 group: self-host
 ---
@@ -12,6 +12,7 @@ group: self-host
 | PostgreSQL | `{ dialect: 'postgres', url }` | `@effect/sql-pg` |
 | MySQL | `{ dialect: 'mysql', url }` | `@effect/sql-mysql2` |
 | SQLite | `{ dialect: 'sqlite', filename }` | `@effect/sql-sqlite-node` |
+| Cloudflare D1 (experimental) | `{ dialect: 'd1', db }` | `@effect/sql-d1` |
 
 Install the driver version listed in your backend release's peer dependencies.
 The v3 backend takes `database`, not the old ORM `adapter` configuration.
@@ -34,6 +35,71 @@ public environment variables or client provider props.
 PostgreSQL also supports `schema` for isolating c15t tables. For MySQL, choose the
 database through the connection URL. For SQLite, choose a dedicated durable file.
 An in-memory database is suitable for disposable tests, not retained history.
+
+## Use Cloudflare D1
+
+D1 support is experimental. The backend runs inside a Cloudflare Worker and
+reads the database through a D1 binding, so `db` is the binding from the
+Worker's `env`, not a connection URL. Install `@effect/sql-d1` in the Worker
+and declare the binding in its Wrangler config:
+
+```jsonc title="wrangler.jsonc"
+{
+	"name": "consent-backend",
+	"main": "src/worker.ts",
+	"compatibility_date": "2026-11-01",
+	"d1_databases": [
+		{
+			"binding": "CONSENT_DB",
+			"database_name": "c15t-consent",
+			"database_id": "<your database id>"
+		}
+	]
+}
+```
+
+[Deployment runtimes](/docs/self-host/guides/edge-deployment#run-the-backend-on-cloudflare-workers-with-d1)
+shows the Worker that passes this binding to `c15tInstance`.
+
+A binding only exists inside the Workers runtime, so the CLI cannot read it from
+the Worker's config. Give the CLI a separate config that names the binding and
+the Wrangler config that declares it:
+
+<include src="../../shared/examples/cloudflare-workers/cloudflare-d1-migrate-config.mdx" />
+
+`wranglerConfigPath` is resolved against the CLI config's directory and
+defaults to `./wrangler.jsonc`. The CLI opens the binding through Wrangler's
+`getPlatformProxy`, so install `wrangler` as a dev dependency. Run the same
+`plan` and `apply` commands as for other databases:
+
+```bash
+npx @c15t/cli self-host migrate --config ./c15t-backend.config.ts --plan
+npx @c15t/cli self-host migrate --config ./c15t-backend.config.ts --apply
+```
+
+The binding's `remote` flag in `wrangler.jsonc` decides which database the CLI
+migrates. Without it, or with `"remote": false`, the CLI migrates the local
+database that `wrangler dev` uses, under `.wrangler/state/v3` next to the
+Wrangler config. With `"remote": true`, it migrates the database on Cloudflare.
+Check the flag before running `--apply`.
+
+To migrate the database of a
+[Wrangler environment](https://developers.cloudflare.com/workers/wrangler/environments/),
+add `environment` with its name, such as `environment: 'staging'`. The CLI then
+opens the binding declared under `env.staging`, and that binding's own `remote`
+flag applies. Without `environment`, it uses the top-level bindings.
+
+### How D1 differs from the other databases
+
+- D1 has no interactive transactions. Writes that other databases commit in one
+  transaction, such as linking an external ID together with its audit row or
+  activating a legal document version, run as one D1 batch instead. A batch
+  commits all of its statements or none of them.
+- Schema adoption skips D1's reserved `_cf_*` tables, which reject
+  introspection. Your Worker's own tables in the same database are left alone.
+- Migration 7 rebuilds `runtimePolicyDecision` on an existing D1 database in a
+  single batch, together with its migration ledger entry. A new D1 database is
+  created in the final shape and needs no rebuild.
 
 ## Connect through a PostgreSQL pooler
 
