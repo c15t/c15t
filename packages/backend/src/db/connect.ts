@@ -267,8 +267,9 @@ const fromConfig = (
 						).pipe(
 							Layer.provide(
 								D1Client.layer({
-									// `config.db` is the Worker's real binding; c15t only types the
-									// part of it that the backend calls itself.
+									// The driver is typed against Cloudflare's whole binding but
+									// calls only what `D1Database` declares. Naming Cloudflare's
+									// type here would put an optional package in our public types.
 									db: config.db as Parameters<typeof D1Client.layer>[0]['db'],
 								})
 							)

@@ -9,7 +9,9 @@ import { getPlatformProxy } from 'wrangler';
 import { toLayer } from '../db/connect';
 import { MIGRATIONS } from '../db/migrate';
 import { rebuildD1 } from '../db/migrations/7-optional-decision-jurisdiction';
-import { c15tInstance, createMigrator } from '../index';
+import { c15tInstance } from '../instance';
+import { createMigrator } from '../migrator';
+import type { D1Database as BackendD1Database } from '../sql/d1';
 
 const configPath = fileURLToPath(
 	new URL('../../test-fixtures/d1.wrangler.jsonc', import.meta.url)
@@ -43,7 +45,7 @@ const setup = async () => {
 	}
 };
 
-const instance = (db: D1Database, tenantId: string) =>
+const instance = (db: BackendD1Database, tenantId: string) =>
 	c15tInstance({
 		apiKeys: [apiKey],
 		basePath: '/api/c15t',
@@ -581,6 +583,9 @@ test('D1: migration 7 rolls back when restoring consent references fails', async
             REFERENCES runtimePolicyDecision(id)
         )
       `),
+			db.prepare(
+				'CREATE TABLE c15t_migrations (id INTEGER PRIMARY KEY, name TEXT NOT NULL, appliedAt TEXT NOT NULL)'
+			),
 			db.prepare(`
         CREATE INDEX idx_decision_jurisdiction
         ON runtimePolicyDecision(jurisdiction)
@@ -604,7 +609,17 @@ test('D1: migration 7 rolls back when restoring consent references fails', async
       `),
 		]);
 
-		await assert.rejects(() => rebuildD1(db));
+		await assert.rejects(() =>
+			rebuildD1(db, {
+				appliedAt: '2026-01-01T00:00:00.000Z',
+				id: 7,
+				name: 'optional-decision-jurisdiction',
+			})
+		);
+
+		// The ledger entry must roll back with the rebuild.
+		const ledger = await db.prepare('SELECT id FROM c15t_migrations').all();
+		assert.equal(ledger.results.length, 0);
 
 		// The original NOT NULL constraint must still exist.
 		const columns = await db
@@ -1094,6 +1109,214 @@ test('D1: adoption inspects application tables beside c15t', async () => {
 		);
 	} finally {
 		await migrator.dispose();
+		await platform.dispose();
+	}
+});
+
+const legacyDecision = async (extra: string[]) => {
+	const platform = await getPlatformProxy<{
+		CONSENT_DB: D1Database;
+	}>({
+		configPath,
+		persist: false,
+		remoteBindings: false,
+	});
+	const db = platform.env.CONSENT_DB;
+
+	await db.batch(
+		[
+			'CREATE TABLE runtimePolicyDecision (id TEXT PRIMARY KEY, jurisdiction TEXT NOT NULL)',
+			'CREATE TABLE consent (id TEXT PRIMARY KEY, runtimePolicyDecisionId TEXT REFERENCES runtimePolicyDecision(id))',
+			"INSERT INTO runtimePolicyDecision VALUES ('decision_legacy', 'GDPR')",
+			...extra,
+		].map((query) => db.prepare(query))
+	);
+
+	return { db, platform };
+};
+
+for (const [label, child, target] of [
+	['a reference in another case', 'audit', 'RUNTIMEPOLICYDECISION'],
+	['a table that only looks internal', 'sqliteXaudit', 'runtimePolicyDecision'],
+] as const) {
+	test(`D1: migration 7 keeps host rows behind ${label}`, async () => {
+		const { db, platform } = await legacyDecision([
+			`CREATE TABLE ${child} (id TEXT PRIMARY KEY, d TEXT REFERENCES ${target}(id) ON DELETE CASCADE)`,
+			`INSERT INTO ${child} VALUES ('host', 'decision_legacy')`,
+		]);
+
+		try {
+			await assert.rejects(() => rebuildD1(db), /unsupported foreign key/u);
+
+			const rows = await db.prepare(`SELECT id FROM ${child}`).all();
+			assert.deepEqual(rows.results, [{ id: 'host' }]);
+		} finally {
+			await platform.dispose();
+		}
+	});
+}
+
+test('D1: migration 7 keeps views that read the rebuilt table', async () => {
+	const { db, platform } = await legacyDecision([
+		'CREATE VIEW decisionIds AS SELECT id FROM runtimePolicyDecision',
+	]);
+
+	try {
+		await rebuildD1(db);
+
+		const rows = await db.prepare('SELECT id FROM decisionIds').all();
+		assert.deepEqual(rows.results, [{ id: 'decision_legacy' }]);
+	} finally {
+		await platform.dispose();
+	}
+});
+
+/** Runs `before` once, between a repository's read and its batch. */
+const interleave = (
+	db: D1Database,
+	before: () => Promise<unknown>
+): BackendD1Database => {
+	let pending: (() => Promise<unknown>) | undefined = before;
+
+	return {
+		batch: async (statements) => {
+			const run = pending;
+			pending = undefined;
+			await run?.();
+			return db.batch(statements as Parameters<D1Database['batch']>[0]);
+		},
+		prepare: (query) => db.prepare(query),
+	};
+};
+
+test('D1: a concurrent conflicting release is reported as a conflict', async () => {
+	const { db, platform } = await setup();
+
+	try {
+		const release = {
+			effectiveDate: '2026-01-01T00:00:00.000Z',
+			hash: 'e'.repeat(64),
+			version: '1.0.0',
+		};
+		const sync = (app: Instance, body: typeof release) =>
+			request(app, 'PUT', '/legal-documents/terms/current', body);
+
+		const racing = instance(
+			interleave(db, () =>
+				sync(instance(db, 'tenant-A'), { ...release, version: '2.0.0' })
+			),
+			'tenant-A'
+		);
+
+		const response = await sync(racing, release);
+
+		assert.equal(response.status, 400);
+		assert.equal(
+			(response.body as { cause?: { code?: string } }).cause?.code,
+			'CONFLICT'
+		);
+
+		const rows = await db
+			.prepare('SELECT version, isActive FROM consentPolicy')
+			.all();
+		assert.deepEqual(rows.results, [{ isActive: 1, version: '2.0.0' }]);
+	} finally {
+		await platform.dispose();
+	}
+});
+
+test('D1: host triggers do not fail an identity link', async () => {
+	const { db, platform } = await setup();
+
+	try {
+		await db.batch(
+			[
+				'CREATE TABLE hostLog (id TEXT)',
+				'CREATE TRIGGER host_subject_insert AFTER INSERT ON subject BEGIN INSERT INTO hostLog VALUES (NEW.id); END',
+				'CREATE TRIGGER host_subject_update AFTER UPDATE ON subject BEGIN INSERT INTO hostLog VALUES (NEW.id); END',
+				'CREATE TRIGGER host_audit_insert AFTER INSERT ON auditLog BEGIN INSERT INTO hostLog VALUES (NEW.id); END',
+			].map((query) => db.prepare(query))
+		);
+		const app = instance(db, 'tenant-A');
+
+		assert.equal((await patch(app, 'sub_2jv6z8n4qB', 'alice')).status, 200);
+		assert.equal((await patch(app, 'sub_2jv6z8n4qB', 'bob')).status, 200);
+
+		const audits = await db
+			.prepare('SELECT COUNT(*) AS total FROM auditLog')
+			.first<{ total: number }>();
+		assert.equal(audits?.total, 2);
+	} finally {
+		await platform.dispose();
+	}
+});
+
+test('D1: a subject deleted during a link is not found', async () => {
+	const { db, platform } = await setup();
+
+	try {
+		// Not a generated id, so the route does not create it when missing.
+		await db
+			.prepare(
+				"INSERT INTO subject (id, identityProvider, createdAt, updatedAt, tenantId) VALUES ('legacy-subject', 'anonymous', 0, 0, 'tenant-A')"
+			)
+			.run();
+
+		const app = instance(
+			interleave(db, () =>
+				db.prepare("DELETE FROM subject WHERE id = 'legacy-subject'").run()
+			),
+			'tenant-A'
+		);
+
+		assert.equal((await patch(app, 'legacy-subject', 'alice')).status, 404);
+	} finally {
+		await platform.dispose();
+	}
+});
+
+test('D1: a link is rolled back when a host trigger drops its audit row', async () => {
+	const { db, platform } = await setup();
+
+	try {
+		const app = instance(db, 'tenant-A');
+		assert.equal((await patch(app, 'sub_2jv6z8n4qB', 'alice')).status, 200);
+
+		await db
+			.prepare(
+				'CREATE TRIGGER host_drop_audit BEFORE INSERT ON auditLog BEGIN SELECT RAISE(IGNORE); END'
+			)
+			.run();
+
+		// An update of a stored subject, then the creation of a new one.
+		assert.equal((await patch(app, 'sub_2jv6z8n4qB', 'bob')).status, 500);
+		assert.equal((await patch(app, 'sub_2jv6z8n4qD', 'carol')).status, 500);
+
+		const subjects = await db
+			.prepare('SELECT id, externalId FROM subject')
+			.all();
+		assert.deepEqual(subjects.results, [
+			{ externalId: 'alice', id: 'sub_2jv6z8n4qB' },
+		]);
+	} finally {
+		await platform.dispose();
+	}
+});
+
+test('D1: migration 7 keeps triggers of other tables that read the rebuilt table', async () => {
+	const { db, platform } = await legacyDecision([
+		'CREATE TABLE hostEvent (id TEXT)',
+		'CREATE TABLE hostLog (id TEXT)',
+		'CREATE TRIGGER host_event AFTER INSERT ON hostEvent BEGIN INSERT INTO hostLog SELECT id FROM runtimePolicyDecision; END',
+	]);
+
+	try {
+		await rebuildD1(db);
+		await db.prepare("INSERT INTO hostEvent VALUES ('event')").run();
+
+		const rows = await db.prepare('SELECT id FROM hostLog').all();
+		assert.deepEqual(rows.results, [{ id: 'decision_legacy' }]);
+	} finally {
 		await platform.dispose();
 	}
 });
