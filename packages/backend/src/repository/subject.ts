@@ -34,13 +34,14 @@
 // oxlint-disable-next-line max-classes-per-file -- One tagged error per repository failure, beside the code that raises it.
 import { generateEntityId } from '@c15t/schema';
 import type { SubjectChoiceWire, VendorChoiceWire } from '@c15t/schema';
-import { Data, Effect } from 'effect';
+import { Data, Effect, Option } from 'effect';
 import { SqlClient, Statement } from 'effect/sql';
 import type { SqlError } from 'effect/sql';
 
 import { insertOnce } from '../db/insert-once';
 import { currentTenantId, tenantScope } from '../db/tenant';
 import { encodeTenantRow, encoder, toDate, toDateOrNull } from '../db/values';
+import { D1Binding, batchConditionalUpdate, d1Try } from '../sql/d1';
 import { purposeCodesById } from './consent-purpose';
 import {
 	decodePreferences,
@@ -480,6 +481,8 @@ export const linkExternalId = Effect.fn('repository.linkExternalId')(
 		verifiedBy: 'api_key' | 'identity_token' | null;
 		ipAddress: string | null;
 		userAgent: string | null;
+		/** D1 only: create the subject atomically with its identity audit. */
+		createIfMissing?: boolean;
 	}) {
 		const sql = yield* SqlClient.SqlClient;
 		const encode = yield* encoder;
@@ -489,6 +492,208 @@ export const linkExternalId = Effect.fn('repository.linkExternalId')(
 			id: input.subjectId,
 			identityProvider: input.identityProvider,
 		};
+
+		const d1 = yield* Effect.serviceOption(D1Binding);
+
+		if (Option.isSome(d1)) {
+			const db = d1.value;
+			const tenantId = (yield* currentTenantId) ?? null;
+
+			// Tenant-scoped read, as on the transactional path.
+			const rows = yield* sql<{
+				externalId: string | null;
+				identityProvider: string | null;
+				verifiedExternalId: string | null;
+			}>`
+				select
+					${sql('externalId')},
+					${sql('identityProvider')},
+					${sql('verifiedExternalId')}
+				from ${sql('subject')}
+				where ${sql('id')} = ${input.subjectId} and ${scope}
+			`;
+
+			const [found] = rows;
+
+			if (found === undefined && !input.createIfMissing) {
+				return undefined;
+			}
+
+			const before = found ?? {
+				externalId: null,
+				identityProvider: 'anonymous',
+				verifiedExternalId: null,
+			};
+
+			const verified = input.verifiedBy !== null;
+			const wasVerified =
+				before.externalId !== null &&
+				before.verifiedExternalId === before.externalId;
+
+			const unchanged =
+				before.externalId === input.externalId &&
+				(before.identityProvider ?? 'external') === input.identityProvider;
+
+			if (!verified && wasVerified) {
+				if (unchanged) {
+					return result;
+				}
+
+				return yield* new IdentityConflictError({
+					message:
+						'This subject is linked to a verified identity. Changing it needs an API key or an identity token.',
+				});
+			}
+
+			const verifiedExternalId = verified ? input.externalId : null;
+
+			if (
+				before.externalId === input.externalId &&
+				before.identityProvider === input.identityProvider &&
+				before.verifiedExternalId === verifiedExternalId
+			) {
+				return result;
+			}
+
+			const auditRow = yield* encodeTenantRow({
+				actionType: 'identify_user',
+				changes: JSON.stringify({
+					externalId: { from: before.externalId, to: input.externalId },
+					identityProvider: {
+						from: before.identityProvider,
+						to: input.identityProvider,
+					},
+					verifiedExternalId: {
+						from: before.verifiedExternalId,
+						to: verifiedExternalId,
+					},
+				}),
+				createdAt: new Date(),
+				entityId: input.subjectId,
+				entityType: 'subject',
+				id: generateEntityId('auditLog'),
+				ipAddress: input.ipAddress,
+				metadata: JSON.stringify({
+					externalId: input.externalId,
+					identityProvider: input.identityProvider,
+					verifiedBy: input.verifiedBy,
+				}),
+				subjectId: input.subjectId,
+				userAgent: input.userAgent,
+			});
+
+			// `is` comparisons are null-safe in SQLite. They stop an update based
+			// on a stale read.
+			const now = encode(new Date()) as number;
+
+			const update = found
+				? db
+						.prepare(`
+						UPDATE "subject"
+						SET "externalId" = ?,
+								"identityProvider" = ?,
+								"verifiedExternalId" = ?,
+								"updatedAt" = ?
+						WHERE "id" = ?
+							AND "tenantId" IS ?
+							AND "externalId" IS ?
+							AND "identityProvider" IS ?
+							AND "verifiedExternalId" IS ?
+					`)
+						.bind(
+							input.externalId,
+							input.identityProvider,
+							verifiedExternalId,
+							now,
+							input.subjectId,
+							tenantId,
+							before.externalId,
+							before.identityProvider,
+							before.verifiedExternalId
+						)
+				: db
+						.prepare(`
+						INSERT INTO "subject" (
+							"id",
+							"externalId",
+							"identityProvider",
+							"verifiedExternalId",
+							"createdAt",
+							"updatedAt",
+							"tenantId"
+						)
+						VALUES (?, ?, ?, ?, ?, ?, ?)
+						ON CONFLICT ("id") DO UPDATE SET
+							"externalId" = excluded."externalId",
+							"identityProvider" = excluded."identityProvider",
+							"verifiedExternalId" = excluded."verifiedExternalId",
+							"updatedAt" = excluded."updatedAt"
+						WHERE "subject"."tenantId" IS ?
+							AND "subject"."externalId" IS NULL
+							AND "subject"."identityProvider" IS 'anonymous'
+							AND "subject"."verifiedExternalId" IS NULL
+					`)
+						.bind(
+							input.subjectId,
+							input.externalId,
+							input.identityProvider,
+							verifiedExternalId,
+							now,
+							now,
+							tenantId,
+							tenantId
+						);
+
+			const audit = db
+				.prepare(`
+				INSERT INTO "auditLog" (
+					"id", "entityType", "entityId", "actionType",
+					"subjectId", "ipAddress", "userAgent",
+					"changes", "metadata", "tenantId", "createdAt"
+				)
+				SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+				WHERE changes() = 1
+			`)
+				.bind(
+					auditRow.id as string,
+					auditRow.entityType as string,
+					auditRow.entityId as string,
+					auditRow.actionType as string,
+					auditRow.subjectId as string,
+					auditRow.ipAddress as string | null,
+					auditRow.userAgent as string | null,
+					auditRow.changes as string,
+					auditRow.metadata as string,
+					auditRow.tenantId as string | null,
+					auditRow.createdAt as number
+				);
+
+			const outcome = yield* d1Try('subject.linkExternalId', () =>
+				batchConditionalUpdate(db, update, audit)
+			);
+
+			if (!outcome.updated) {
+				// Detect a collision with a subject owned by another tenant.
+				const owner = yield* sql<{ tenantId: string | null }>`
+					SELECT ${sql('tenantId')}
+					FROM ${sql('subject')}
+					WHERE ${sql('id')} = ${input.subjectId}
+				`;
+
+				if (owner[0] !== undefined && owner[0].tenantId !== tenantId) {
+					return yield* new SubjectTenantConflictError({
+						message: `subjectId "${input.subjectId}" already belongs to another tenant`,
+					});
+				}
+
+				return yield* new IdentityConflictError({
+					message:
+						'This subject identity changed while the request was in flight. Retry the request.',
+				});
+			}
+
+			return result;
+		}
 
 		return yield* sql.withTransaction(
 			// oxlint-disable-next-line no-shadow -- Preserve established bindings and assignment semantics.

@@ -15,11 +15,36 @@ drivers:
 | `dialect: 'postgres'` | `@effect/sql-pg` | A runtime supporting that PostgreSQL driver's networking and dependencies. |
 | `dialect: 'mysql'` | `@effect/sql-mysql2` | A runtime supporting the MySQL driver and its connections. |
 | `dialect: 'sqlite'` | `@effect/sql-sqlite-node` | Node-compatible SQLite dependencies and a durable filesystem for retained data. |
+| `dialect: 'd1'` (experimental) | `@effect/sql-d1` | A Cloudflare Worker with a D1 binding. |
 
 The [Next.js backend mount](/docs/self-host/quickstart#nextjs-app-router) uses
 `runtime: 'nodejs'`. A serverless instance's temporary filesystem is not durable
 SQLite storage. Choose a networked database or a deployment with a persistent
 volume and a supported driver.
+
+## Run the backend on Cloudflare Workers with D1
+
+With `dialect: 'd1'`, the backend runs in a Cloudflare Worker and stores consent
+in D1. D1 support is experimental. A Worker receives its bindings with each
+request, so create the backend on the first request and keep it for the
+isolate's lifetime rather than building one per request:
+
+<include src="../../shared/examples/cloudflare-workers/cloudflare-d1-worker.mdx" />
+
+Replace `example.com` with the hosts whose pages record consent. To serve the
+backend from an existing Hono app instead, route its path to the same
+`getBackend`:
+
+{/* example: fragment */}
+
+```ts
+app.all('/api/c15t/*', (c) => getBackend(c.env).handler(c.req.raw));
+```
+
+Create the tables before the first deploy, as
+[database setup](/docs/self-host/guides/database-setup#use-cloudflare-d1)
+describes. Serving the backend under the site's own domain, with a Worker route
+for `/api/c15t/*`, keeps consent requests same-origin.
 
 ## Run edge clients against a separate backend
 
@@ -38,12 +63,14 @@ origins and preserve request-specific location and privacy signals.
 for an application that already owns a supported SQL client or needs another
 runtime-specific driver. The layer must supply the SQL dialect and behavior
 required by the backend's queries and migrations. A raw database handle, Prisma
-client, Cloudflare D1 binding or old v2 ORM adapter is not this interface.
+client or old v2 ORM adapter is not this interface. Pass a Cloudflare D1
+binding as `{ dialect: 'd1', db }` rather than as a layer: the backend needs
+the binding itself to run D1 batches.
 
-The exported Cloudflare KV cache adapter only supplies caching. It does not add
-D1 support or make the built-in Node SQL drivers work on Workers. Validate your
-chosen client and runtime with migrations, receipt writes and reads before
-using that deployment.
+The exported Cloudflare KV cache adapter only supplies caching. It does not
+make the built-in Node SQL drivers work on Workers. Validate your chosen client
+and runtime with migrations, receipt writes and reads before using that
+deployment.
 
 ## Operate multiple instances
 
