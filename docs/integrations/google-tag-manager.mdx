@@ -120,7 +120,7 @@ Use the **c15t Consent Management** Community Template when your site already lo
 
 ![c15t Consent Management tag in Google Tag Manager showing c15t script URL, consent categories, default consent state, and Consent Initialization - All Pages trigger](../assets/google-tag-manager/c15t-cmp-template.png)
 
-For a self-hosted backend or a site that already loads the c15t script tag in HTML, uncheck **Load c15t from this tag** so the template subscribes to the existing c15t instance instead of loading a second copy.
+For a self-hosted backend, add the c15t script tag to your page source first, then uncheck **Load c15t from this tag**. Only uncheck **Load c15t from this tag** when another script tag or integration already loads c15t on the page; otherwise the banner will not start.
 
 When c15t starts, the template sends a Consent Mode `update` and pushes `consent-update`. Complete [configure consent inside the container](#configure-consent-inside-the-container) for every non-Google tag in your workspace.
 
@@ -149,18 +149,18 @@ Test in a private browser window with an opt-in policy using **Preview** in GTM 
 
 <Tabs items={["loadMode: 'always' (and GTM template)", "loadMode: 'after-consent'"]}>
   <Tab value="loadMode: 'always' (and GTM template)">
-    1. Load your site through GTM **Preview**. Select the earliest **Consent** event in the left summary, open the **Consent** tab, and confirm **On-page Default** lists `Denied` for `analytics_storage`, `ad_storage`, `ad_user_data`, and `ad_personalization`, and `Granted` for `security_storage`.
+    1. Load your site through GTM **Preview** or [Google Tag Assistant](https://tagassistant.google.com/). Select **Consent Default** in the left summary, open the **Consent** tab, and confirm **On-page default** lists `Denied` for `analytics_storage`, `ad_storage`, `ad_user_data`, and `ad_personalization`, and `Granted` for `security_storage`.
     2. Click **Reject all** and reload. Confirm optional types remain `Denied` and no non-Google tag fires in Tag Assistant's **Tags** tab or DevTools **Network**.
-    3. Reopen Privacy settings and allow `measurement`. Confirm a second **Consent** event updates `analytics_storage` to `Granted` under **On-page Update**, followed by a `consent-update` event, and your analytics tags fire once.
+    3. Reopen Privacy settings and allow `measurement`. Confirm **Consent Update** followed by **consent-update** appear in the left summary. Select **consent-update** (Tag Assistant shows the updated state on the event after **Consent Update**), open the **Consent** tab, and confirm `analytics_storage` shows `Granted` under **On-page update** and **Current state**, and that your analytics tags fire once.
     4. Withdraw `measurement` and save. Confirm c15t reloads the page and `analytics_storage` starts `Denied` again.
 
-    ![Google Tag Assistant Consent tab showing On-page Default Denied and On-page Update Granted for analytics\_storage after allowing measurement](../assets/google-tag-manager/tag-assistant-consent.png)
+    ![Google Tag Assistant Consent tab on the consent-update event showing On-page default Denied and On-page update and Current state Granted for analytics\_storage](../assets/google-tag-manager/tag-assistant-consent.png)
   </Tab>
 
   <Tab value="loadMode: 'after-consent'">
     1. Open DevTools **Network**, filter by `google`, and load the page. Confirm zero requests go to Google and `window.dataLayer` is `undefined` in the Console.
-    2. Allow `measurement`. Confirm `gtm.js` loads once and Tag Assistant shows `Consent` (`default`) with `analytics_storage` set to `Granted` before **Container Loaded**.
-    3. Allow `marketing`. Confirm Tag Assistant shows a `Consent` (`update`) granting `ad_storage`, `ad_user_data`, and `ad_personalization`, followed by `consent-update`, with no second `gtm.js` load.
+    2. Allow `measurement`. Confirm `gtm.js` loads once and Tag Assistant shows **Consent Default** with `analytics_storage` set to `Granted` before **Container loaded**.
+    3. Allow `marketing`. Confirm Tag Assistant shows **Consent Update** followed by **consent-update**, with `ad_storage`, `ad_user_data`, and `ad_personalization` set to `Granted` under **On-page update** on **consent-update**, and no second `gtm.js` load.
     4. Turn both categories off and save. Confirm c15t reloads the page and sends zero requests to Google.
   </Tab>
 </Tabs>
