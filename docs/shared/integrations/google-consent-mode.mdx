@@ -24,18 +24,20 @@ choice, so the helper loads on the first page.
 
 ## How categories map to Google consent types
 
-| c15t category | Google consent types |
-| --- | --- |
-| `necessary` | `security_storage` |
-| `functionality` | `functionality_storage` |
-| `measurement` | `analytics_storage` |
-| `marketing` | `ad_storage`, `ad_user_data`, `ad_personalization` |
-| `experience` | `personalization_storage` |
+<section id="mapping">
+  | c15t category | Google consent types |
+  | --- | --- |
+  | `necessary` | `security_storage` |
+  | `functionality` | `functionality_storage` |
+  | `measurement` | `analytics_storage` |
+  | `marketing` | `ad_storage`, `ad_user_data`, `ad_personalization` |
+  | `experience` | `personalization_storage` |
 
-Each Google type is `granted` when its category is allowed and `denied`
-otherwise. If a visitor turns off the helper's vendor, every optional type is
-sent as `denied`. The `consentMapping` option replaces the whole table, so
-include every category you still want signalled.
+  Each Google type is `granted` when its category is allowed and `denied`
+  otherwise. If a visitor turns off the helper's vendor, every optional type is
+  sent as `denied`. The `consentMapping` option replaces the whole table, so
+  include every category you still want signalled.
 
-Under an opt-out policy, the default command can grant types before the
-visitor has chosen anything. That is a permission, not a recorded choice.
+  Under an opt-out policy, the default command can grant types before the
+  visitor has chosen anything. That is a permission, not a recorded choice.
+</section>
