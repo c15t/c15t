@@ -98,7 +98,7 @@ For each non-Google tag in your container:
 4. Under **Triggering**, keep your page trigger (such as **All Pages**) and add **Consent Update** as a second trigger. Do not put third-party tags on **Consent Initialization - All Pages**; reserve that trigger for CMP tags.
 5. Save the tag and publish your container.
 
-![Non-Google tag in Google Tag Manager with Once per page firing, analytics_storage consent requirement, and All Pages plus Consent Update triggers](../assets/google-tag-manager/tag-consent-settings.png)
+![Non-Google tag in Google Tag Manager with Once per page firing, analytics\_storage consent requirement, and All Pages plus Consent Update triggers](../assets/google-tag-manager/tag-consent-settings.png)
 
 If a third-party vendor must make zero requests before consent and you cannot gate it reliably inside GTM, remove it from GTM and register its own [c15t integration helper](/docs/integrations/overview) instead.
 
@@ -111,7 +111,7 @@ Use the **c15t Consent Management** Community Template when you manage scripts o
    - `https://your-project.inth.app/c15t.js` for an Inth project (sets the backend URL automatically).
    - `https://cdn.jsdelivr.net/npm/@c15t/browser@<version>/dist/c15t.js` with **Backend URL** set to your backend.
    - `https://cdn.jsdelivr.net/npm/@c15t/browser@<version>/dist/c15t.local.js` for local mode (v3.2.0 or later; earlier versions use `c15t.offline.js`), with **Backend URL** left blank.
-   Pin an exact version such as `3.1.0`; tags such as `latest` and ranges such as `3.1` are rejected.
+     Pin an exact version such as `3.1.0`; tags such as `latest` and ranges such as `3.1` are rejected.
 3. **Select categories and defaults.** Check every purpose your container's tags serve under **Consent categories**. Leave **Default consent state** empty to deny every type except `security_storage`, or add region rows with one extra row whose **Region** cell is blank as a fallback for all other regions.
 4. **Set the trigger and publish.** Under **Triggering**, select **Consent Initialization - All Pages** so consent defaults run before any other tag fires. Save and publish your container.
 
@@ -151,7 +151,7 @@ Test in a private browser window with an opt-in policy using **Preview** in GTM 
     3. Reopen Privacy settings and allow `measurement`. Confirm a second **Consent** event updates `analytics_storage` to `Granted` under **On-page Update**, followed by a `consent-update` event, and your analytics tags fire once.
     4. Withdraw `measurement` and save. Confirm c15t reloads the page and `analytics_storage` starts `Denied` again.
 
-    ![Google Tag Assistant Consent tab showing On-page Default Denied and On-page Update Granted for analytics_storage after allowing measurement](../assets/google-tag-manager/tag-assistant-consent.png)
+    ![Google Tag Assistant Consent tab showing On-page Default Denied and On-page Update Granted for analytics\_storage after allowing measurement](../assets/google-tag-manager/tag-assistant-consent.png)
   </Tab>
 
   <Tab value="loadMode: 'after-consent'">
