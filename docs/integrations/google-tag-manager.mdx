@@ -60,7 +60,7 @@ Four differences matter when you switch to `'after-consent'`:
 - **Policy behavior.** Under `opt-out` or `none`, optional categories start allowed, so `gtm.js` loads on the first page unless restricted by a saved refusal or privacy signal. See [policies](/docs/concepts/policies).
 - **Category default.** Because `necessary` is always allowed, `'after-consent'` defaults to `{ or: ['measurement', 'marketing'] }`. Pass `category: 'measurement'` if your container holds only analytics tags.
 - **No cookieless modeling.** Denied visitors send zero requests to Google, so Google cannot model conversions for them.
-- **First-page firing and revocation.** On the page where a visitor accepts, `gtm.js` starts with `default` already granted and does not push `consent-update`, so keep your normal page trigger on every tag alongside `consent-update`. Withdrawing consent reloads the page by default so `gtm.js` does not load on the next page. With `reloadOnConsentRevoked: false`, the container stays mounted and receives a denied `update`.
+- **First-page firing and revocation.** On the page where a visitor accepts, `gtm.js` starts with `default` already granted and does not push `consent-update`, so keep your normal page trigger on every page-load and vendor initialization tag alongside `consent-update`. Withdrawing consent reloads the page by default so `gtm.js` does not load on the next page when the configured loading condition becomes false. With `reloadOnConsentRevoked: false`, the container stays mounted and receives a denied `update` followed by `consent-update`.
 
 ## Configure consent inside the container
 
@@ -120,7 +120,7 @@ Use the **c15t Consent Management** Community Template when your site already lo
 
 ![c15t Consent Management tag in Google Tag Manager showing c15t script URL, consent categories, default consent state, and Consent Initialization - All Pages trigger](../assets/google-tag-manager/c15t-cmp-template.png)
 
-For a self-hosted backend, add the c15t script tag to your page source first, then uncheck **Load c15t from this tag**. Only uncheck **Load c15t from this tag** when another script tag or integration already loads c15t on the page; otherwise the banner will not start.
+For a self-hosted backend, add the c15t script tag to your page source first, with `data-backend-url` set to your backend, then uncheck **Load c15t from this tag**. Only uncheck **Load c15t from this tag** when another script tag or integration already loads c15t on the page; otherwise the banner will not start.
 
 When c15t starts, the template sends a Consent Mode `update` and pushes `consent-update`. Complete [configure consent inside the container](#configure-consent-inside-the-container) for every non-Google tag in your workspace.
 
