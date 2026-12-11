@@ -88,9 +88,10 @@ When a visitor grants consent on the page, c15t updates Google Consent Mode and 
 | Tag type | Examples | Consent Settings | Triggers and firing |
 | --- | --- | --- | --- |
 | **Google tags (built-in consent)** | Google Tag (GA4), Google Ads, Floodlight, Conversion Linker | Leave as **No additional consent required**. These tags read `analytics_storage` and `ad_*` automatically. | Keep your normal page or event triggers (`Initialization - All Pages`, `All Pages`, or custom events). |
-| **Non-Google tags and Custom HTML** | Hotjar, Meta Pixel, LinkedIn Insight Tag, Custom HTML scripts | Select **Require additional consent for tag to fire** and pick the matching Google consent type. | Attach both your page trigger (such as **All Pages**) and **Consent Update**, and set **Tag firing options** to **Once per page**. |
+| **Non-Google page-load and vendor init tags** | Hotjar, Meta Pixel base code, LinkedIn Insight Tag, Custom HTML loaders | Select **Require additional consent for tag to fire** and pick the matching Google consent type. | Attach both your page trigger (such as **All Pages**) and **Consent Update**, and set **Tag firing options** to **Once per page**. |
+| **Non-Google conversion and interaction tags** | Custom HTML purchase, signup, or click event tags | Select **Require additional consent for tag to fire** and pick the matching Google consent type. | Keep only their existing event triggers and firing options. Do not attach **Consent Update**, or accepting consent will fire false events. |
 
-For each non-Google tag in your container:
+For each non-Google page-load or vendor initialization tag in your container:
 
 1. Open the tag and expand **Advanced Settings**.
 2. Set **Tag firing options** to **Once per page** so the tag cannot fire twice if a returning visitor already has consent and another update runs.
@@ -99,6 +100,8 @@ For each non-Google tag in your container:
 5. Save the tag and publish your container.
 
 ![Non-Google tag in Google Tag Manager with Once per page firing, analytics\_storage consent requirement, and All Pages plus Consent Update triggers](../assets/google-tag-manager/tag-consent-settings.png)
+
+For non-Google conversion and interaction tags, add the matching consent type under **Consent Settings** and keep their original event triggers and firing options without adding **Consent Update** or **Once per page**.
 
 If a third-party vendor must make zero requests before consent and you cannot gate it reliably inside GTM, remove it from GTM and register its own [c15t integration helper](/docs/integrations/overview) instead.
 
