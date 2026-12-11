@@ -2,7 +2,7 @@
 title: Google Tag Manager
 description: Connect Google Tag Manager to c15t with Consent Mode v2, configure tags and triggers inside GTM, and verify signals in Tag Assistant.
 seoTitle: Google Tag Manager Consent Mode v2 for c15t
-seoDescription: Set up Google Tag Manager with c15t using the SDK helper or the c15t Consent Management GTM template, configure consent checks in GTM, and verify signals in Tag Assistant.
+seoDescription: Set up Google Tag Manager with c15t or the c15t GTM template, configure tag consent checks in GTM, and verify Consent Mode v2 in Tag Assistant.
 icon: google-tag-manager
 group: integrations
 ---
@@ -17,10 +17,10 @@ Connect Google Tag Manager to c15t so Google tags receive Consent Mode v2 signal
 
 | Method | Use it when | Go to |
 | --- | --- | --- |
-| **`googleTagManager` helper** | You control site code in Next.js, React, Vue, Nuxt, Astro, Svelte, or JavaScript. Recommended. | [Load GTM from your code](#load-gtm-from-your-code) |
-| **c15t Consent Management GTM template** | You manage scripts only inside GTM, such as a CMS or page builder site without a bundled app. | [Use the GTM template instead](#use-the-gtm-template-instead) |
+| **`googleTagManager` helper** | You control site code in a supported web framework or bundled JavaScript app. Recommended. | [Load GTM from your code](#load-gtm-from-your-code) |
+| **c15t Consent Management GTM template** | Your site loads the standard GTM container snippet and you manage consent and tags inside GTM. | [Use the GTM template instead](#use-the-gtm-template-instead) |
 
-Pick one setup per site. Running both the SDK helper and the GTM template, or leaving a hard-coded GTM `<script>` snippet in your HTML, loads the container twice and sends conflicting consent defaults.
+Pick one setup per site. Leaving a hard-coded GTM `<script>` snippet next to the SDK helper loads the container twice; running the SDK helper alongside the GTM template sends duplicate consent signals and can load c15t twice.
 
 ## Load GTM from your code
 
@@ -68,7 +68,7 @@ Complete these steps in Google Tag Manager whether you use the `googleTagManager
 
 ### 1. Enable consent overview
 
-In Google Tag Manager, open **Admin > Container Settings**. Under **Additional settings**, check **Enable consent overview**, then click **Save**. Without this setting enabled, GTM hides the **Consent Settings** panel on individual tags.
+In Google Tag Manager, open **Admin > Container Settings**. Under **Additional settings**, check **Enable consent overview**, then click **Save**. This adds the container-wide **Consent Overview** view so you can audit every tag's consent status and edit consent checks in bulk.
 
 ![Google Tag Manager Container Settings with Enable consent overview checked](../assets/google-tag-manager/container-settings.png)
 
@@ -107,7 +107,7 @@ If a third-party vendor must make zero requests before consent and you cannot ga
 
 ## Use the GTM template instead
 
-Use the **c15t Consent Management** Community Template when you manage scripts only inside GTM and do not load GTM from site code. Never run the template and the `googleTagManager` helper on the same page.
+Use the **c15t Consent Management** Community Template when your site already loads the standard GTM container snippet and you manage consent and tags inside GTM rather than through the SDK helper. Never run the template and the `googleTagManager` helper on the same page.
 
 1. **Add the template.** In GTM, open **Templates**, click **Search Gallery** under **Tag Templates**, search for **c15t Consent Management**, and add it to your workspace. If the gallery does not list it yet, download [`template.tpl`](https://github.com/c15t/c15t/blob/canary/packages/browser/gtm-template/template.tpl) and import it under **Tag Templates > New > ⋮ > Import**.
 2. **Configure the script URL.** Open **Tags > New**, choose **c15t Consent Management**, and set **c15t script URL** to one of:

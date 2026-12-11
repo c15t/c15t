@@ -1,38 +1,33 @@
 ---
 title: Google Tag Manager
-description: Load a Google Tag Manager container before or after consent with
-  c15t Consent Mode v2 signals, configure consent checks inside the container,
-  and verify both in DevTools.
+description: Connect Google Tag Manager to c15t with Consent Mode v2, configure
+  tags and triggers inside GTM, and verify signals in Tag Assistant.
 seoTitle: Google Tag Manager Consent Mode v2 for c15t
-seoDescription: Set up Consent Mode v2 defaults, load GTM before or after
-  consent, configure tags for consent checks and verify in DevTools.
+seoDescription: Set up Google Tag Manager with c15t or the c15t GTM template,
+  configure tag consent checks in GTM, and verify Consent Mode v2 in Tag
+  Assistant.
 icon: google-tag-manager
 group: integrations
 ---
 
-The c15t `googleTagManager` helper loads your Google Tag Manager container,
-`gtm.js`. With the default `loadMode: 'always'`, the container loads on every
-page, before the visitor chooses, under the `necessary` category. With
-`loadMode: 'after-consent'`, c15t sends nothing to Google until the helper's
-`category` has consent, which defaults to `measurement` or `marketing`. In both
-modes, the helper sends the Google Consent Mode v2 default with
-`gtag('consent', 'default', ...)` before the container starts. Once the
-container runs, each later consent change sends an `update`, and then a
-`consent-update` event.
-`measurement` controls `analytics_storage`, and `marketing` controls
-`ad_storage`, `ad_user_data`, and `ad_personalization`. Tags in the container
-that are not from Google ignore these signals, unless you add consent checks in
-GTM.
+Connect Google Tag Manager to c15t so Google tags receive Consent Mode v2 signals before they fire and third-party tags inside your container wait for consent.
 
 > This page is the code reference for `googleTagManager`. To set up the cookie banner for Google Tag Manager, use the Inth guide.
 >
 > [Setup guide](https://inth.com/integrations/google-tag-manager)
 
-## Configure Google Tag Manager
+## Pick a setup method
 
-Copy the container ID, which starts with `GTM-`, from your GTM workspace.
-Remove the existing GTM snippet, its `<noscript>` iframe and any framework
-plugin that loads the same container.
+| Method                                   | Use it when                                                                                    | Go to                                                         |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| **`googleTagManager` helper**            | You control site code in a supported web framework or bundled JavaScript app. Recommended.     | [Load GTM from your code](#load-gtm-from-your-code)           |
+| **c15t Consent Management GTM template** | Your site loads the standard GTM container snippet and you manage consent and tags inside GTM. | [Use the GTM template instead](#use-the-gtm-template-instead) |
+
+Pick one setup per site. Leaving a hard-coded GTM `<script>` snippet next to the SDK helper loads the container twice; running the SDK helper alongside the GTM template sends duplicate consent signals and can load c15t twice.
+
+## Load GTM from your code
+
+Copy your `GTM-XXXXXXX` container ID from Google Tag Manager and remove any existing GTM `<script>` snippet, `<noscript>` iframe, or framework plugin (`@next/third-parties`, `@nuxt/scripts`) loading the same container. Then install `@c15t/integrations` and add `googleTagManager` to your scripts array:
 
 | Package manager | Command                          |
 | :-------------- | :------------------------------- |
@@ -251,81 +246,91 @@ A kernel you create yourself needs a loader from
 `c15t/modules/script-loader`. Attach one loader per kernel. See
 [JavaScript scripts](../frameworks/javascript/scripts.md).
 
-## Options
-
-| Option            | Default                                                                                   | Behavior                                                                                                                                                                                   |
-| ----------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`              | Required                                                                                  | Container ID, for example `GTM-1234XXX`. The helper trims it. Empty or whitespace-only values log an error and the script does not load.                                                   |
-| `dataLayer`       | `'dataLayer'`                                                                             | Queue name. A custom name adds `&l=<name>` to the container URL and renames the helper's queue function to `<name>Gtag`.                                                                   |
-| `updateEventName` | `'consent-update'`                                                                        | `dataLayer` event pushed after every consent update. Use it as a GTM trigger.                                                                                                              |
-| `consentMapping`  | The table below                                                                           | Replaces the category-to-Google mapping.                                                                                                                                                   |
-| `loadMode`        | `'always'`                                                                                | When `gtm.js` loads. See [choose when the container loads](#choose-when-the-container-loads).                                                                                              |
-| `category`        | `'necessary'`, or `{ or: ['measurement', 'marketing'] }` with `loadMode: 'after-consent'` | Consent condition for the container. With `'after-consent'`, `gtm.js` waits for it. With `'always'`, it sets the script's permission, which callbacks receive, but does not delay loading. |
+After you register the helper, complete [configure consent inside the container](#configure-consent-inside-the-container) so non-Google tags in GTM respect c15t consent.
 
 ## Choose when the container loads
 
-| `loadMode`        | Until the category is allowed                                                                              | After the category is allowed                                                                                                                                         |
-| ----------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `'always'`        | Loads `gtm.js` and sends `consent` `default` with the current permissions before the `gtm.js` start event. | Sends `consent` `update`, then the `consent-update` event.                                                                                                            |
-| `'after-consent'` | Sends nothing to Google. The helper creates no `dataLayer` or `gtag` function.                             | Loads `gtm.js` once. `consent` `default` carries the current permissions and comes before the `gtm.js` start event. Later changes send `update` and `consent-update`. |
+`loadMode` controls whether the browser contacts Google before the visitor grants consent.
 
-Use `'after-consent'` when your policy forbids any request to Google before
-the visitor opts in:
+| `loadMode`           | Before consent is allowed                                                                                                          | After consent is allowed                                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `'always'` (default) | Loads `gtm.js` under `necessary` and sends `gtag('consent', 'default', ...)` with current permissions before the container starts. | Sends `gtag('consent', 'update', ...)`, then pushes a `consent-update` event to `dataLayer`.                                 |
+| `'after-consent'`    | Sends no requests to Google and creates no `dataLayer` or `gtag`.                                                                  | Loads `gtm.js` once with `consent` `default` carrying current permissions. Later changes send `update` and `consent-update`. |
+
+Pass `loadMode: 'after-consent'` when your policy forbids any request to Google before opt-in:
 
 ```ts title="src/consent-scripts.ts (partial)"
 googleTagManager({ id: 'GTM-XXXXXXX', loadMode: 'after-consent' }),
 ```
 
-`'after-consent'` waits for the category to be allowed, not for a recorded
-choice. Under an `opt-in` policy, that happens when the visitor allows it.
-Under an `opt-out` or `none` policy, optional categories are allowed before a
-choice, so `gtm.js` loads on the first page unless a saved refusal or a
-privacy signal restricts the category; see
-[policies](../concepts/policies.md).
+Four differences matter when you switch to `'after-consent'`:
 
-`necessary` is always allowed, so a gated container needs another category.
-This mode defaults to `{ or: ['measurement', 'marketing'] }`. A container
-usually holds Analytics tags and advertising tags, and this default loads it
-once the visitor allows either purpose. Google tags inside still follow the
-Consent Mode types, so an Ads tag stays restricted for a visitor who allowed
-only measurement. If the container holds only Analytics tags, pass
-`category: 'measurement'`.
+* **Policy behavior.** Under `opt-out` or `none`, optional categories start allowed, so `gtm.js` loads on the first page unless restricted by a saved refusal or privacy signal. See [policies](../concepts/policies.md).
+* **Category default.** Because `necessary` is always allowed, `'after-consent'` defaults to `{ or: ['measurement', 'marketing'] }`. Pass `category: 'measurement'` if your container holds only analytics tags.
+* **No cookieless modeling.** Denied visitors send zero requests to Google, so Google cannot model conversions for them.
+* **First-page firing and revocation.** On the page where a visitor accepts, `gtm.js` starts with `default` already granted and does not push `consent-update`, so keep your normal page trigger on every tag alongside `consent-update`. Withdrawing consent reloads the page by default so `gtm.js` does not load on the next page. With `reloadOnConsentRevoked: false`, the container stays mounted and receives a denied `update`.
 
-This mode gives up part of Consent Mode. With `'always'`, Google tags send
-cookieless pings while a type is denied, and Google uses them to model
-conversions and behavior for visitors who refused or have not chosen. With
-`'after-consent'`, visitors whose category is denied send nothing, so Google
-has no data to model them from. Reports cover only visitors who allowed the
-category.
+## Configure consent inside the container
 
-The container starts with the visitor's current choice in its `default`
-command. On the page where the visitor accepts, it loads after the choice, so
-no `consent-update` event fires for that choice. Triggers that wait only for
-`consent-update` first fire on a later change. Use the tag's consent settings,
-described below, for tags that should fire on the first page.
+Complete these steps in Google Tag Manager whether you use the `googleTagManager` helper or the **c15t Consent Management** template. Google tags with built-in Consent Mode obey `default` and `update` signals automatically, while non-Google tags and Custom HTML scripts ignore them unless you add consent checks in GTM.
 
-When the visitor withdraws the category, c15t reloads the page and the new
-page does not load `gtm.js`. With `reloadOnConsentRevoked: false`, the running
-container stays on the page and gets an `update` that denies the withdrawn
-types. A later grant reuses it instead of starting a second container.
+### 1. Enable consent overview
 
-## Google loads before a choice by default
+In Google Tag Manager, open **Admin > Container Settings**. Under **Additional settings**, check **Enable consent overview**, then click **Save**. This adds the container-wide **Consent Overview** view so you can audit every tag's consent status and edit consent checks in bulk.
 
-With the default `loadMode: 'always'`, the `googleTagManager` and `gtag`
-helpers set `alwaysLoad: true`. Before the visitor chooses, the helper creates
-the `dataLayer` queue, sends `gtag('consent', 'default', ...)` with the current
-permissions and loads Google's script. After each permission change it sends
-`gtag('consent', 'update', ...)`. Google's tags then adjust what they store and
-send; see Google's
-[Consent Mode overview](https://developers.google.com/tag-platform/security/concepts/consent-mode).
+![Google Tag Manager Container Settings with Enable consent overview checked](../assets/google-tag-manager/container-settings.png)
 
-So the browser contacts Google before consent. If your policy requires no
-Google request until the visitor allows it, set `loadMode: 'after-consent'`.
-The helper then creates nothing and requests nothing until its category is
-allowed. When it loads, it sends the `default` command first, with the
-permissions at that moment, and `update` commands after later changes. Under
-an `opt-out` or `none` policy, optional categories are allowed before a
-choice, so the helper loads on the first page.
+### 2. Create a consent-update trigger
+
+When a visitor grants consent on the page, c15t updates Google Consent Mode and pushes a `consent-update` event to `dataLayer`. A non-Google tag that GTM blocked at page load does not fire again on its own when consent changes, so it needs this trigger.
+
+1. Open **Triggers** and click **New**.
+2. Name the trigger **Consent Update** and choose **Custom Event** as the trigger type.
+3. Set **Event name** to `consent-update` (or the value you passed to `updateEventName`).
+4. Leave **This trigger fires on** set to **All Custom Events** and click **Save**.
+
+![Google Tag Manager Custom Event trigger configured for the consent-update event](../assets/google-tag-manager/custom-event.png)
+
+### 3. Configure Google tags and third-party tags
+
+| Tag type                                       | Examples                                                                | Consent Settings                                                                                           | Triggers and firing                                                                                                                        |
+| ---------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Google tags (built-in consent)**             | Google Tag (GA4), Google Ads, Floodlight, Conversion Linker             | Leave as **No additional consent required**. These tags read `analytics_storage` and `ad_*` automatically. | Keep your normal page or event triggers (`Initialization - All Pages`, `All Pages`, or custom events).                                     |
+| **Non-Google page-load and vendor init tags**  | Hotjar, Meta Pixel base code, LinkedIn Insight Tag, Custom HTML loaders | Select **Require additional consent for tag to fire** and pick the matching Google consent type.           | Attach both your page trigger (such as **All Pages**) and **Consent Update**, and set **Tag firing options** to **Once per page**.         |
+| **Non-Google conversion and interaction tags** | Custom HTML purchase, signup, or click event tags                       | Select **Require additional consent for tag to fire** and pick the matching Google consent type.           | Keep only their existing event triggers and firing options. Do not attach **Consent Update**, or accepting consent will fire false events. |
+
+For each non-Google page-load or vendor initialization tag in your container:
+
+1. Open the tag and expand **Advanced Settings**.
+2. Set **Tag firing options** to **Once per page** so the tag cannot fire twice if a returning visitor already has consent and another update runs.
+3. Expand **Consent Settings**, select **Require additional consent for tag to fire**, and add the consent type for the tag's purpose (for example `analytics_storage` for measurement or `ad_storage` for marketing; see [how categories map to Google consent types](#how-categories-map-to-google-consent-types)).
+4. Under **Triggering**, keep your page trigger (such as **All Pages**) and add **Consent Update** as a second trigger. Do not put third-party tags on **Consent Initialization - All Pages**; reserve that trigger for CMP tags.
+5. Save the tag and publish your container.
+
+![Non-Google tag in Google Tag Manager with Once per page firing, analytics\_storage consent requirement, and All Pages plus Consent Update triggers](../assets/google-tag-manager/tag-consent-settings.png)
+
+For non-Google conversion and interaction tags, add the matching consent type under **Consent Settings** and keep their original event triggers and firing options without adding **Consent Update** or **Once per page**.
+
+If a third-party vendor must make zero requests before consent and you cannot gate it reliably inside GTM, remove it from GTM and register its own [c15t integration helper](./overview.md) instead.
+
+## Use the GTM template instead
+
+Use the **c15t Consent Management** Community Template when your site already loads the standard GTM container snippet and you manage consent and tags inside GTM rather than through the SDK helper. Never run the template and the `googleTagManager` helper on the same page.
+
+1. **Add the template.** In GTM, open **Templates**, click **Search Gallery** under **Tag Templates**, search for **c15t Consent Management**, and add it to your workspace. If the gallery does not list it yet, download [`template.tpl`](https://github.com/c15t/c15t/blob/canary/packages/browser/gtm-template/template.tpl) and import it under **Tag Templates > New > ⋮ > Import**.
+2. **Configure the script URL.** Open **Tags > New**, choose **c15t Consent Management**, and set **c15t script URL** to one of:
+   * `https://your-project.inth.app/c15t.js` for an Inth project (sets the backend URL automatically).
+   * `https://cdn.jsdelivr.net/npm/@c15t/browser@<version>/dist/c15t.js` with **Backend URL** set to your backend.
+   * `https://cdn.jsdelivr.net/npm/@c15t/browser@<version>/dist/c15t.local.js` for local mode (v3.2.0 or later; earlier versions use `c15t.offline.js`), with **Backend URL** left blank.
+     Pin an exact version such as `3.1.0`; tags such as `latest` and ranges such as `3.1` are rejected.
+3. **Select categories and defaults.** Check every purpose your container's tags serve under **Consent categories**. Leave **Default consent state** empty to deny every type except `security_storage`, or add region rows with one extra row whose **Region** cell is blank as a fallback for all other regions.
+4. **Set the trigger and publish.** Under **Triggering**, select **Consent Initialization - All Pages** so consent defaults run before any other tag fires. Save and publish your container.
+
+![c15t Consent Management tag in Google Tag Manager showing c15t script URL, consent categories, default consent state, and Consent Initialization - All Pages trigger](../assets/google-tag-manager/c15t-cmp-template.png)
+
+For a self-hosted backend or a site that already loads the c15t script tag in HTML, uncheck **Load c15t from this tag** so the template subscribes to the existing c15t instance instead of loading a second copy.
+
+When c15t starts, the template sends a Consent Mode `update` and pushes `consent-update`. Complete [configure consent inside the container](#configure-consent-inside-the-container) for every non-Google tag in your workspace.
 
 ## How categories map to Google consent types
 
@@ -345,113 +350,39 @@ include every category you still want signalled.
 Under an opt-out policy, the default command can grant types before the
 visitor has chosen anything. That is a permission, not a recorded choice.
 
-## Configure consent inside the container
+## Options
 
-With the default `loadMode: 'always'`, `googleTagManager` uses the `necessary`
-category and `alwaysLoad`, so the container loads on every page. With
-`'after-consent'`, it loads once its category is allowed. In both modes,
-consent signals reach Google tags that support Consent Mode. Other tags in the
-container, such as a third-party pixel added as Custom HTML, ignore those
-signals and fire on their triggers.
+Options for the `googleTagManager()` helper in `@c15t/integrations/google-tag-manager`:
 
-For each non-Google tag, add a consent requirement in the tag's consent
-settings, or fire it from a Custom Event trigger on `consent-update`. If a
-vendor must make no request before consent, remove it from the container and
-register its own c15t helper instead.
+| Option            | Default                                                                         | Behavior                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `id`              | Required                                                                        | Container ID such as `GTM-1234XXX`. Trimmed automatically; blank values log an error and skip loading.    |
+| `loadMode`        | `'always'`                                                                      | `'always'` or `'after-consent'`. See [choose when the container loads](#choose-when-the-container-loads). |
+| `category`        | `'necessary'`, or `{ or: ['measurement', 'marketing'] }` with `'after-consent'` | Consent condition for loading in `'after-consent'` mode, or callback permission in `'always'` mode.       |
+| `updateEventName` | `'consent-update'`                                                              | `dataLayer` event pushed after every consent update for use as a GTM trigger.                             |
+| `dataLayer`       | `'dataLayer'`                                                                   | Custom queue name. Appends `&l=<name>` to the container URL and renames the queue helper to `<name>Gtag`. |
+| `consentMapping`  | Standard mapping above                                                          | Replaces the full category-to-Google consent type table.                                                  |
 
-## Use the GTM template instead
-
-Use the `googleTagManager` helper where you can. It sends the Consent Mode
-default before `gtm.js` starts, and it can hold the container back until
-consent. The c15t Consent Management template in the GTM Community Template
-Gallery is for sites that manage scripts only through GTM. It loads the c15t
-script-tag build, `@c15t/browser`, from inside the container and forwards
-c15t's permissions to Google. Use the helper or the template on a page, never
-both, or Google receives two sets of consent commands.
-
-To add it:
-
-1. In GTM, open Templates, search the gallery for **c15t Consent
-   Management** and add it. If it is not listed yet, download
-   [`template.tpl`](https://github.com/c15t/c15t/blob/canary/packages/browser/gtm-template/template.tpl),
-   then under Tag Templates choose New, open the ⋮ menu, choose Import and
-   select the file.
-2. Create a tag from it with the **Consent Initialization - All Pages**
-   trigger, so it runs before your other tags.
-3. Set **c15t script URL** to one of:
-   * `https://your-project.inth.app/c15t.js` for an Inth project, which
-     serves the script with its backend URL already set.
-   * `https://cdn.jsdelivr.net/npm/@c15t/browser@<version>/dist/c15t.js`,
-     with **Backend URL** set to your backend. The tag fails without it.
-   * `https://cdn.jsdelivr.net/npm/@c15t/browser@<version>/dist/c15t.local.js`
-     for local mode, with **Backend URL** left blank. This file needs
-     version 3.2.0 or later; earlier versions call it `c15t.offline.js`.
-4. Under **Consent categories**, tick each purpose your container's tags
-   serve. c15t asks the visitor about these, besides strictly necessary.
-   Analytics and Marketing are ticked by default. With none ticked, c15t
-   asks only about categories that your c15t setup sets, and a container
-   loaded only through this tag has none.
-5. Leave **Default consent state** empty to deny every type except
-   `security_storage`, or add rows per region. If you add region rows, also
-   add a row with **Region** blank. Without it, visitors outside those regions
-   get no default from the tag. **Wait for update** defaults to 500
-   milliseconds.
-
-Use an exact version, such as `3.1.0`. The template rejects tags such as
-`latest` and ranges such as `3.1`, which jsDelivr would move to each new
-release without a change to your container. It accepts only Inth and jsDelivr
-URLs. For a self-hosted backend,
-add its script tag to your page source and untick **Load c15t from this tag**.
-The tag then subscribes to the c15t already on the page. It also does this
-when it finds c15t loaded, whichever setting you choose.
-
-Once c15t starts, the tag sends an `update` with the visitor's permissions,
-then pushes a `consent-update` event. It does both again after each change. It
-uses the same category mapping as the helper, shown above, and cannot change
-it. Unlike the helper, it also pushes the event when c15t starts, because c15t
-usually starts after your page-view triggers have fired.
-
-A tag that its consent settings block does not fire again by itself when the
-visitor allows it. Give each non-Google tag a consent requirement and a Custom
-Event trigger on `consent-update`. If the tag should fire once per page, set
-its firing option to Once per page.
-
-## Measure opt-in rate
-
-If you run a banner experiment, the backend already counts visitors and
-choices per arm. To see the arm in GTM as well, forward the `onSurfaceShown` and
-`onChoiceRecorded` callbacks, which carry `experiment: { id, arm }`. See
-[banner experiments](../guides/banner-experiments.md#send-the-events-to-your-own-analytics-too).
+To send banner experiment arms to GTM, forward `onSurfaceShown` and `onChoiceRecorded` as shown in [banner experiments](../guides/banner-experiments.md#send-the-events-to-your-own-analytics-too).
 
 ## Verify Google Tag Manager
 
-With the default `loadMode: 'always'`:
+Test in a private browser window with an opt-in policy using **Preview** in GTM ([Google Tag Assistant](https://tagassistant.google.com/)):
 
-1. In a private window with an opt-in policy, load the page. `gtm.js` loads.
-   In Google Tag Assistant, the first consent command is `default` with
-   `analytics_storage` and `ad_storage` set to `denied`.
-2. Click Reject, then reload. The `default` command still denies every
-   optional type, and in DevTools Network no non-Google tag in the container
-   fires.
-3. Open Privacy settings and allow measurement. Tag Assistant shows an
-   `update` command with `analytics_storage` set to `granted`, followed by a
-   `consent-update` event, and measurement tags fire.
-4. Turn measurement off again and save. c15t reloads the page, and the new
-   page starts with `analytics_storage` denied.
+**loadMode: 'always' (and GTM template)**
 
-With `loadMode: 'after-consent'`:
+1. Load your site through GTM **Preview**. Select the earliest **Consent** event in the left summary, open the **Consent** tab, and confirm **On-page Default** lists `Denied` for `analytics_storage`, `ad_storage`, `ad_user_data`, and `ad_personalization`, and `Granted` for `security_storage`.
+2. Click **Reject all** and reload. Confirm optional types remain `Denied` and no non-Google tag fires in Tag Assistant's **Tags** tab or DevTools **Network**.
+3. Reopen Privacy settings and allow `measurement`. Confirm a second **Consent** event updates `analytics_storage` to `Granted` under **On-page Update**, followed by a `consent-update` event, and your analytics tags fire once.
+4. Withdraw `measurement` and save. Confirm c15t reloads the page and `analytics_storage` starts `Denied` again.
 
-1. In a private window with an opt-in policy, filter DevTools Network by
-   `google` and load the page. No request appears, and `window.dataLayer` is
-   `undefined` in the Console.
-2. Allow measurement. `gtm.js` loads once. In Tag Assistant, the first command
-   is `consent` `default` with `analytics_storage` set to `granted`, before
-   the container starts.
-3. Allow marketing as well. Tag Assistant shows an `update` command that
-   grants the ad types, followed by a `consent-update` event. No second
-   `gtm.js` request appears.
-4. Turn both off again and save. c15t reloads the page, and the new page makes
-   no request to Google.
+![Google Tag Assistant Consent tab showing On-page Default Denied and On-page Update Granted for analytics\_storage after allowing measurement](../assets/google-tag-manager/tag-assistant-consent.png)
 
-See the [consent verification guide](../guides/verify-consent.md) for
-navigation and hosting checks.
+**loadMode: 'after-consent'**
+
+1. Open DevTools **Network**, filter by `google`, and load the page. Confirm zero requests go to Google and `window.dataLayer` is `undefined` in the Console.
+2. Allow `measurement`. Confirm `gtm.js` loads once and Tag Assistant shows `Consent` (`default`) with `analytics_storage` set to `Granted` before **Container Loaded**.
+3. Allow `marketing`. Confirm Tag Assistant shows a `Consent` (`update`) granting `ad_storage`, `ad_user_data`, and `ad_personalization`, followed by `consent-update`, with no second `gtm.js` load.
+4. Turn both categories off and save. Confirm c15t reloads the page and sends zero requests to Google.
+
+See the [consent verification guide](../guides/verify-consent.md) for navigation and hosting checks.
