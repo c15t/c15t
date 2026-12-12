@@ -8,5 +8,6 @@ packages:
 ### Odia translations
 
 c15t now ships Odia (`or`) copy for the consent banner, dialog and policy
-text. Browsers set to Odia get it automatically, and you can import it from
-`@c15t/translations/or`.
+text. With the browser manifest resolver, browsers set to Odia get it
+automatically. In `local()` mode, import it from `@c15t/translations/or` and
+add it to your i18n configuration.
