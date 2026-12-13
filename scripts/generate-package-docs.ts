@@ -385,6 +385,14 @@ const runLeadtype = async function runLeadtype(config: PackageDocsConfig) {
 			recursive: true,
 		});
 	}
+	// Google Tag Manager guide retains its screenshots when read from an installed package.
+	if (existsSync(join(docsDir, 'integrations/google-tag-manager.md'))) {
+		cpSync(
+			join(ROOT_DIR, 'docs/assets/google-tag-manager'),
+			join(docsDir, 'assets/google-tag-manager'),
+			{ recursive: true }
+		);
+	}
 
 	const agentsPath = join(outDir, 'AGENTS.md');
 	const docsReadmePath = join(outDir, 'docs', 'README.md');
