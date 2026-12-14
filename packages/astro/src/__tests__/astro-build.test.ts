@@ -17,6 +17,9 @@ import iabBannerClasses from '@c15t/ui/styles/components/iab-consent-banner';
 import iabPanelClasses from '@c15t/ui/styles/components/iab-consent-dialog';
 import panelClasses from '@c15t/ui/styles/components/panel';
 import { preferenceItemVariants } from '@c15t/ui/styles/primitives';
+import astro from 'astro/package.json';
+import { JSDOM } from 'jsdom';
+import { gte } from 'semver';
 import { afterAll, describe, expect, it } from 'vitest';
 
 const FIXTURE = fileURLToPath(
@@ -42,7 +45,7 @@ afterAll(async () => {
 const buildFixture = async function buildFixture(
 	ui: 'react' | 'svelte',
 	iab = false,
-	deferred = false
+	deferred?: 'default' | 'custom'
 ): Promise<string> {
 	// Astro renames prerendered assets. Its output must share the source
 	// filesystem; /tmp can be mounted separately in a linked worktree.
@@ -58,7 +61,7 @@ const buildFixture = async function buildFixture(
 				...process.env,
 				ASTRO_TELEMETRY_DISABLED: '1',
 				C15T_ASTRO_CACHE_DIR: join(outDir, '.astro'),
-				C15T_DEFERRED: deferred ? '1' : '0',
+				C15T_DEFERRED: deferred ?? '',
 				C15T_IAB: iab ? '1' : '0',
 				C15T_UI: ui,
 				C15T_VITE_CACHE_DIR: join(outDir, '.vite'),
@@ -162,18 +165,50 @@ describe('an Astro build', () => {
 		60_000
 	);
 
-	it('ships first-paint rules once in the outer page without repeating them in a server island', async () => {
-		const outDir = await buildFixture('svelte', false, true);
-		const { stdout } = await promisify(execFile)(process.execPath, [
-			join(FIXTURE, 'render-deferred.mjs'),
-			join(outDir, 'server', 'entry.mjs'),
-		]);
-		const { html, island } = JSON.parse(stdout) as {
-			html: string;
-			island: string;
-		};
-		expect(html.match(/data-c15t-styles="c15t-first-paint"/gu)).toHaveLength(1);
-		expect(island).toContain('data-testid="consent-banner-root"');
-		expect(island).not.toContain('data-c15t-styles');
-	}, 60_000);
+	// Astro 7.4 ignores serverIslands but still prepends the site's base.
+	const customPrefix = gte(astro.version, '7.5.0')
+		? '/app1/_internal-islands/'
+		: '/_server-islands/';
+
+	it.each([
+		['default', '/deferred', '/_server-islands/ConsentBanner'],
+		['custom', '/shop/deferred', `/shop${customPrefix}ConsentBanner`],
+	] as const)(
+		'resolves consent for each visit to the %s server island at %s',
+		async (variant, page, expectedPath) => {
+			const outDir = await buildFixture('svelte', false, variant);
+			const { stdout } = await promisify(execFile)(process.execPath, [
+				join(FIXTURE, 'render-deferred.mjs'),
+				join(outDir, 'server', 'entry.mjs'),
+				page,
+			]);
+			const { html, island, path, returning } = JSON.parse(stdout) as {
+				html: string;
+				island: string;
+				path: string;
+				returning: string;
+			};
+			expect(path).toBe(expectedPath);
+			expect(html.match(/data-c15t-styles="c15t-first-paint"/gu)).toHaveLength(
+				1
+			);
+			expect(island).not.toContain('data-c15t-styles');
+			const banner = 'data-testid="consent-banner-root"';
+			expect(html).not.toContain(banner);
+			expect(island).toContain(banner);
+			expect(returning).not.toContain(banner);
+			expect(returning).toContain('data-c15t-config');
+
+			const config = JSDOM.fragment(island).querySelector('[data-c15t-config]');
+			expect(JSON.parse(config?.textContent ?? 'null')).toMatchObject({
+				initialLocation: { countryCode: 'DE' },
+				initialPrivacySignals: { gpc: true },
+			});
+			const vendor = JSDOM.fragment(html).querySelector(
+				'script[src="https://vendor.example/pixel.js"]'
+			);
+			expect(vendor?.getAttribute('type')).toBe('text/plain');
+		},
+		60_000
+	);
 });

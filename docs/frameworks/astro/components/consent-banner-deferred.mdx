@@ -13,10 +13,10 @@ request:
 <include src="../../../shared/examples/astro/cached-layout.mdx" />
 
 `ConsentBannerDeferred` renders `ConsentBanner` with Astro's `server:defer`
-directive. The page HTML stays the same for everyone. After the page loads,
-Astro requests the island from `/_server-islands/ConsentBanner`. That request
-carries the visitor's cookie and location headers, so the c15t middleware
-resolves consent for it and the banner arrives with the visitor's own policy.
+directive. The page HTML stays the same for everyone. Astro requests the
+banner separately under `/_server-islands/` by default. The c15t middleware
+reads the visitor's consent cookie, location headers and Global Privacy
+Control signal on that request.
 
 ## When to use it
 
@@ -29,6 +29,30 @@ resolves consent for it and the banner arrives with the visitor's own policy.
 Server islands need a server adapter. A purely static build cannot answer the
 island request. See
 [cache a page and render the banner per request](/docs/frameworks/astro/rendering#cache-a-page-and-render-the-banner-per-request).
+
+## Route server islands through a proxy
+
+If several apps share a domain, give each app its own server island path.
+In Astro 7.5 or later, add `serverIslands` to the top level of
+`defineConfig` in `astro.config.mjs`. The prefix must start and end with
+`/`. This example serves the app under `/shop`.
+
+{/* example: fragment */}
+
+```js title="astro.config.mjs (partial)"
+base: '/shop',
+serverIslands: { routePrefix: '/app1/_internal-islands/' },
+```
+
+Astro prepends `base`, so forward `/shop/app1/_internal-islands/*` to the
+same app that served the page. Preserve the query string, consent cookie,
+location headers and `Sec-GPC`. Keep the island response out of shared caches.
+
+[`c15t({ routePrefix })`](/docs/frameworks/astro/integration#routeprefix)
+sets the consent API path, which defaults to `/api/c15t`. Keep the island
+path outside that prefix and any prefix in `middleware.skip`. The c15t
+middleware skips those paths, so it cannot resolve consent for an island
+there.
 
 ## Props
 
@@ -72,8 +96,8 @@ it:
 </ConsentBannerDeferred>
 ```
 
-Most sites leave the fallback empty. A visitor who has already chosen gets an
-empty island response, and a placeholder the size of a banner would flash and
+Most sites leave the fallback empty. A visitor who has already chosen gets
+no banner markup, so a placeholder the size of a banner would flash and
 disappear for them.
 
 ## What stays the same
@@ -88,11 +112,15 @@ disappear for them.
 
 ## Check the server island
 
-View the page source of a first visit. It contains no banner markup. In
-DevTools Network, a request to `/_server-islands/ConsentBanner` returns it.
-Accept or reject, then reload: the island request returns no banner. Vendor
-requests stay absent until you allow their category. See
-[Verify consent](/docs/guides/verify-consent).
+1. Open the page in a fresh browser profile. The page source has no banner
+   markup. Find the fetch preload and check the component identifier at the
+   end of its path. In this example it's `ConsentBanner`.
+2. In DevTools Network, filter by the island prefix. With the proxy settings
+   above, the request to `/shop/app1/_internal-islands/ConsentBanner` should
+   return the banner for a visitor whose policy calls for a choice.
+3. Reject and reload. The island response should contain no banner markup.
+   Check that a gated vendor makes no requests until you allow its category.
+   See [Verify consent](/docs/guides/verify-consent).
 
 ## Next steps
 

@@ -8,9 +8,13 @@ import { defineConfig } from 'astro/config';
 
 const ui = process.env.C15T_UI ?? 'svelte';
 const iab = process.env.C15T_IAB === '1';
-const deferred = process.env.C15T_DEFERRED === '1';
+const deferred = process.env.C15T_DEFERRED;
 
 export default defineConfig({
+	...(deferred === 'custom' && {
+		base: '/shop',
+		serverIslands: { routePrefix: '/app1/_internal-islands/' },
+	}),
 	adapter: deferred
 		? {
 				hooks: {
