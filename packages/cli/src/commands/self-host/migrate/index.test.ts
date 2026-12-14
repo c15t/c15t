@@ -106,6 +106,21 @@ describe('migrate command', () => {
 		expect(dependencies.createMigrator).not.toHaveBeenCalled();
 	});
 
+	it('saves the exact driver version when creating a config', async () => {
+		const driver = '@effect/sql-pg@4.0.0';
+		await migrate(createMockContext(), {
+			...dependencies,
+			ensureBackendConfig: () =>
+				Promise.resolve({
+					dependencies: [driver],
+					path: '/abs/c15t-backend.config.ts',
+				}),
+		});
+		expect(dependencies.installDependencies).toHaveBeenCalledWith(
+			expect.objectContaining({ dependenciesToAdd: [driver], saveExact: true })
+		);
+	});
+
 	it('plans before applying', async () => {
 		const context = createMockContext();
 		await migrate(context, dependencies);

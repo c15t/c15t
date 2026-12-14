@@ -84,7 +84,11 @@ describe('checkDatabaseDriver', () => {
 	let cli: string;
 	let backend: string;
 
-	const writeDriver = async (root: string, name: string, version: string) => {
+	const writeDriver = async (
+		root: string,
+		name: string,
+		version: string | null
+	) => {
 		const directory = path.join(root, 'node_modules/@effect', name);
 		await fs.mkdir(directory, { recursive: true });
 		await fs.writeFile(
@@ -129,7 +133,21 @@ describe('checkDatabaseDriver', () => {
 		);
 	});
 
-	it('accepts the pinned driver and ignores unused drivers', async () => {
+	const addEffect = async (root: string) => {
+		const dir = path.join(root, 'node_modules/effect');
+		await fs.mkdir(dir, { recursive: true });
+		await fs.writeFile(
+			path.join(dir, 'package.json'),
+			JSON.stringify({
+				exports: { './Redacted': './Redacted.js' },
+				version: '4.0.0',
+			})
+		);
+		await fs.writeFile(path.join(dir, 'Redacted.js'), '');
+	};
+
+	it('accepts the pinned driver with shared Effect and ignores unused drivers', async () => {
+		await addEffect(cwd);
 		await writeDriver(cwd, 'sql-pg', '4.0.0');
 		await writeDriver(cwd, 'sql-mysql2', '4.1.7');
 		expect(() => checkDatabaseDriver(database, cli)).not.toThrow();
@@ -144,18 +162,6 @@ describe('checkDatabaseDriver', () => {
 	it('detects separate Effect copies even when both versions match', async () => {
 		await writeDriver(cwd, 'sql-pg', '4.0.0');
 		const driver = path.join(cwd, 'node_modules/@effect/sql-pg');
-		const addEffect = async (root: string) => {
-			const dir = path.join(root, 'node_modules/effect');
-			await fs.mkdir(dir, { recursive: true });
-			await fs.writeFile(
-				path.join(dir, 'package.json'),
-				JSON.stringify({
-					exports: { './Redacted': './Redacted.js' },
-					version: '4.0.0',
-				})
-			);
-			await fs.writeFile(path.join(dir, 'Redacted.js'), '');
-		};
 		await addEffect(cwd);
 		await addEffect(driver);
 		expect(() => checkDatabaseDriver(database, cli)).toThrow(
@@ -168,6 +174,22 @@ describe('checkDatabaseDriver', () => {
 				},
 			})
 		);
+	});
+
+	it('leaves driver loading to the backend when peer metadata is absent', async () => {
+		await fs.writeFile(
+			path.join(backend, 'package.json'),
+			JSON.stringify({
+				exports: './dist/index.js',
+			})
+		);
+		await writeDriver(cwd, 'sql-pg', '4.0.0');
+		expect(() => checkDatabaseDriver(database, cli)).not.toThrow();
+	});
+
+	it('does not recommend a version change for unreadable driver metadata', async () => {
+		await writeDriver(cwd, 'sql-pg', null);
+		expect(() => checkDatabaseDriver(database, cli)).not.toThrow();
 	});
 
 	it('leaves missing driver guidance to the backend', () => {

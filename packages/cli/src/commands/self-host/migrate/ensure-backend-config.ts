@@ -18,7 +18,8 @@ import path from 'node:path';
 
 import type { DatabaseOption } from '@c15t/backend';
 import * as p from '@clack/prompts';
-import { satisfies } from 'semver';
+import { satisfies, valid, validRange } from 'semver';
+import { z } from 'zod';
 
 import type { CliContext } from '~/context/types';
 import { CliError } from '~/core/errors';
@@ -60,17 +61,21 @@ export const DIALECTS = {
 
 export type Dialect = keyof typeof DIALECTS;
 
+const backendManifest = z.object({
+	peerDependencies: z.record(z.string(), z.string()),
+});
+const driverManifest = z.object({ version: z.string() });
+
 // Resolve peers from the backend that provides createMigrator. A different
 // driver may be visible from the project root or the CLI itself.
 const resolveDriver = (dialect: Dialect, cliUrl: string) => {
 	const entry = createRequire(cliUrl).resolve('@c15t/backend');
 	const require = createRequire(entry);
 	// The backend exports dist/index.js but doesn't expose package.json.
-	const manifest = require('../package.json') as {
-		peerDependencies: Record<string, string>;
-	};
+	const manifest = backendManifest.safeParse(require('../package.json'));
 	const { driver } = DIALECTS[dialect];
-	const required = manifest.peerDependencies[driver];
+	const peer = manifest.data?.peerDependencies[driver];
+	const required = peer && validRange(peer) ? peer : undefined;
 	return { driver, require, required };
 };
 
@@ -89,15 +94,20 @@ export const checkDatabaseDriver = (
 	}
 	const { driver, require, required } = resolveDriver(database.dialect, cliUrl);
 	let manifestPath: string;
-	let installed: string;
+	let installed: string | undefined;
 	try {
 		manifestPath = require.resolve(`${driver}/package.json`);
-		installed = require(manifestPath).version;
+		installed = driverManifest.safeParse(require(manifestPath)).data?.version;
 	} catch {
 		// Let the backend handle missing drivers and packages that hide metadata.
 		return;
 	}
-	if (required && !satisfies(installed, required)) {
+	if (
+		required &&
+		installed &&
+		valid(installed) &&
+		!satisfies(installed, required)
+	) {
 		throw new CliError('MIGRATION_DRIVER_INCOMPATIBLE', {
 			details: `Found ${driver}@${installed}. Install ${driver}@${required} to match @c15t/backend.`,
 		});
