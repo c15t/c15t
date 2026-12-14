@@ -17,18 +17,6 @@ and how they can use data for ads. Before gtag.js runs, c15t queues the
 default values for `analytics_storage`, `ad_storage`, `ad_user_data` and
 `ad_personalization`.
 
-```ts title="src/consent-scripts.ts"
-import { gtag } from '@c15t/integrations/google-tag';
-
-export const scripts = [
-	gtag({
-		id: 'G-XXXXXXXXXX',
-		category: 'measurement',
-		loadMode: 'after-consent',
-	}),
-];
-```
-
 ## Configure the Google tag
 
 Replace `G-XXXXXXXXXX` with your Google Analytics measurement ID. For Google
@@ -41,6 +29,18 @@ other snippet or tag manager entry that loads the same tag.
 | pnpm            | `pnpm add @c15t/integrations`    |
 | yarn            | `yarn add @c15t/integrations`    |
 | bun             | `bun add @c15t/integrations`     |
+
+```ts title="src/consent-scripts.ts"
+import { gtag } from '@c15t/integrations/google-tag';
+
+export const scripts = [
+	gtag({
+		id: 'G-XXXXXXXXXX',
+		category: 'measurement',
+		loadMode: 'after-consent',
+	}),
+];
+```
 
 ## Register the scripts
 

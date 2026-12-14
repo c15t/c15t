@@ -14,6 +14,14 @@ and how they can use data for ads. Before gtag.js runs, c15t queues the
 default values for `analytics_storage`, `ad_storage`, `ad_user_data` and
 `ad_personalization`.
 
+## Configure the Google tag
+
+Replace `G-XXXXXXXXXX` with your Google Analytics measurement ID. For Google
+Ads, use your `AW-XXXXXXXXX` ID and set `category: 'marketing'`. Remove any
+other snippet or tag manager entry that loads the same tag.
+
+<CommandTabs command="@c15t/integrations" mode="install" />
+
 ```ts title="src/consent-scripts.ts"
 import { gtag } from '@c15t/integrations/google-tag';
 
@@ -25,14 +33,6 @@ export const scripts = [
 	}),
 ];
 ```
-
-## Configure the Google tag
-
-Replace `G-XXXXXXXXXX` with your Google Analytics measurement ID. For Google
-Ads, use your `AW-XXXXXXXXX` ID and set `category: 'marketing'`. Remove any
-other snippet or tag manager entry that loads the same tag.
-
-<CommandTabs command="@c15t/integrations" mode="install" />
 
 <include src="../shared/integrations/register-scripts.mdx" />
 
