@@ -1,0 +1,12 @@
+{/* Generated from internals/doc-snippets/nextjs/rendering/browser-banner.tsx (docs:browser-banner) by scripts/sync-example-docs.ts. Edit the source file. */}
+
+```tsx title="components/browser-banner.tsx"
+'use client';
+
+import dynamic from 'next/dynamic';
+
+export const BrowserBanner = dynamic(
+	async () => (await import('c15t/next')).ConsentBanner,
+	{ ssr: false }
+);
+```
