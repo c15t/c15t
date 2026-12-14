@@ -122,34 +122,32 @@ export class DriverNotInstalledError extends Error {
 	}
 }
 
-const driver = {
-	mysql: '@effect/sql-mysql2',
-	postgres: '@effect/sql-pg',
-	sqlite: '@effect/sql-sqlite-node',
-} as const;
+// Turbopack treats a literal import as optional only inside a try block.
+// Keep the specifiers visible so bundlers can still trace the installed driver.
+// Effect.promise defers each import until the runtime builds the chosen layer.
+const postgresDriver = Effect.promise(async () => {
+	try {
+		return await import('@effect/sql-pg');
+	} catch {
+		throw new DriverNotInstalledError('postgres', '@effect/sql-pg');
+	}
+});
 
-/**
- * Imports a driver, turning "not installed" into an actionable message.
- *
- * Exported for its test: the failure only happens when an optional peer is
- * absent, and all three are present in this repo, so the only way to exercise
- * it is to hand it an importer that fails. Not part of the public API.
- *
- * @internal
- */
-export const loadDriver = <A>(
-	dialect: DatabaseConfig['dialect'],
-	importer: () => Promise<A>
-): Effect.Effect<A> =>
-	Effect.tryPromise({
-		catch: () => new DriverNotInstalledError(dialect, driver[dialect]),
-		try: importer,
-	}).pipe(
-		// A missing driver is a configuration error the operator must fix, not a
-		// condition the backend can recover from, so it is a defect rather than
-		// a typed failure every caller would have to thread through.
-		Effect.orDie
-	);
+const mysqlDriver = Effect.promise(async () => {
+	try {
+		return await import('@effect/sql-mysql2');
+	} catch {
+		throw new DriverNotInstalledError('mysql', '@effect/sql-mysql2');
+	}
+});
+
+const sqliteDriver = Effect.promise(async () => {
+	try {
+		return await import('@effect/sql-sqlite-node');
+	} catch {
+		throw new DriverNotInstalledError('sqlite', '@effect/sql-sqlite-node');
+	}
+});
 
 /**
  * Appends a Postgres startup option to a connection URL.
@@ -245,7 +243,7 @@ const fromConfig = (
 		case 'postgres':
 			return Layer.unwrap(
 				Effect.map(
-					loadDriver('postgres', () => import('@effect/sql-pg')),
+					postgresDriver,
 					// Redacted because the URL carries credentials, and Effect keeps
 					// them out of logs and error messages by construction.
 					({ PgClient }) =>
@@ -258,18 +256,14 @@ const fromConfig = (
 			);
 		case 'mysql':
 			return Layer.unwrap(
-				Effect.map(
-					loadDriver('mysql', () => import('@effect/sql-mysql2')),
-					({ MysqlClient }) =>
-						MysqlClient.layer({ url: Redacted.make(withMysqlUtc(config.url)) })
+				Effect.map(mysqlDriver, ({ MysqlClient }) =>
+					MysqlClient.layer({ url: Redacted.make(withMysqlUtc(config.url)) })
 				)
 			);
 		case 'sqlite':
 			return Layer.unwrap(
-				Effect.map(
-					loadDriver('sqlite', () => import('@effect/sql-sqlite-node')),
-					({ SqliteClient }) =>
-						SqliteClient.layer({ filename: config.filename })
+				Effect.map(sqliteDriver, ({ SqliteClient }) =>
+					SqliteClient.layer({ filename: config.filename })
 				)
 			);
 		default:
