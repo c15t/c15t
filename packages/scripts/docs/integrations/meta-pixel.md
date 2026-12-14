@@ -16,10 +16,6 @@ view. If the visitor withdraws consent, the helper calls
 `fbq('consent', 'revoke')`. The script stays on the page. By default, c15t also
 reloads the page.
 
-> This page is the code reference for `metaPixel`. To set up the cookie banner for Meta Pixel, use the Inth guide.
->
-> [Setup guide](https://inth.com/integrations/meta-pixel)
-
 ## Configure the Meta Pixel
 
 Copy the pixel ID from Meta Events Manager. Remove the original pixel snippet,

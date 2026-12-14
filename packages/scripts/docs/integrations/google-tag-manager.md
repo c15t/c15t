@@ -1,20 +1,19 @@
 ---
 title: Google Tag Manager
-description: Connect Google Tag Manager to c15t with Consent Mode v2, configure
-  tags and triggers inside GTM, and verify signals in Tag Assistant.
+description: Set Google Consent Mode v2 defaults with c15t or make Google Tag
+  Manager wait for measurement or marketing consent.
 seoTitle: Google Tag Manager Consent Mode v2 for c15t
-seoDescription: Set up Google Tag Manager with c15t or the c15t GTM template,
-  configure tag consent checks in GTM, and verify Consent Mode v2 in Tag
-  Assistant.
+seoDescription: Set Consent Mode v2 defaults before Google Tag Manager starts,
+  delay the container until consent with c15t and check tags in Tag Assistant.
 icon: google-tag-manager
 group: integrations
 ---
 
-Connect Google Tag Manager to c15t so Google tags receive Consent Mode v2 signals before they fire and third-party tags inside your container wait for consent.
-
-> This page is the code reference for `googleTagManager`. To set up the cookie banner for Google Tag Manager, use the Inth guide.
->
-> [Setup guide](https://inth.com/integrations/google-tag-manager)
+Under an opt-in policy, delay Google Tag Manager by setting
+`loadMode: 'after-consent'` on the c15t `googleTagManager` helper.
+The container then waits for either `measurement` or `marketing` consent.
+By default, c15t queues Google Consent Mode v2 signals and loads GTM before
+the visitor chooses.
 
 ## Pick a setup method
 
@@ -39,7 +38,9 @@ Copy your `GTM-XXXXXXX` container ID from Google Tag Manager and remove any exis
 ```ts title="src/consent-scripts.ts"
 import { googleTagManager } from '@c15t/integrations/google-tag-manager';
 
-export const scripts = [googleTagManager({ id: 'GTM-XXXXXXX' })];
+export const scripts = [
+	googleTagManager({ id: 'GTM-XXXXXXX', loadMode: 'after-consent' }),
+];
 ```
 
 ## Register the scripts
@@ -257,13 +258,7 @@ After you register the helper, complete [configure consent inside the container]
 | `'always'` (default) | Loads `gtm.js` under `necessary` and sends `gtag('consent', 'default', ...)` with current permissions before the container starts. | Sends `gtag('consent', 'update', ...)`, then pushes a `consent-update` event to `dataLayer`.                                 |
 | `'after-consent'`    | Sends no requests to Google and creates no `dataLayer` or `gtag`.                                                                  | Loads `gtm.js` once with `consent` `default` carrying current permissions. Later changes send `update` and `consent-update`. |
 
-Pass `loadMode: 'after-consent'` when your policy forbids any request to Google before opt-in:
-
-```ts title="src/consent-scripts.ts (partial)"
-googleTagManager({ id: 'GTM-XXXXXXX', loadMode: 'after-consent' }),
-```
-
-Four differences matter when you switch to `'after-consent'`:
+When you use `'after-consent'`:
 
 * **Policy behavior.** Under `opt-out` or `none`, optional categories start allowed, so `gtm.js` loads on the first page unless restricted by a saved refusal or privacy signal. See [policies](../concepts/policies.md).
 * **Category default.** Because `necessary` is always allowed, `'after-consent'` defaults to `{ or: ['measurement', 'marketing'] }`. Pass `category: 'measurement'` if your container holds only analytics tags.
@@ -386,3 +381,17 @@ Test in a private browser window with an opt-in policy using **Preview** in GTM 
 4. Turn both categories off and save. Confirm c15t reloads the page and sends zero requests to Google.
 
 See the [consent verification guide](../guides/verify-consent.md) for navigation and hosting checks.
+
+## Frequently asked questions
+
+### How do I make Google Tag Manager wait for analytics consent?
+
+Set `category: 'measurement'` alongside `loadMode: 'after-consent'` on
+`googleTagManager`. With an opt-in policy, visitors who allow only marketing
+will still have `gtm.js` blocked.
+
+### Does Consent Mode v2 block every tag in GTM?
+
+No. Google tags can send cookieless pings when storage is denied. For a
+third-party tag that must wait, [configure a consent check](#configure-consent-inside-the-container)
+for its purpose in GTM.

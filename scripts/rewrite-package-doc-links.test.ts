@@ -26,19 +26,15 @@ test('filtered bundles retain the actual theme source', async () => {
 
 test('restored pages keep the docs config flatteners', async () => {
 	const source = fileURLToPath(
-		new URL('../docs/integrations/liveintent.mdx', import.meta.url)
+		new URL('./fixtures/signpost.mdx', import.meta.url)
 	);
 	const markdown = await restorePackageDocIncludes(
 		'[Error: Could not include file ../shared/integrations/register-scripts.mdx]',
 		source
 	);
 	expect(markdown).not.toContain('<Signpost');
-	expect(markdown).toContain(
-		'> This page is the code reference for `liveIntentTag`. To set up the cookie banner for LiveIntent, use the Inth guide.'
-	);
-	expect(markdown).toContain(
-		'> [Setup guide](https://inth.com/integrations/liveintent)'
-	);
+	expect(markdown).toContain('> Check when `measurement` scripts load.');
+	expect(markdown).toContain('> [Verify consent](/docs/guides/verify-consent)');
 });
 
 test('unresolved conversion errors stop publication', async () => {

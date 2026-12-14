@@ -1,32 +1,39 @@
 ---
 title: Google Tag
-description: Load gtag.js for Google Analytics or Google Ads before or after
-  consent with c15t Consent Mode v2 signals, and verify the consent commands in
-  DevTools.
+description: Block Google Analytics until measurement consent with c15t and send
+  Google Consent Mode v2 signals before gtag.js runs.
 seoTitle: Google tag (gtag.js) Consent Mode v2 with c15t
-seoDescription: Send Google Consent Mode v2 signals before gtag.js runs. c15t
-  maps consent to analytics_storage, ad_storage, ad_user_data and
-  ad_personalization.
+seoDescription: Block Google Analytics until measurement consent with c15t, set
+  Google Consent Mode v2 defaults before gtag.js runs and verify them in Tag
+  Assistant.
 icon: google-analytics
 group: integrations
 ---
 
-The c15t `gtag` helper loads Google's gtag.js for Google Analytics or Google
-Ads. With the default `loadMode: 'always'`, gtag.js loads on every page, before
-the visitor chooses. You must give a category, usually `measurement` or
-`marketing`, but in this mode the category does not delay the load. With
-`loadMode: 'after-consent'`, c15t sends nothing to Google until the category has
-consent. In both modes, the helper sends the Google Consent Mode v2 default with
-`gtag('consent', 'default', ...)` before `config`. Each consent change sends an
-`update`. `measurement` controls `analytics_storage`, and `marketing` controls
-`ad_storage`, `ad_user_data`, and `ad_personalization`. The `consentMapping`
-option replaces this map.
+To block Google Analytics until consent, use an opt-in policy and set
+`category: 'measurement'` and `loadMode: 'after-consent'` on the c15t
+`gtag` helper. Google Consent Mode v2 tells Google tags what they can store
+and how they can use data for ads. Before gtag.js runs, c15t queues the
+default values for `analytics_storage`, `ad_storage`, `ad_user_data` and
+`ad_personalization`.
+
+```ts title="src/consent-scripts.ts"
+import { gtag } from '@c15t/integrations/google-tag';
+
+export const scripts = [
+	gtag({
+		id: 'G-XXXXXXXXXX',
+		category: 'measurement',
+		loadMode: 'after-consent',
+	}),
+];
+```
 
 ## Configure the Google tag
 
-Copy the tag ID, for example `G-XXXXXXXXXX` for Google Analytics or
-`AW-XXXXXXXXX` for Google Ads. Remove any `gtag.js` snippet already in your
-HTML and any tag-manager entry that loads the same tag.
+Replace `G-XXXXXXXXXX` with your Google Analytics measurement ID. For Google
+Ads, use your `AW-XXXXXXXXX` ID and set `category: 'marketing'`. Remove any
+other snippet or tag manager entry that loads the same tag.
 
 | Package manager | Command                          |
 | :-------------- | :------------------------------- |
@@ -34,12 +41,6 @@ HTML and any tag-manager entry that loads the same tag.
 | pnpm            | `pnpm add @c15t/integrations`    |
 | yarn            | `yarn add @c15t/integrations`    |
 | bun             | `bun add @c15t/integrations`     |
-
-```ts title="src/consent-scripts.ts"
-import { gtag } from '@c15t/integrations/google-tag';
-
-export const scripts = [gtag({ id: 'G-XXXXXXXXXX', category: 'measurement' })];
-```
 
 ## Register the scripts
 
@@ -265,13 +266,6 @@ options above instead.
 | `'always'`        | Loads `gtag/js` and sends `consent` `default` with the current permissions, then `config`. | Sends `consent` `update` with the mapped types granted.                                                                           |
 | `'after-consent'` | Sends nothing to Google. The helper creates no `dataLayer` or `gtag` function.             | Loads `gtag/js` once. `consent` `default` carries the current permissions and comes before `config`. Later changes send `update`. |
 
-Use `'after-consent'` when your policy forbids any request to Google before
-the visitor opts in:
-
-```ts title="src/consent-scripts.ts (partial)"
-gtag({ id: 'G-XXXXXXXXXX', category: 'measurement', loadMode: 'after-consent' }),
-```
-
 `'after-consent'` waits for the category to be allowed, not for a recorded
 choice. Under an `opt-in` policy, that happens when the visitor allows it.
 Under an `opt-out` or `none` policy, optional categories are allowed before a
@@ -335,17 +329,7 @@ On a plain HTML page with the script tag, you gate Google's snippet instead
 and it loads only after consent; see
 [HTML scripts](../frameworks/html/scripts.md#google-consent-mode-and-tag-managers).
 
-With the default `loadMode: 'always'`:
-
-1. In a private window with an opt-in policy, load the page. `gtag/js` loads.
-   In Google Tag Assistant, the `consent` `default` command comes before
-   `config`, with `analytics_storage` and `ad_storage` set to `denied`.
-2. Open Privacy settings and allow the tag's category. Tag Assistant shows an
-   `update` command that grants the mapped types.
-3. Turn the category off again and save. c15t reloads the page, and the new
-   page starts with those types denied.
-
-With `loadMode: 'after-consent'`:
+With `loadMode: 'after-consent'` as in the example:
 
 1. In a private window with an opt-in policy, filter DevTools Network by
    `google` and load the page. No request appears, and `window.dataLayer` is
@@ -356,9 +340,40 @@ With `loadMode: 'after-consent'`:
 3. Turn the category off again and save. c15t reloads the page, and the new
    page makes no request to Google.
 
+With the default `loadMode: 'always'`:
+
+1. In a private window with an opt-in policy, load the page. `gtag/js` loads.
+   In Google Tag Assistant, the `consent` `default` command comes before
+   `config`, with `analytics_storage` and `ad_storage` set to `denied`.
+2. Open Privacy settings and allow the tag's category. Tag Assistant shows an
+   `update` command that grants the mapped types.
+3. Turn the category off again and save. c15t reloads the page, and the new
+   page starts with those types denied.
+
 In either mode, with client-side navigation, check that each route change
 sends one page view. A separate router integration that also sends
 `page_view` doubles the count.
 
 See the [consent verification guide](../guides/verify-consent.md) for hosting
 checks.
+
+## Frequently asked questions
+
+### Does c15t support Google Consent Mode v2?
+
+Yes. By default, `measurement` controls `analytics_storage` and `marketing`
+controls the three ad signals. The helper queues `consent` `default` before
+`config` and sends `consent` `update` when permissions change.
+
+### How do I block Google Analytics until consent?
+
+Use `loadMode: 'after-consent'` with `category: 'measurement'` under an opt-in
+policy. Remove any other Analytics snippet or GTM tag that loads the same ID.
+In a private window, check that `gtag/js` first appears in DevTools **Network**
+when you allow measurement.
+
+### Does supporting Consent Mode v2 make a CMP Google-certified?
+
+No. Google certifies consent management platforms separately. c15t supports
+Consent Mode v2 and, with an IAB policy in Inth and the `@c15t/iab` add-on,
+IAB TCF. Publishers can check [Google's list of certified CMPs](https://support.google.com/admanager/answer/13554116#certified-cmps).
