@@ -19,12 +19,16 @@ export const matchesIfNoneMatch = function matchesIfNoneMatch(
 	}
 
 	const current = etag.replace(/^W\//u, '');
-	// Consume one list member at a time. Commas inside the quoted opaque
-	// tag are data, and empty list members are allowed (RFC 9110 §5.6.1).
-	const member =
-		/[ \t]*(?:(?:W\/)?(?<tag>"[\x21\x23-\x7e\x80-\xff]*")[ \t]*)?(?:,|$)/uy;
+	// Skip whitespace and empty list members in one pass (RFC 9110 §5.6.1).
+	// A comma inside a quoted tag belongs to the tag, not the list.
+	const member = /(?:W\/)?(?<tag>"[\x21\x23-\x7e\x80-\xff]*")[ \t]*(?:,|$)/uy;
 	let matched = false;
 	while (member.lastIndex < header.length) {
+		const char = header[member.lastIndex];
+		if (char === ' ' || char === '\t' || char === ',') {
+			member.lastIndex += 1;
+			continue;
+		}
 		const match = member.exec(header);
 		if (!match) {
 			return false;

@@ -10,6 +10,7 @@ describe('If-None-Match for an existing representation', () => {
 		['W/"v1"', 'W/"v1"'],
 		['"old,tag" ,\t W/"v1" , "other"', '"v1"'],
 		[', "old",, "v1,2" ,', 'W/"v1,2"'],
+		['\t , \t, W/"v1"\t, \t, ', '"v1"'],
 		['*', undefined],
 		[' \t* ', '"v1"'],
 	])('matches %s against %s', (header, etag) => {
@@ -27,6 +28,7 @@ describe('If-None-Match for an existing representation', () => {
 		'"old,v1"',
 		'"v1", *',
 		'"v1" "other"',
+		'"v1", \t , \tinvalid',
 	])('ignores a stale or invalid condition %j', (header) => {
 		expect(matchesIfNoneMatch(header, '"v1"')).toBe(false);
 	});
