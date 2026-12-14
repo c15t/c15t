@@ -18,10 +18,6 @@ loads. If the visitor withdraws consent, the helper calls
 `oaiq('consent', false)`. The SDK stays on the page. By default, c15t also
 reloads the page.
 
-> This page is the code reference for `openaiPixel`. To set up the cookie banner for OpenAI Pixel, use the Inth guide.
->
-> [Setup guide](https://inth.com/integrations/openai-pixel)
-
 ## Configure the OpenAI Pixel
 
 Copy the pixel ID from the conversions tab in OpenAI Ads Manager. Remove the

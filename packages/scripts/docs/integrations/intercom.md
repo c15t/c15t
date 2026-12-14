@@ -15,10 +15,6 @@ or `window.intercomSettings`. If the visitor withdraws consent, the helper does
 not call an Intercom API, such as `shutdown`. The Messenger continues to work
 until c15t reloads the page, which c15t does by default.
 
-> This page is the code reference for `intercom`. To set up the cookie banner for Intercom, use the Inth guide.
->
-> [Setup guide](https://inth.com/integrations/intercom)
-
 ## Configure Intercom
 
 Copy the app ID from your Intercom installation snippet, where it is set as

@@ -19,10 +19,6 @@ Google Maps URL, so the browser does not connect to Google. If the visitor
 withdraws consent, `ConsentGate` removes the iframe. With `data-category`, c15t
 moves the URL from `src` to `data-src`.
 
-> This page is the code reference for embedding Google Maps behind `ConsentGate`. To set up the cookie banner for Google Maps, use the Inth guide.
->
-> [Setup guide](https://inth.com/integrations/google-maps)
-
 ## Configure the map
 
 Copy the map's iframe embed URL. Choose the category matching its use in your
