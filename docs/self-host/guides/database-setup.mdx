@@ -13,7 +13,16 @@ group: self-host
 | MySQL | `{ dialect: 'mysql', url }` | `@effect/sql-mysql2` |
 | SQLite | `{ dialect: 'sqlite', filename }` | `@effect/sql-sqlite-node` |
 
-Install the driver version listed in your backend release's peer dependencies.
+Pin the driver to the exact version in your installed `@c15t/backend` package's
+`peerDependencies`. For example, if the PostgreSQL peer is `4.0.0`, run
+`npm install --save-exact @effect/sql-pg@4.0.0` or
+`bun add --exact @effect/sql-pg@4.0.0`.
+
+Upgrading the driver alone can install a second copy of `effect`. The driver
+then can't read the database URL that the backend wrapped with `Redacted`.
+If an older CLI reports `Unable to get redacted value`, check the driver pin,
+reinstall the matching version and rerun `c15t self-host migrate --plan`.
+
 The v3 backend takes `database`, not the old ORM `adapter` configuration.
 Applications already using Effect can supply a compatible SQL client layer.
 

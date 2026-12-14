@@ -21,7 +21,10 @@
 import { createMigrator } from '@c15t/backend';
 
 import { installDependencies } from '~/commands/generate/options/utils/dependencies';
-import { ensureBackendConfig } from '~/commands/self-host/migrate/ensure-backend-config';
+import {
+	checkDatabaseDriver,
+	ensureBackendConfig,
+} from '~/commands/self-host/migrate/ensure-backend-config';
 import { readDatabaseConfig } from '~/commands/self-host/migrate/read-config';
 import {
 	confirmApply,
@@ -93,6 +96,7 @@ export const migrate = async function migrate(
 		context,
 		configResult.path
 	);
+	checkDatabaseDriver(database);
 
 	// Disposed at the end: it owns the connection pool, and a CLI process
 	// holding one open does not exit.

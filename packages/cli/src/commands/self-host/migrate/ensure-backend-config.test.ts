@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	buildConfig,
+	checkDatabaseDriver,
 	CONFIG_FILENAME,
 	ensureBackendConfig,
 } from './ensure-backend-config';
@@ -74,6 +75,77 @@ describe('buildConfig', () => {
 	});
 });
 
+describe('checkDatabaseDriver', () => {
+	const database = {
+		dialect: 'postgres',
+		url: 'postgres://localhost/test',
+	} as const;
+	let cwd: string;
+	let cli: string;
+	let backend: string;
+
+	const writeDriver = async (root: string, name: string, version: string) => {
+		const directory = path.join(root, 'node_modules/@effect', name);
+		await fs.mkdir(directory, { recursive: true });
+		await fs.writeFile(
+			path.join(directory, 'package.json'),
+			JSON.stringify({ version })
+		);
+	};
+
+	beforeEach(async () => {
+		cwd = await makeTmpDir('c15t-driver');
+		cli = path.join(cwd, 'cli.mjs');
+		backend = path.join(cwd, 'node_modules/@c15t/backend');
+		await fs.mkdir(path.join(backend, 'dist'), { recursive: true });
+		await fs.writeFile(
+			path.join(backend, 'package.json'),
+			JSON.stringify({
+				exports: './dist/index.js',
+				peerDependencies: {
+					'@effect/sql-mysql2': '4.0.0',
+					'@effect/sql-pg': '4.0.0',
+				},
+			})
+		);
+		await fs.writeFile(path.join(backend, 'dist/index.js'), '');
+	});
+
+	afterEach(async () => {
+		await fs.rm(cwd, { force: true, recursive: true });
+	});
+
+	it('reports the driver resolved by the backend even if the root has the right version', async () => {
+		await writeDriver(cwd, 'sql-pg', '4.0.0');
+		await writeDriver(backend, 'sql-pg', '4.1.7');
+		expect(() => checkDatabaseDriver(database, cli)).toThrow(
+			expect.objectContaining({
+				code: 'MIGRATION_DRIVER_INCOMPATIBLE',
+				context: {
+					details:
+						'Found @effect/sql-pg@4.1.7. Install @effect/sql-pg@4.0.0 to match @c15t/backend.',
+				},
+			})
+		);
+	});
+
+	it('accepts the pinned driver and ignores unused drivers', async () => {
+		await writeDriver(cwd, 'sql-pg', '4.0.0');
+		await writeDriver(cwd, 'sql-mysql2', '4.1.7');
+		expect(() => checkDatabaseDriver(database, cli)).not.toThrow();
+		expect(() =>
+			checkDatabaseDriver(
+				{ dialect: 'mysql', url: 'mysql://localhost/test' },
+				cli
+			)
+		).toThrow('Incompatible database driver');
+	});
+
+	it('leaves missing driver guidance to the backend', () => {
+		expect(() => checkDatabaseDriver(database, cli)).not.toThrow();
+	});
+});
+
 describe('ensureBackendConfig', () => {
 	it('writes a config for the chosen engine', async () => {
 		const cwd = await makeTmpDir('c15t-pg');
@@ -87,7 +159,7 @@ describe('ensureBackendConfig', () => {
 		expect(result?.path).toBe(path.join(cwd, CONFIG_FILENAME));
 		// Drivers are optional peers, so the chosen engine decides which one is
 		// installed.
-		expect(result?.dependencies).toEqual(['@effect/sql-pg']);
+		expect(result?.dependencies).toEqual(['@effect/sql-pg@4.0.0']);
 		expect(await readGenerated(cwd)).toContain("dialect: 'postgres'");
 	});
 
@@ -100,7 +172,7 @@ describe('ensureBackendConfig', () => {
 			prompts
 		);
 
-		expect(result?.dependencies).toEqual(['@effect/sql-sqlite-node']);
+		expect(result?.dependencies).toEqual(['@effect/sql-sqlite-node@4.0.0']);
 	});
 
 	it('leaves an existing config alone', async () => {

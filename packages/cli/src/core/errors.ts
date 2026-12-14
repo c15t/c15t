@@ -189,6 +189,10 @@ export const ERROR_CATALOG = {
 	},
 
 	// --- Migration Errors ---
+	MIGRATION_DRIVER_INCOMPATIBLE: {
+		code: 'MIGRATION_DRIVER_INCOMPATIBLE',
+		message: 'Incompatible database driver',
+	},
 	MIGRATION_FAILED: {
 		code: 'MIGRATION_FAILED',
 		hint: 'Check the error details and database connection',

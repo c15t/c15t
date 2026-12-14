@@ -13,9 +13,12 @@
  */
 
 import fs from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
+import type { DatabaseOption } from '@c15t/backend';
 import * as p from '@clack/prompts';
+import { satisfies } from 'semver';
 
 import type { CliContext } from '~/context/types';
 import { CliError } from '~/core/errors';
@@ -56,6 +59,47 @@ export const DIALECTS = {
 } as const;
 
 export type Dialect = keyof typeof DIALECTS;
+
+// Resolve peers from the backend that provides createMigrator. A different
+// driver may be visible from the project root or the CLI itself.
+const resolveDriver = (dialect: Dialect, cliUrl: string) => {
+	const entry = createRequire(cliUrl).resolve('@c15t/backend');
+	const require = createRequire(entry);
+	// The backend exports dist/index.js but doesn't expose package.json.
+	const manifest = require('../package.json') as {
+		peerDependencies: Record<string, string>;
+	};
+	const { driver } = DIALECTS[dialect];
+	const required = manifest.peerDependencies[driver];
+	return { driver, require, required };
+};
+
+/** Check only the driver the backend will load. Custom layers own their clients. */
+export const checkDatabaseDriver = (
+	database: DatabaseOption,
+	cliUrl = import.meta.url
+) => {
+	if (
+		!database ||
+		!('dialect' in database) ||
+		!Object.hasOwn(DIALECTS, database.dialect)
+	) {
+		return;
+	}
+	const { driver, require, required } = resolveDriver(database.dialect, cliUrl);
+	let installed: string;
+	try {
+		installed = require(`${driver}/package.json`).version;
+	} catch {
+		// Let the backend handle missing drivers and packages that hide metadata.
+		return;
+	}
+	if (required && !satisfies(installed, required)) {
+		throw new CliError('MIGRATION_DRIVER_INCOMPATIBLE', {
+			details: `Found ${driver}@${installed}. Install ${driver}@${required} to match @c15t/backend.`,
+		});
+	}
+};
 
 interface PromptDependencies {
 	select: typeof p.select;
@@ -176,7 +220,11 @@ export const ensureBackendConfig = async function ensureBackendConfig(
 			'Environment'
 		);
 
-		return { dependencies: [DIALECTS[dialect].driver], path: targetPath };
+		const { driver, required } = resolveDriver(dialect, import.meta.url);
+		return {
+			dependencies: [required ? `${driver}@${required}` : driver],
+			path: targetPath,
+		};
 	} catch (err) {
 		if (err instanceof Cancelled) {
 			return context.error.handleCancel('Operation cancelled.', {
