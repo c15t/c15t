@@ -11,6 +11,12 @@ group: self-host
 records or depend on the visitor's location. The backend generates its revision
 from the configuration and returns it as an `ETag`.
 
+To revalidate a cached manifest or script, send its `ETag` in `If-None-Match`.
+If a CDN changes `"abc"` to `W/"abc"`, both forms still match. The backend
+returns `304 Not Modified` without a body if any tag in the list matches or
+if you send `If-None-Match: *`. A stale tag alone returns `200` with the
+current body.
+
 Add these options to the [backend configuration](/docs/self-host/api/configuration):
 
 ```ts

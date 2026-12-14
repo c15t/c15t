@@ -374,6 +374,21 @@ describe('manifest route', () => {
 		}
 	);
 
+	test.each<[string | null, string]>([
+		['"v1"', 'W/"v1"'],
+		['W/"v1,2"', '"old", "v1,2"'],
+		['"v1"', '*'],
+		[null, '*'],
+	])('revalidates %s with If-None-Match %s', async (etag, value) => {
+		const fetch = upstream(MANIFEST, etag ? { etag } : {});
+		const response = await route({ fetch })(
+			request('/api/c15t/manifest', { headers: { 'if-none-match': value } })
+		);
+		expect(response.status).toBe(304);
+		expect(response.body).toBeNull();
+		expect(response.headers.get('etag')).toBe(etag);
+	});
+
 	test('serves the body when the ETag does not match', async () => {
 		const response = await route({ fetch: upstream() })(
 			request('/api/c15t/manifest', { headers: { 'if-none-match': '"old"' } })
@@ -471,7 +486,7 @@ describe('manifest request credentials', () => {
 		expect(callHeaders(fetch).get('cookie')).toBeNull();
 	});
 
-	test('answers a credentialed read private, without validators', async () => {
+	test.each(['"rev"', '*'])('keeps reads private for %s', async (value) => {
 		const fetch = upstream(MANIFEST, {
 			'cache-control': 'public, s-maxage=120',
 			etag: '"rev"',
@@ -479,7 +494,7 @@ describe('manifest request credentials', () => {
 		const handle = route({ fetch, proxy: { cookieNames: ['c15t'] } });
 		const credentialed = await handle(
 			request('/api/c15t/manifest', {
-				headers: { cookie: 'c15t=abc', 'if-none-match': '"rev"' },
+				headers: { cookie: 'c15t=abc', 'if-none-match': value },
 			})
 		);
 		expect(credentialed.status).toBe(200);

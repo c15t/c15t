@@ -7,6 +7,7 @@
  * harder to read than it needs to be.
  */
 
+import { matchesIfNoneMatch } from '@c15t/schema/types';
 import { describeRoute } from 'hono-openapi';
 
 import type { RouteContext } from '../context';
@@ -38,9 +39,7 @@ export const register = function register({
 			c.header('CDN-Cache-Control', manifest.cacheControl);
 			c.header('ETag', manifest.etag);
 
-			// A matching etag means the client already has this manifest; 304
-			// saves re-sending a document that can be large.
-			if (c.req.header('If-None-Match') === manifest.etag) {
+			if (matchesIfNoneMatch(c.req.header('If-None-Match'), manifest.etag)) {
 				return c.body(null, 304);
 			}
 
