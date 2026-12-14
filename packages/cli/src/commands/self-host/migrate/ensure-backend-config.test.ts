@@ -141,6 +141,35 @@ describe('checkDatabaseDriver', () => {
 		).toThrow('Incompatible database driver');
 	});
 
+	it('detects separate Effect copies even when both versions match', async () => {
+		await writeDriver(cwd, 'sql-pg', '4.0.0');
+		const driver = path.join(cwd, 'node_modules/@effect/sql-pg');
+		const addEffect = async (root: string) => {
+			const dir = path.join(root, 'node_modules/effect');
+			await fs.mkdir(dir, { recursive: true });
+			await fs.writeFile(
+				path.join(dir, 'package.json'),
+				JSON.stringify({
+					exports: { './Redacted': './Redacted.js' },
+					version: '4.0.0',
+				})
+			);
+			await fs.writeFile(path.join(dir, 'Redacted.js'), '');
+		};
+		await addEffect(cwd);
+		await addEffect(driver);
+		expect(() => checkDatabaseDriver(database, cli)).toThrow(
+			expect.objectContaining({
+				code: 'MIGRATION_DRIVER_INCOMPATIBLE',
+				context: {
+					details: expect.stringContaining(
+						'@effect/sql-pg and @c15t/backend load separate copies of effect'
+					),
+				},
+			})
+		);
+	});
+
 	it('leaves missing driver guidance to the backend', () => {
 		expect(() => checkDatabaseDriver(database, cli)).not.toThrow();
 	});

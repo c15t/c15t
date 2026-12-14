@@ -21,6 +21,7 @@ const dispose = vi.fn(() => Promise.resolve());
 const confirmApply = vi.fn();
 
 const dependencies = {
+	checkDatabaseDriver: vi.fn(),
 	confirmApply,
 	createMigrator: vi.fn(() => ({ apply, dispose, plan })),
 	describePlan: vi.fn(),
@@ -93,6 +94,16 @@ describe('migrate command', () => {
 
 		await expect(migrate(context, dependencies)).rejects.toThrow();
 		expect(dependencies.readDatabaseConfig).not.toHaveBeenCalled();
+	});
+
+	it('stops before creating a migrator when the driver is incompatible', async () => {
+		dependencies.checkDatabaseDriver.mockImplementationOnce(() => {
+			throw new Error('Incompatible database driver');
+		});
+		await expect(migrate(createMockContext(), dependencies)).rejects.toThrow(
+			'Incompatible database driver'
+		);
+		expect(dependencies.createMigrator).not.toHaveBeenCalled();
 	});
 
 	it('plans before applying', async () => {

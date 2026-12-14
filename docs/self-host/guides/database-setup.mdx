@@ -23,6 +23,11 @@ then can't read the database URL that the backend wrapped with `Redacted`.
 If an older CLI reports `Unable to get redacted value`, check the driver pin,
 reinstall the matching version and rerun `c15t self-host migrate --plan`.
 
+If the driver version matches but the CLI reports separate copies of `effect`,
+check your dependency tree. PostgreSQL and MySQL drivers need to share the
+backend's copy of `effect` to read the database URL. Deduplicate the package
+and rerun the plan.
+
 The v3 backend takes `database`, not the old ORM `adapter` configuration.
 Applications already using Effect can supply a compatible SQL client layer.
 

@@ -36,6 +36,7 @@ import { CliError } from '~/core/errors';
 import { TelemetryEventName } from '~/utils/telemetry';
 
 interface MigrateDependencies {
+	checkDatabaseDriver: typeof checkDatabaseDriver;
 	confirmApply: typeof confirmApply;
 	createMigrator: typeof createMigrator;
 	describePlan: typeof describePlan;
@@ -46,6 +47,7 @@ interface MigrateDependencies {
 }
 
 const defaultMigrateDependencies: MigrateDependencies = {
+	checkDatabaseDriver,
 	confirmApply,
 	createMigrator,
 	describePlan,
@@ -89,6 +91,7 @@ export const migrate = async function migrate(
 			autoInstall: true,
 			context,
 			dependenciesToAdd: configResult.dependencies,
+			saveExact: true,
 		});
 	}
 
@@ -96,7 +99,7 @@ export const migrate = async function migrate(
 		context,
 		configResult.path
 	);
-	checkDatabaseDriver(database);
+	dependencies.checkDatabaseDriver(database);
 
 	// Disposed at the end: it owns the connection pool, and a CLI process
 	// holding one open does not exit.

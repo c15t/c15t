@@ -81,15 +81,18 @@ export const checkDatabaseDriver = (
 ) => {
 	if (
 		!database ||
+		typeof database !== 'object' ||
 		!('dialect' in database) ||
 		!Object.hasOwn(DIALECTS, database.dialect)
 	) {
 		return;
 	}
 	const { driver, require, required } = resolveDriver(database.dialect, cliUrl);
+	let manifestPath: string;
 	let installed: string;
 	try {
-		installed = require(`${driver}/package.json`).version;
+		manifestPath = require.resolve(`${driver}/package.json`);
+		installed = require(manifestPath).version;
 	} catch {
 		// Let the backend handle missing drivers and packages that hide metadata.
 		return;
@@ -97,6 +100,26 @@ export const checkDatabaseDriver = (
 	if (required && !satisfies(installed, required)) {
 		throw new CliError('MIGRATION_DRIVER_INCOMPATIBLE', {
 			details: `Found ${driver}@${installed}. Install ${driver}@${required} to match @c15t/backend.`,
+		});
+	}
+
+	// Postgres and MySQL pass a Redacted URL across the package boundary.
+	// Each copy of Effect has its own registry, even at the same version.
+	if (database.dialect === 'sqlite') {
+		return;
+	}
+	let separate: boolean;
+	try {
+		separate =
+			require.resolve('effect/Redacted') !==
+			createRequire(manifestPath).resolve('effect/Redacted');
+	} catch {
+		// Without both modules, let the backend report the load failure.
+		return;
+	}
+	if (separate) {
+		throw new CliError('MIGRATION_DRIVER_INCOMPATIBLE', {
+			details: `${driver} and @c15t/backend load separate copies of effect. Align their versions and deduplicate effect, then rerun the migration plan.`,
 		});
 	}
 };
