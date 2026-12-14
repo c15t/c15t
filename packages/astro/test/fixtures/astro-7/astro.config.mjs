@@ -2,13 +2,25 @@
 // ends up with. `src/__tests__/astro-build.test.ts` builds it once per `ui`.
 import react from '@astrojs/react';
 import svelte from '@astrojs/svelte';
-import c15t, { offline } from '@c15t/astro';
+import c15t, { manifest, offline } from '@c15t/astro';
 import { MINIMAL_GVL } from '@c15t/conformance/fixtures/gvl';
+import { buildConsentManifestFromConfig } from '@c15t/schema/types';
 import { defineConfig } from 'astro/config';
 
 const ui = process.env.C15T_UI ?? 'svelte';
 const iab = process.env.C15T_IAB === '1';
 const deferred = process.env.C15T_DEFERRED;
+
+const policyRules = [
+	{
+		categories: ['marketing'],
+		id: 'default',
+		match: { fallback: true, isDefault: true },
+		model: iab ? 'iab' : 'opt-in',
+		prompt: 'choice',
+		scopeMode: 'permissive',
+	},
+];
 
 export default defineConfig({
 	...(deferred === 'custom' && {
@@ -55,22 +67,15 @@ export default defineConfig({
 			: []),
 		ui === 'react' ? react() : svelte(),
 		c15t({
+			backendURL: deferred ? 'https://consent.example' : undefined,
 			consentCategories: ['necessary', 'marketing'],
-			endpoints: false,
 			iab: iab ? { cmpId: 160, gvl: MINIMAL_GVL } : undefined,
-			mode: offline({
-				acknowledgeNoRecords: true,
-				policyRules: [
-					{
-						categories: ['marketing'],
-						id: 'default',
-						match: { fallback: true, isDefault: true },
-						model: iab ? 'iab' : 'opt-in',
-						prompt: 'choice',
-						scopeMode: 'permissive',
-					},
-				],
-			}),
+			mode: deferred
+				? manifest({
+						snapshot: await buildConsentManifestFromConfig({ policyRules }),
+					})
+				: offline({ acknowledgeNoRecords: true, policyRules }),
+			reportSessions: false,
 			ui,
 		}),
 	],

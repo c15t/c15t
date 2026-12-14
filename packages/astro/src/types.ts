@@ -129,8 +129,9 @@ export interface C15tAstroOptions {
 	 */
 	mode?: ConsentMode;
 	/**
-	 * Path of the route the integration injects for `manifest()` mode, which
-	 * answers `${routePrefix}/init` and `${routePrefix}/manifest`. A page
+	 * Path of the route the integration injects for `manifest()` mode.
+	 * Astro prepends the site's `base` to `${routePrefix}/init` and
+	 * `${routePrefix}/manifest`. Leave `base` out of this option. A page
 	 * whose consent changes after it loads asks it again. `false` injects
 	 * nothing, and the browser then asks the backend's `/init` instead; it
 	 * never calls a route of your own at that path.

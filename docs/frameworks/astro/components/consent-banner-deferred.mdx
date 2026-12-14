@@ -49,10 +49,13 @@ same app that served the page. Preserve the query string, consent cookie,
 location headers and `Sec-GPC`. Keep the island response out of shared caches.
 
 [`c15t({ routePrefix })`](/docs/frameworks/astro/integration#routeprefix)
-sets the consent API path, which defaults to `/api/c15t`. Keep the island
-path outside that prefix and any prefix in `middleware.skip`. The c15t
-middleware skips those paths, so it cannot resolve consent for an island
-there.
+sets the consent API path. In `manifest()` mode, forward
+`/shop/api/c15t/*` to the same app too. Astro adds `/shop` to the default
+`/api/c15t` path. Leave `base` out of both prefix options.
+
+Keep the island path outside the consent API and any paths in
+`middleware.skip`. The c15t middleware skips those paths, so it cannot
+resolve consent for an island there.
 
 ## Props
 

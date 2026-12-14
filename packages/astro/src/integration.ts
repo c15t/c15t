@@ -1018,6 +1018,12 @@ export const c15t = function c15t(
 				command = setupCommand;
 				const root = config?.root;
 				const site = await resolveSiteOptions(options, config, command);
+				// Astro adds base to injected routes. The browser and middleware
+				// need the resulting public path, including that base.
+				const route = injectsRoute(site) ? site.routePrefix : undefined;
+				if (route && config?.base) {
+					site.routePrefix = `${config.base.replace(/\/$/u, '')}${route}`;
+				}
 				resolved = site;
 				if (command === 'build' || command === 'dev') {
 					await bundleBuildManifest(site, command, logger);
@@ -1067,10 +1073,10 @@ export const c15t = function c15t(
 					injectScript('page-ssr', styles);
 				}
 
-				if (injectsRoute(site)) {
+				if (route) {
 					injectRoute({
 						entrypoint: resolveEntry('@c15t/astro/api'),
-						pattern: `${site.routePrefix}/[...path]`,
+						pattern: `${route}/[...path]`,
 						prerender: routeIsPrerendered(site, Boolean(config?.adapter)),
 					});
 				}

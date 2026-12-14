@@ -6,6 +6,7 @@
  * versions: Astro 7 deletes it as unused. Only a real build shows which
  * stylesheets a page can reach, so this one runs Astro 7 itself.
  */
+import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -182,12 +183,13 @@ describe('an Astro build', () => {
 				join(outDir, 'server', 'entry.mjs'),
 				page,
 			]);
-			const { html, island, path, returning } = JSON.parse(stdout) as {
-				html: string;
-				island: string;
-				path: string;
-				returning: string;
-			};
+			const result: unknown = JSON.parse(stdout);
+			assert.ok(result && typeof result === 'object');
+			assert.ok('html' in result && typeof result.html === 'string');
+			assert.ok('island' in result && typeof result.island === 'string');
+			assert.ok('path' in result && typeof result.path === 'string');
+			assert.ok('returning' in result && typeof result.returning === 'string');
+			const { html, island, path, returning } = result;
 			expect(path).toBe(expectedPath);
 			expect(html.match(/data-c15t-styles="c15t-first-paint"/gu)).toHaveLength(
 				1
