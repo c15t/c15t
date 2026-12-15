@@ -88,10 +88,14 @@ const client = {
 	sqlite: () => SqliteClient.layer({ filename: ':memory:' }),
 } as const;
 
+// A driver that cannot start should fail the test during setup.
+const testClient = (name: TestEngine['name']): TestEngine['client'] =>
+	Layer.orDie(client[name]());
+
 const engine = (name: TestEngine['name']): TestEngine => ({
-	asTenant: (tenantId) => Layer.merge(client[name](), tenantLayer(tenantId)),
-	client: client[name]() as Layer.Layer<SqlClient.SqlClient>,
-	layer: Layer.merge(client[name](), singleTenant),
+	asTenant: (tenantId) => Layer.merge(testClient(name), tenantLayer(tenantId)),
+	client: testClient(name),
+	layer: Layer.merge(testClient(name), singleTenant),
 	name,
 });
 

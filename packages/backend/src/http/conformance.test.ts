@@ -13,39 +13,29 @@ import { Effect, ManagedRuntime } from 'effect';
 import { SqlClient } from 'effect/sql';
 import { afterEach, assert, beforeEach, describe, it } from 'vitest';
 
+import { d1Client } from '../__tests__/d1';
 import { ENGINES, resetDatabase } from '../__tests__/engines';
-import { up as baseline } from '../db/migrations/1-baseline';
-import { up as indexes } from '../db/migrations/2-hot-path-indexes';
-import { up as receipts } from '../db/migrations/3-consent-receipts-and-privacy-directives';
-import { up as vendorChoice } from '../db/migrations/4-vendor-choice';
-import { up as attribution } from '../db/migrations/6-experiment-attribution';
-import { up as optionalJurisdiction } from '../db/migrations/7-optional-decision-jurisdiction';
-import { up as verifiedExternalId } from '../db/migrations/8-verified-external-id';
-import { up as additionalConsent } from '../db/migrations/9-additional-consent';
+import { migrate } from '../db/migrate';
 import { encodeRow, encoder } from '../db/values';
 import { createApp } from './app';
 
 const API_KEY = 'sk_conformance';
 
-describe.each(ENGINES)('conformance ($name)', (engine) => {
+const engines = [...ENGINES, { client: d1Client, name: 'd1' }];
+
+describe.each(engines)('conformance ($name)', (engine) => {
 	let runtime: ManagedRuntime.ManagedRuntime<SqlClient.SqlClient, never>;
 	let backend: Backend;
 
 	beforeEach(async () => {
 		runtime = ManagedRuntime.make(engine.client);
-		await runtime.runPromise(
-			Effect.gen(function* gen() {
-				yield* resetDatabase;
-				yield* baseline;
-				yield* indexes;
-				yield* receipts;
-				yield* vendorChoice;
-				yield* attribution;
-				yield* optionalJurisdiction;
-				yield* verifiedExternalId;
-				yield* additionalConsent;
-			})
+		await runtime.runPromise(resetDatabase);
+		// Use the same schema setup as the CLI. D1 batches migration 7 because
+		// it cannot run SQLite's interactive transaction.
+		const report = await runtime.runPromise(
+			migrate({ d1: engine.name === 'd1' })
 		);
+		assert.isUndefined(report.blocked);
 
 		const app = createApp(runtime, {
 			apiKeys: [API_KEY],
@@ -56,14 +46,14 @@ describe.each(ENGINES)('conformance ($name)', (engine) => {
 		backend = {
 			apiKey: API_KEY,
 			name: 'backend',
-			request: (request) => app.request(request),
+			request: (request) => Promise.resolve(app.request(request)),
 			reset: async () => {},
 			seed: (fixture: SeedFixture) =>
 				runtime.runPromise(
 					Effect.gen(function* gen() {
 						const sql = yield* SqlClient.SqlClient;
 						// Through the encoder and the dialect's own quoting: the same
-						// fixture has to load on all four engines or the wire contract
+						// fixture has to load on every engine or the wire contract
 						// is only proven on one.
 						const encode = yield* encoder;
 						const now = new Date(1_800_000_000_000);
@@ -142,11 +132,6 @@ describe.each(ENGINES)('conformance ($name)', (engine) => {
 
 			try {
 				await currentTestCase.expect(response, body);
-				if (known) {
-					assert.fail(
-						`${currentTestCase.name} now passes — remove its knownGap entry`
-					);
-				}
 			} catch (error) {
 				if (known) {
 					return;
@@ -157,6 +142,11 @@ describe.each(ENGINES)('conformance ($name)', (engine) => {
 					`${currentTestCase.name}\n  why it matters: ${currentTestCase.rationale}\n  ${
 						error instanceof Error ? error.message : String(error)
 					}`
+				);
+			}
+			if (known) {
+				assert.fail(
+					`Remove the stale knownGap entry for ${currentTestCase.name}`
 				);
 			}
 		};

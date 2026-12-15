@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
 
 import type { D1Database } from '@cloudflare/workers-types';
 import { Effect } from 'effect';
 import { expect, test, vi } from 'vitest';
-import { getPlatformProxy } from 'wrangler';
 
+import { createD1Platform } from '../__tests__/d1';
 import { toLayer } from '../db/connect';
 import { MIGRATIONS } from '../db/migrate';
 import { rebuildD1 } from '../db/migrations/7-optional-decision-jurisdiction';
@@ -13,20 +12,10 @@ import { c15tInstance } from '../instance';
 import { createMigrator } from '../migrator';
 import type { D1Database as BackendD1Database } from '../sql/d1';
 
-const configPath = fileURLToPath(
-	new URL('../../test-fixtures/d1.wrangler.jsonc', import.meta.url)
-);
-
 const apiKey = 'c15t-local-d1-test-key';
 
 const setup = async () => {
-	const platform = await getPlatformProxy<{
-		CONSENT_DB: D1Database;
-	}>({
-		configPath,
-		persist: false,
-		remoteBindings: false,
-	});
+	const platform = await createD1Platform();
 
 	const db = platform.env.CONSENT_DB;
 
@@ -36,7 +25,11 @@ const setup = async () => {
 			dialect: 'd1',
 		});
 
-		await migrator.apply();
+		try {
+			await migrator.apply();
+		} finally {
+			await migrator.dispose();
+		}
 
 		return { db, platform };
 	} catch (error) {
@@ -327,13 +320,7 @@ test('D1: legal document activation and rollback', async () => {
 });
 
 test('D1: migration 7 preserves existing data and foreign keys', async () => {
-	const platform = await getPlatformProxy<{
-		CONSENT_DB: D1Database;
-	}>({
-		configPath,
-		persist: false,
-		remoteBindings: false,
-	});
+	const platform = await createD1Platform();
 
 	const db = platform.env.CONSENT_DB;
 
@@ -462,13 +449,7 @@ test('D1: migration 7 preserves existing data and foreign keys', async () => {
 });
 
 test('D1: migration 7 rejects conflicting tables without changing data', async () => {
-	const platform = await getPlatformProxy<{
-		CONSENT_DB: D1Database;
-	}>({
-		configPath,
-		persist: false,
-		remoteBindings: false,
-	});
+	const platform = await createD1Platform();
 
 	const db = platform.env.CONSENT_DB;
 
@@ -553,13 +534,7 @@ test('D1: migration 7 rejects conflicting tables without changing data', async (
 });
 
 test('D1: migration 7 rolls back when restoring consent references fails', async () => {
-	const platform = await getPlatformProxy<{
-		CONSENT_DB: D1Database;
-	}>({
-		configPath,
-		persist: false,
-		remoteBindings: false,
-	});
+	const platform = await createD1Platform();
 
 	const db = platform.env.CONSENT_DB;
 
@@ -686,13 +661,7 @@ test('D1: migration 7 rolls back when restoring consent references fails', async
 });
 
 test('D1: migration 7 records its ledger entry atomically', async () => {
-	const platform = await getPlatformProxy<{
-		CONSENT_DB: D1Database;
-	}>({
-		configPath,
-		persist: false,
-		remoteBindings: false,
-	});
+	const platform = await createD1Platform();
 
 	const db = platform.env.CONSENT_DB;
 
@@ -765,13 +734,7 @@ test('D1: migration 7 records its ledger entry atomically', async () => {
 });
 
 test('D1: migration 7 rolls back when ledger insert fails', async () => {
-	const platform = await getPlatformProxy<{
-		CONSENT_DB: D1Database;
-	}>({
-		configPath,
-		persist: false,
-		remoteBindings: false,
-	});
+	const platform = await createD1Platform();
 
 	const db = platform.env.CONSENT_DB;
 
@@ -872,13 +835,7 @@ test('D1: migration 7 rolls back when ledger insert fails', async () => {
 });
 
 test('D1: upgrades the real schema from migration 6 to 9', async () => {
-	const platform = await getPlatformProxy<{
-		CONSENT_DB: D1Database;
-	}>({
-		configPath,
-		persist: false,
-		remoteBindings: false,
-	});
+	const platform = await createD1Platform();
 
 	const db = platform.env.CONSENT_DB;
 	const database = { db, dialect: 'd1' as const };
@@ -1055,13 +1012,7 @@ test('D1: upgrades the real schema from migration 6 to 9', async () => {
 	}
 });
 test('D1: adoption inspects application tables beside c15t', async () => {
-	const platform = await getPlatformProxy<{
-		CONSENT_DB: D1Database;
-	}>({
-		configPath,
-		persist: false,
-		remoteBindings: false,
-	});
+	const platform = await createD1Platform();
 
 	const db = platform.env.CONSENT_DB;
 	const migrator = createMigrator({ db, dialect: 'd1' });
@@ -1110,13 +1061,7 @@ test('D1: adoption inspects application tables beside c15t', async () => {
 });
 
 const legacyDecision = async (extra: string[]) => {
-	const platform = await getPlatformProxy<{
-		CONSENT_DB: D1Database;
-	}>({
-		configPath,
-		persist: false,
-		remoteBindings: false,
-	});
+	const platform = await createD1Platform();
 	const db = platform.env.CONSENT_DB;
 
 	await db.batch(
