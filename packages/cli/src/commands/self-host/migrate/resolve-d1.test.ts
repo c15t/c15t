@@ -132,6 +132,36 @@ describe('resolveD1', () => {
 		await expect(outcome).rejects.toHaveProperty('cause', missing);
 	});
 
+	it('explains when the installed Wrangler lacks getPlatformProxy', async () => {
+		await expect(
+			resolveD1({ binding: 'CONSENT_DB', dialect: 'd1' }, BACKEND_CONFIG, {
+				importWrangler: () => Promise.resolve({}),
+			})
+		).rejects.toThrow(/Wrangler.*getPlatformProxy/u);
+	});
+
+	it('disposes a malformed Wrangler proxy before reporting its missing environment', async () => {
+		const dispose = vi.fn(() => Promise.resolve());
+		await expect(
+			resolveD1({ binding: 'CONSENT_DB', dialect: 'd1' }, BACKEND_CONFIG, {
+				importWrangler: () =>
+					Promise.resolve({ getPlatformProxy: () => ({ dispose }) }),
+			})
+		).rejects.toThrow(/Wrangler.*env/u);
+		expect(dispose).toHaveBeenCalledOnce();
+	});
+
+	it('rejects a Wrangler proxy without a dispose method', async () => {
+		await expect(
+			resolveD1({ binding: 'CONSENT_DB', dialect: 'd1' }, BACKEND_CONFIG, {
+				importWrangler: () =>
+					Promise.resolve({
+						getPlatformProxy: () => ({ env: { CONSENT_DB: fakeD1() } }),
+					}),
+			})
+		).rejects.toThrow(/Wrangler.*dispose/u);
+	});
+
 	it('rethrows other Wrangler load failures unchanged', async () => {
 		const broken = new Error('wrangler failed to initialise');
 

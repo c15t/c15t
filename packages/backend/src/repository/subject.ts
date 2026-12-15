@@ -41,7 +41,7 @@ import type { SqlError } from 'effect/sql';
 import { insertOnce } from '../db/insert-once';
 import { currentTenantId, tenantScope } from '../db/tenant';
 import { encodeTenantRow, encoder, toDate, toDateOrNull } from '../db/values';
-import { D1Binding, batchConditionalUpdate, d1Try } from '../sql/d1';
+import { D1Binding, d1Try } from '../sql/d1';
 import { purposeCodesById } from './consent-purpose';
 import {
 	decodePreferences,
@@ -555,11 +555,7 @@ export const linkExternalId = Effect.fn('repository.linkExternalId')(
 			const tenantId = (yield* currentTenantId) ?? null;
 
 			// Tenant-scoped read, as on the transactional path.
-			const rows = yield* sql<{
-				externalId: string | null;
-				identityProvider: string | null;
-				verifiedExternalId: string | null;
-			}>`
+			const rows = yield* sql<StoredIdentity>`
 				select
 					${sql('externalId')},
 					${sql('identityProvider')},
@@ -698,53 +694,50 @@ export const linkExternalId = Effect.fn('repository.linkExternalId')(
 					now
 				);
 
-			// Fails the batch if the subject carries this write but its audit row
-			// is missing. `json()` on invalid input is an error a trigger cannot
-			// swallow, unlike one raised by another insert.
+			// The audit insert runs only if this batch changed the subject.
+			// Require its unique id before commit, even if a trigger silently
+			// ignored or deleted the audit. A stale write also rolls back.
 			const guard = db
 				.prepare(`
 				SELECT json('c15t: audit row missing')
-				FROM "subject"
-				WHERE "id" = ?
-					AND "tenantId" IS ?
-					AND "externalId" IS ?
-					AND "identityProvider" IS ?
-					AND "verifiedExternalId" IS ?
-					AND "updatedAt" = ?
-					AND NOT EXISTS (SELECT 1 FROM "auditLog" WHERE "id" = ?)
+				WHERE changes() <> 1
+					OR NOT EXISTS (SELECT 1 FROM "auditLog" WHERE "id" = ?)
 			`)
-				.bind(
-					input.subjectId,
-					tenantId,
-					input.externalId,
-					input.identityProvider,
-					verifiedExternalId,
-					now,
-					auditId
-				);
+				.bind(auditId);
 
-			const outcome = yield* d1Try('subject.linkExternalId', () =>
-				batchConditionalUpdate(db, update, audit, guard)
+			const outcome = yield* Effect.result(
+				d1Try('subject.linkExternalId', () => db.batch([update, audit, guard]))
 			);
 
-			if (!outcome.updated) {
-				// Detect a collision with a subject owned by another tenant.
-				const owner = yield* sql<{ tenantId: string | null }>`
-					SELECT ${sql('tenantId')}
+			if (outcome._tag === 'Failure') {
+				// Classify a lost race after rollback. Only return a conflict if
+				// the original write predicate no longer matches.
+				const [owner] = yield* sql<{
+					tenantId: string | null;
+					unchanged: number;
+				}>`
+					SELECT ${sql('tenantId')},
+						(${scope}
+							AND ${sql('externalId')} IS ${before.externalId}
+							AND ${sql('identityProvider')} IS ${before.identityProvider}
+							AND ${sql('verifiedExternalId')} IS ${before.verifiedExternalId}
+						) AS unchanged
 					FROM ${sql('subject')}
 					WHERE ${sql('id')} = ${input.subjectId}
 				`;
 
-				// Deleted since the read: not found, as on the transactional path.
-				// A subject the caller may create gets the retry message instead.
-				if (owner[0] === undefined && !input.createIfMissing) {
+				if (!owner && !input.createIfMissing) {
 					return undefined;
 				}
 
-				if (owner[0] !== undefined && owner[0].tenantId !== tenantId) {
+				if (owner && owner.tenantId !== tenantId) {
 					return yield* new SubjectTenantConflictError({
 						message: `subjectId "${input.subjectId}" already belongs to another tenant`,
 					});
+				}
+
+				if (owner ? owner.unchanged : !found) {
+					return yield* Effect.fail(outcome.failure);
 				}
 
 				return yield* new IdentityConflictError({

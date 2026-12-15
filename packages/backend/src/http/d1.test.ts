@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { D1Database } from '@cloudflare/workers-types';
 import { Effect } from 'effect';
-import { test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { getPlatformProxy } from 'wrangler';
 
 import { toLayer } from '../db/connect';
@@ -138,10 +138,9 @@ test('D1: identity, tenants and audit rollback', async () => {
 
 		assert.equal(crossTenant.status, 409);
 
-		assert.deepEqual(
-			(crossTenant.body as { cause?: { code?: string } }).cause,
-			{ code: 'SUBJECT_CONFLICT' }
-		);
+		expect(crossTenant.body).toMatchObject({
+			cause: { code: 'SUBJECT_CONFLICT' },
+		});
 
 		const row = await db
 			.prepare(`
@@ -277,10 +276,7 @@ test('D1: legal document activation and rollback', async () => {
 		});
 
 		assert.equal(conflict.status, 400);
-		assert.equal(
-			(conflict.body as { cause?: { code?: string } }).cause?.code,
-			'CONFLICT'
-		);
+		expect(conflict.body).toMatchObject({ cause: { code: 'CONFLICT' } });
 
 		// Tenant isolation.
 		assert.equal((await sync(b, v2)).status, 200);
@@ -1175,7 +1171,7 @@ test('D1: migration 7 keeps views that read the rebuilt table', async () => {
 const interleave = (
 	db: D1Database,
 	before: () => Promise<unknown>
-): BackendD1Database => {
+): Pick<D1Database, 'batch' | 'prepare'> => {
 	let pending: (() => Promise<unknown>) | undefined = before;
 
 	return {
@@ -1183,7 +1179,7 @@ const interleave = (
 			const run = pending;
 			pending = undefined;
 			await run?.();
-			return db.batch(statements as Parameters<D1Database['batch']>[0]);
+			return db.batch(statements);
 		},
 		prepare: (query) => db.prepare(query),
 	};
@@ -1211,10 +1207,7 @@ test('D1: a concurrent conflicting release is reported as a conflict', async () 
 		const response = await sync(racing, release);
 
 		assert.equal(response.status, 400);
-		assert.equal(
-			(response.body as { cause?: { code?: string } }).cause?.code,
-			'CONFLICT'
-		);
+		expect(response.body).toMatchObject({ cause: { code: 'CONFLICT' } });
 
 		const rows = await db
 			.prepare('SELECT version, isActive FROM consentPolicy')
@@ -1275,33 +1268,73 @@ test('D1: a subject deleted during a link is not found', async () => {
 	}
 });
 
-test('D1: a link is rolled back when a host trigger drops its audit row', async () => {
+test('D1: identical links in the same millisecond write one audit and report the lost race', async () => {
 	const { db, platform } = await setup();
-
+	const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
 	try {
-		const app = instance(db, 'tenant-A');
-		assert.equal((await patch(app, 'sub_2jv6z8n4qB', 'alice')).status, 200);
+		const id = 'sub_2jv6z8n4qB';
+		const winner = instance(db, 'tenant-A');
+		const racing = instance(
+			interleave(db, async () => {
+				assert.equal((await patch(winner, id, 'alice')).status, 200);
+			}),
+			'tenant-A'
+		);
 
-		await db
-			.prepare(
-				'CREATE TRIGGER host_drop_audit BEFORE INSERT ON auditLog BEGIN SELECT RAISE(IGNORE); END'
-			)
-			.run();
-
-		// An update of a stored subject, then the creation of a new one.
-		assert.equal((await patch(app, 'sub_2jv6z8n4qB', 'bob')).status, 500);
-		assert.equal((await patch(app, 'sub_2jv6z8n4qD', 'carol')).status, 500);
-
-		const subjects = await db
-			.prepare('SELECT id, externalId FROM subject')
-			.all();
-		assert.deepEqual(subjects.results, [
-			{ externalId: 'alice', id: 'sub_2jv6z8n4qB' },
-		]);
+		const response = await patch(racing, id, 'alice');
+		assert.equal(response.status, 409);
+		expect(response.body).toMatchObject({
+			cause: { code: 'IDENTITY_CONFLICT' },
+		});
+		assert.equal((await patch(winner, id, 'alice')).status, 200);
+		assert.equal(
+			await db.prepare('SELECT COUNT(*) AS total FROM auditLog').first('total'),
+			1
+		);
 	} finally {
+		clock.mockRestore();
 		await platform.dispose();
 	}
 });
+
+test.each([
+	['ignores', 'BEFORE INSERT ON auditLog BEGIN SELECT RAISE(IGNORE); END'],
+	[
+		'deletes',
+		'AFTER INSERT ON auditLog BEGIN DELETE FROM auditLog WHERE id = NEW.id; END',
+	],
+])(
+	'D1: a link is rolled back when a host trigger %s its audit row',
+	async (_action, trigger) => {
+		const { db, platform } = await setup();
+
+		try {
+			const app = instance(db, 'tenant-A');
+			assert.equal((await patch(app, 'sub_2jv6z8n4qB', 'alice')).status, 200);
+
+			// A host can maintain updatedAt independently of the identity change.
+			await db.batch([
+				db.prepare(
+					'CREATE TRIGGER host_touch AFTER UPDATE OF externalId ON subject BEGIN UPDATE subject SET updatedAt = NEW.updatedAt + 1 WHERE id = NEW.id; END'
+				),
+				db.prepare(`CREATE TRIGGER host_drop_audit ${trigger}`),
+			]);
+
+			// An update of a stored subject, then the creation of a new one.
+			assert.equal((await patch(app, 'sub_2jv6z8n4qB', 'bob')).status, 500);
+			assert.equal((await patch(app, 'sub_2jv6z8n4qD', 'carol')).status, 500);
+
+			const subjects = await db
+				.prepare('SELECT id, externalId FROM subject')
+				.all();
+			assert.deepEqual(subjects.results, [
+				{ externalId: 'alice', id: 'sub_2jv6z8n4qB' },
+			]);
+		} finally {
+			await platform.dispose();
+		}
+	}
+);
 
 test('D1: migration 7 keeps triggers of other tables that read the rebuilt table', async () => {
 	const { db, platform } = await legacyDecision([

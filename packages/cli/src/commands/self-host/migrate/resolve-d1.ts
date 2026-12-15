@@ -43,11 +43,6 @@ export interface ResolvedDatabase {
 	readonly dispose: () => Promise<void>;
 }
 
-interface PlatformProxy {
-	readonly env: Record<string, unknown>;
-	readonly dispose: () => Promise<void>;
-}
-
 interface PlatformProxyOptions {
 	readonly configPath: string;
 	readonly environment?: string;
@@ -58,19 +53,19 @@ interface PlatformProxyOptions {
 interface Wrangler {
 	readonly getPlatformProxy: (
 		options: PlatformProxyOptions
-	) => Promise<PlatformProxy>;
+	) => Promise<unknown>;
 }
 
 interface ResolveD1Dependencies {
-	readonly importWrangler: (backendConfigPath: string) => Promise<Wrangler>;
+	readonly importWrangler: (backendConfigPath: string) => Promise<unknown>;
 }
 
 const defaultResolveD1Dependencies: ResolveD1Dependencies = {
 	// Resolved from the project rather than from this file: under `npx` the CLI
 	// lives in a cache that cannot see the project's dependencies.
-	importWrangler: async (backendConfigPath) => {
+	importWrangler: (backendConfigPath) => {
 		const resolved = createRequire(backendConfigPath).resolve('wrangler');
-		return (await import(pathToFileURL(resolved).href)) as Wrangler;
+		return import(pathToFileURL(resolved).href);
 	},
 };
 
@@ -99,18 +94,29 @@ const isModuleNotFound = (error: unknown): boolean =>
 	'code' in error &&
 	(error.code === 'ERR_MODULE_NOT_FOUND' || error.code === 'MODULE_NOT_FOUND');
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === 'object' && value !== null;
+
 const isD1Database = (value: unknown): value is D1Database =>
-	typeof value === 'object' &&
-	value !== null &&
-	typeof (value as Partial<D1Database>).prepare === 'function' &&
-	typeof (value as Partial<D1Database>).batch === 'function';
+	isRecord(value) &&
+	typeof value.prepare === 'function' &&
+	typeof value.batch === 'function';
+
+const isWrangler = (value: unknown): value is Wrangler =>
+	isRecord(value) && typeof value.getPlatformProxy === 'function';
 
 const loadWrangler = async function loadWrangler(
 	dependencies: ResolveD1Dependencies,
 	backendConfigPath: string
 ): Promise<Wrangler> {
 	try {
-		return await dependencies.importWrangler(backendConfigPath);
+		const wrangler = await dependencies.importWrangler(backendConfigPath);
+		if (!isWrangler(wrangler)) {
+			throw new Error(
+				'The installed Wrangler does not export getPlatformProxy. Install a compatible version of wrangler.'
+			);
+		}
+		return wrangler;
 	} catch (error) {
 		if (isModuleNotFound(error)) {
 			throw new Error(
@@ -166,9 +172,24 @@ export const resolveD1 = async function resolveD1(
 		remoteBindings: true,
 	});
 
+	if (!isRecord(platform) || typeof platform.dispose !== 'function') {
+		throw new Error(
+			'Wrangler returned a platform proxy without a dispose method.'
+		);
+	}
+	const disposeProxy = platform.dispose.bind(platform);
+	const dispose = async () => {
+		await disposeProxy();
+	};
+	if (!isRecord(platform.env)) {
+		await dispose();
+		throw new Error(
+			'Wrangler returned a platform proxy without an env object.'
+		);
+	}
 	const db = platform.env[database.binding];
 	if (!isD1Database(db)) {
-		await platform.dispose();
+		await dispose();
 		const scope = database.environment
 			? ` (environment "${database.environment}")`
 			: '';
@@ -179,7 +200,7 @@ export const resolveD1 = async function resolveD1(
 
 	return {
 		database: { db, dialect: 'd1' },
-		dispose: () => platform.dispose(),
+		dispose,
 	};
 };
 
