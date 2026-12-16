@@ -211,16 +211,20 @@ describe(`GET /c15t.js (${engine.name})`, () => {
 		expect(body.length).toBeGreaterThan(prelude?.length ?? 0 + 10_000);
 	});
 
-	it('answers 304 to a matching If-None-Match', async () => {
+	it.each(['', 'W/'])('returns 304 for %s"tag"', async (prefix) => {
 		const app = makeApp();
 		const first = await app.request('http://x.c15t.dev/c15t.js');
-		const etag = first.headers.get('etag') as string;
+		const etag = first.headers.get('etag');
 
 		const second = await app.request('http://x.c15t.dev/c15t.js', {
-			headers: { 'If-None-Match': etag },
+			headers: { 'If-None-Match': `${prefix}${etag}` },
 		});
 
 		expect(second.status).toBe(304);
+		expect(second.body).toBeNull();
+		for (const name of ['etag', 'cache-control', 'cdn-cache-control']) {
+			expect(second.headers.get(name)).toBe(first.headers.get(name));
+		}
 	});
 
 	it('changes the ETag when the baked-in config changes', async () => {
