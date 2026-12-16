@@ -22,7 +22,6 @@ import {
 	customerIo,
 } from './vendors/email-and-sms/customer-io';
 
-const GLOBALS = ['cioanalytics'];
 type CustomerIoTestQueue = [string, ...unknown[]][] & {
 	[Method in (typeof CUSTOMER_IO_METHODS)[number]]: (
 		...args: unknown[]
@@ -48,9 +47,6 @@ describe('Customer.io consent loader', () => {
 		vi.stubGlobal('sessionStorage', jsdom.window.sessionStorage);
 	});
 	afterEach(() => {
-		for (const name of GLOBALS) {
-			Reflect.deleteProperty(window, name);
-		}
 		localStorage.clear();
 		sessionStorage.clear();
 		vi.unstubAllGlobals();
@@ -68,11 +64,7 @@ describe('Customer.io consent loader', () => {
 		loadScripts(scripts, deniedConsents);
 		updateScripts(scripts, unrelated);
 		expect(document.querySelector('script[src]')).toBeNull();
-		for (const name of GLOBALS) {
-			expect(
-				(window as unknown as Record<string, unknown>)[name]
-			).toBeUndefined();
-		}
+		expect(window.cioanalytics).toBeUndefined();
 		expect(document.cookie).toBe(cookies);
 		expect({ ...localStorage }).toEqual(local);
 		expect({ ...sessionStorage }).toEqual(session);

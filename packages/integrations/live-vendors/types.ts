@@ -52,6 +52,8 @@ export interface LiveVendorProbeConfig {
 	vendor: string;
 	/** Browser user agent for vendors whose settings reject headless defaults. */
 	userAgent?: string;
+	/** Distinguishes a replacement check from earlier issues for the same vendor. */
+	contract?: string;
 	/** Probe depth for this vendor. */
 	tier: LiveProbeTier;
 	/** Required when `tier` is `skip`; explains the coverage gap. */
@@ -224,6 +226,8 @@ export interface LiveVendorResult {
 	packageSubpath: string;
 	/** Human-readable integration label. */
 	label: string;
+	/** Probe contract used to match monitor issues, if named. */
+	contract?: string;
 	/** Probe depth used for this vendor. */
 	tier: LiveProbeTier;
 	/** Whether every asserted phase passed. */
