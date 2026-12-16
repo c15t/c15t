@@ -258,26 +258,23 @@ const fromConfig = (
 	switch (config.dialect) {
 		case 'd1':
 			return Layer.unwrap(
-				Effect.map(
-					d1Driver,
-					({ D1Client }) => {
-						const sqlLayer = Layer.effect(
-							SqlClient.SqlClient,
-							D1Client.D1Client
-						).pipe(
-							Layer.provide(
-								D1Client.layer({
-									// The driver is typed against Cloudflare's whole binding but
-									// calls only what `D1Database` declares. Naming Cloudflare's
-									// type here would put an optional package in our public types.
-									db: config.db as Parameters<typeof D1Client.layer>[0]['db'],
-								})
-							)
-						);
+				Effect.map(d1Driver, ({ D1Client }) => {
+					const sqlLayer = Layer.effect(
+						SqlClient.SqlClient,
+						D1Client.D1Client
+					).pipe(
+						Layer.provide(
+							D1Client.layer({
+								// The driver is typed against Cloudflare's whole binding but
+								// calls only what `D1Database` declares. Naming Cloudflare's
+								// type here would put an optional package in our public types.
+								db: config.db as Parameters<typeof D1Client.layer>[0]['db'],
+							})
+						)
+					);
 
-						return Layer.merge(sqlLayer, Layer.succeed(D1Binding, config.db));
-					}
-				)
+					return Layer.merge(sqlLayer, Layer.succeed(D1Binding, config.db));
+				})
 			);
 		case 'postgres':
 			return Layer.unwrap(
