@@ -27,6 +27,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { assert, describe, it } from '@effect/vitest';
+import { build } from 'esbuild';
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const manifest = JSON.parse(
@@ -109,6 +110,33 @@ suite('the published artifact', () => {
 			assert.isDefined(module[name], `${name} is missing from the entry point`);
 		}
 	});
+
+	it.each(['@effect/sql-pg', '@effect/sql-mysql2', '@effect/sql-sqlite-node'])(
+		'bundles the connector with only %s and keeps its import traceable',
+		async (driver) => {
+			// stdin has no resolveDir, so the workspace cannot supply missing peers.
+			// A bare import of either unused driver must not break a server build.
+			const { metafile } = await build({
+				bundle: true,
+				external: ['effect', driver],
+				format: 'esm',
+				logLevel: 'silent',
+				metafile: true,
+				platform: 'node',
+				stdin: {
+					contents: readFileSync(
+						join(packageRoot, 'dist/db/connect.js'),
+						'utf8'
+					),
+				},
+				write: false,
+			});
+			const imports = Object.values(metafile.outputs).flatMap((output) =>
+				output.imports.map((dependency) => dependency.path)
+			);
+			assert.include(imports, driver);
+		}
+	);
 
 	it('loads every subpath', async () => {
 		for (const [subpath, targets] of entries) {

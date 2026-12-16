@@ -74,6 +74,10 @@ handler receives, so `/api/c15t/init` routes to `/init`.
 
 <include src="../shared/examples/self-host/nextjs-route.mdx" />
 
+Install only the driver for the database you configured. With Next.js 16.5
+and Turbopack, you can run `next build` without adding `@c15t/backend` to
+`serverExternalPackages`.
+
 This route needs a Node.js server. A Next.js static export cannot run it; deploy
 the backend separately and give the app its absolute URL.
 

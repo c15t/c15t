@@ -25,10 +25,11 @@ import { assert, describe, expect, it } from '@effect/vitest';
 import { Effect, ManagedRuntime } from 'effect';
 import type { Layer } from 'effect';
 import { SqlClient } from 'effect/sql';
+import { vi } from 'vitest';
 
 import { resetDatabase } from './__tests__/engines';
 import type { DatabaseConfig } from './db/connect';
-import { loadDriver, MissingDatabaseError, toLayer } from './db/connect';
+import { MissingDatabaseError, toLayer } from './db/connect';
 import * as Dialect from './db/dialect';
 import { createMigrator } from './migrator';
 
@@ -264,42 +265,23 @@ for (const [name, makeConfig] of CONFIGS) {
 }
 
 describe('createMigrator: driver resolution', () => {
-	it('names the package to install when a driver is missing', async () => {
-		// The error a self-hoster meets first if they configure an engine whose
-		// optional peer they did not install. All three are present in this
-		// repo, so the only way to exercise it is to hand the loader an importer
-		// that fails — which is exactly what a missing module does.
-		const missing = loadDriver('mysql', () =>
-			Promise.reject(new Error('Cannot find module'))
-		);
-
-		// A defect rather than a typed failure: a missing driver is a
-		// configuration mistake the operator must fix, not something the backend
-		// can recover from, so every caller is spared threading it through.
-		await expect(Effect.runPromise(missing)).rejects.toThrow(
-			/@effect\/sql-mysql2 is not installed/u
-		);
-	});
-
-	it('names the right package per dialect', async () => {
-		await Array.from([
-			['postgres', '@effect/sql-pg'],
-			['mysql', '@effect/sql-mysql2'],
-			['sqlite', '@effect/sql-sqlite-node'],
-		] as const).reduce(async (previousIteration, [dialect, pkg]) => {
-			await previousIteration;
-			await expect(
-				Effect.runPromise(
-					loadDriver(dialect, () => Promise.reject(new Error('nope')))
-				)
-			).rejects.toThrow(pkg);
-		}, Promise.resolve());
-	});
-
-	it('passes a working import straight through', async () => {
-		const loaded = await Effect.runPromise(
-			loadDriver('sqlite', () => Promise.resolve({ marker: true }))
-		);
-		assert.deepStrictEqual(loaded, { marker: true });
+	it.each([
+		[{ dialect: 'postgres', url: 'postgres://h/db' }, '@effect/sql-pg'],
+		[{ dialect: 'mysql', url: 'mysql://h/db' }, '@effect/sql-mysql2'],
+		[{ dialect: 'sqlite', filename: ':memory:' }, '@effect/sql-sqlite-node'],
+	] as const)('names the missing driver for %j', async (config, pkg) => {
+		// oxlint-disable-next-line anti-slop/no-module-mocking -- The workspace installs all three peers. Fail only the selected import to exercise the real migrator.
+		vi.doMock(pkg, () => {
+			throw new Error('Cannot find module');
+		});
+		try {
+			await withMigrator(config, async (migrator) => {
+				await expect(migrator.plan()).rejects.toThrow(
+					`${pkg} is not installed`
+				);
+			});
+		} finally {
+			vi.doUnmock(pkg);
+		}
 	});
 });
