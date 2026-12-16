@@ -107,6 +107,7 @@ describe('checkDatabaseDriver', () => {
 			JSON.stringify({
 				exports: './dist/index.js',
 				peerDependencies: {
+					'@effect/sql-d1': '4.0.0',
 					'@effect/sql-mysql2': '4.0.0',
 					'@effect/sql-pg': '4.0.0',
 				},
@@ -174,6 +175,28 @@ describe('checkDatabaseDriver', () => {
 				},
 			})
 		);
+	});
+
+	const d1 = { binding: 'DB', dialect: 'd1' } as const;
+
+	it('reports an incompatible D1 driver for a Wrangler binding', async () => {
+		await writeDriver(cwd, 'sql-d1', '4.1.7');
+		expect(() => checkDatabaseDriver(d1, cli)).toThrow(
+			expect.objectContaining({
+				code: 'MIGRATION_DRIVER_INCOMPATIBLE',
+				context: {
+					details:
+						'Found @effect/sql-d1@4.1.7. Install @effect/sql-d1@4.0.0 to match @c15t/backend.',
+				},
+			})
+		);
+	});
+
+	it('accepts a pinned D1 driver that has its own copy of Effect', async () => {
+		await writeDriver(cwd, 'sql-d1', '4.0.0');
+		await addEffect(cwd);
+		await addEffect(path.join(cwd, 'node_modules/@effect/sql-d1'));
+		expect(() => checkDatabaseDriver(d1, cli)).not.toThrow();
 	});
 
 	it('leaves driver loading to the backend when peer metadata is absent', async () => {
