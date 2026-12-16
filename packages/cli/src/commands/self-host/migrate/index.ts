@@ -21,7 +21,10 @@
 import { createMigrator } from '@c15t/backend';
 
 import { installDependencies } from '~/commands/generate/options/utils/dependencies';
-import { ensureBackendConfig } from '~/commands/self-host/migrate/ensure-backend-config';
+import {
+	checkDatabaseDriver,
+	ensureBackendConfig,
+} from '~/commands/self-host/migrate/ensure-backend-config';
 import { readDatabaseConfig } from '~/commands/self-host/migrate/read-config';
 import {
 	confirmApply,
@@ -33,6 +36,7 @@ import { CliError } from '~/core/errors';
 import { TelemetryEventName } from '~/utils/telemetry';
 
 interface MigrateDependencies {
+	checkDatabaseDriver: typeof checkDatabaseDriver;
 	confirmApply: typeof confirmApply;
 	createMigrator: typeof createMigrator;
 	describePlan: typeof describePlan;
@@ -43,6 +47,7 @@ interface MigrateDependencies {
 }
 
 const defaultMigrateDependencies: MigrateDependencies = {
+	checkDatabaseDriver,
 	confirmApply,
 	createMigrator,
 	describePlan,
@@ -86,6 +91,7 @@ export const migrate = async function migrate(
 			autoInstall: true,
 			context,
 			dependenciesToAdd: configResult.dependencies,
+			saveExact: true,
 		});
 	}
 
@@ -93,6 +99,7 @@ export const migrate = async function migrate(
 		context,
 		configResult.path
 	);
+	dependencies.checkDatabaseDriver(database);
 
 	// Disposed at the end: it owns the connection pool, and a CLI process
 	// holding one open does not exit.

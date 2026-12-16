@@ -10,6 +10,7 @@ import type { ChildProcess } from 'node:child_process';
 import { fromPromise } from 'xstate';
 
 import { SCOPED_FRAMEWORK_PACKAGES, UMBRELLA_PACKAGE } from '~/constants';
+import { SUPPORTED_PACKAGE_MANAGERS } from '~/context/package-manager-detection';
 import type { PackageManager } from '~/context/package-manager-detection';
 import type { CliContext } from '~/context/types';
 import {
@@ -128,6 +129,17 @@ export const settleDependencyInstallActor = fromPromise<undefined, CliContext>(
 	}
 );
 
+// All four package managers accept -E to save the exact requested version.
+const installArgs = (
+	dependencies: string[],
+	manager: PackageManager,
+	saveExact: boolean
+) => [
+	manager === 'npm' ? 'install' : 'add',
+	...(saveExact ? ['-E'] : []),
+	...dependencies.map((dependency) => withC15tRelease(dependency)),
+];
+
 /**
  * Execute package manager command to install dependencies
  */
@@ -135,41 +147,19 @@ export const runPackageManagerInstall = async function runPackageManagerInstall(
 	projectRoot: string,
 	dependencies: string[],
 	packageManager: PackageManager,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	saveExact = false
 ): Promise<void> {
 	signal?.throwIfAborted();
 	if (dependencies.length === 0) {
 		return;
 	}
 
-	let command: string;
-	let args: string[];
-	const requested = dependencies.map((dependency) =>
-		withC15tRelease(dependency)
-	);
-
-	switch (packageManager) {
-		case 'npm':
-			command = 'npm';
-			args = ['install', ...requested];
-			break;
-		case 'yarn':
-			command = 'yarn';
-			args = ['add', ...requested];
-			break;
-		case 'pnpm':
-			command = 'pnpm';
-			args = ['add', ...requested];
-			break;
-		case 'bun':
-			command = 'bun';
-			args = ['add', ...requested];
-			break;
-		default:
-			throw new Error(`Unsupported package manager: ${packageManager}`);
+	if (!SUPPORTED_PACKAGE_MANAGERS.includes(packageManager)) {
+		throw new Error(`Unsupported package manager: ${packageManager}`);
 	}
-
-	const child = spawn(command, args, {
+	const args = installArgs(dependencies, packageManager, saveExact);
+	const child = spawn(packageManager, args, {
 		cwd: projectRoot,
 		detached: signal !== undefined && process.platform !== 'win32',
 		stdio: ['ignore', process.stderr, process.stderr],
@@ -231,23 +221,13 @@ export const dependencyInstallActor = fromPromise<
  */
 export const getManualInstallCommand = function getManualInstallCommand(
 	dependencies: string[],
-	packageManager: PackageManager
+	packageManager: PackageManager,
+	saveExact = false
 ): string {
-	const requested = dependencies.map((dependency) =>
-		withC15tRelease(dependency)
-	);
-	switch (packageManager) {
-		case 'npm':
-			return `npm install ${requested.join(' ')}`;
-		case 'yarn':
-			return `yarn add ${requested.join(' ')}`;
-		case 'pnpm':
-			return `pnpm add ${requested.join(' ')}`;
-		case 'bun':
-			return `bun add ${requested.join(' ')}`;
-		default:
-			return `npm install ${requested.join(' ')}`;
-	}
+	return [
+		packageManager,
+		...installArgs(dependencies, packageManager, saveExact),
+	].join(' ');
 };
 
 /**
