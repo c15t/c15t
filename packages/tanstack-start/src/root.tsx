@@ -389,12 +389,14 @@ const ServerScriptStart = ({
 		return null;
 	}
 	if (typeof document !== 'undefined') {
-		// Hydrates the server's start script without running or replacing it.
+		// Hydration keeps the server's script. On a client-only mount, React
+		// warns about executable scripts even when they are empty.
 		return (
 			<script
 				// oxlint-disable-next-line react/no-danger -- Empty: keeps the server's script.
 				dangerouslySetInnerHTML={{ __html: '' }}
 				suppressHydrationWarning
+				type="text/plain"
 			/>
 		);
 	}
