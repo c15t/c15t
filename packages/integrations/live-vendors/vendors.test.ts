@@ -91,6 +91,7 @@ describe('live vendor probe configs', () => {
 		const [config] = configsForVendor('customer-io');
 		const sdk =
 			'https://cdn.jsdelivr.net/npm/@customerio/cdp-analytics-browser@latest/dist/umd/standalone.js';
+		expect(config?.contract).toBe('standalone SDK');
 		expect(config?.createScript?.().src).toBe(sdk);
 		expect(config?.loaderUrlSubstring).toBe(sdk);
 		expect(config?.allowUrlSubstrings ?? []).toEqual([]);

@@ -614,6 +614,7 @@ const buildSkippedResult = function buildSkippedResult(
 		attempts: 0,
 		blockedRequests: 0,
 		consoleErrors: [],
+		contract: config.contract,
 		label: integration?.label ?? config.vendor,
 		notes: config.notes,
 		ok: true,
@@ -635,6 +636,7 @@ const probeVendor = async function probeVendor(
 ): Promise<LiveVendorResult> {
 	const integration = getBuiltInScriptIntegrationByVendor(config.vendor);
 	const base = {
+		contract: config.contract,
 		label: integration?.label ?? config.vendor,
 		notes: config.notes,
 		packageSubpath: integration?.packageSubpath ?? config.vendor,

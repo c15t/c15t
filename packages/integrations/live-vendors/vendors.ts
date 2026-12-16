@@ -1023,6 +1023,7 @@ export const liveVendorProbeConfigs: LiveVendorProbeConfig[] = [
 				'Customer.io namespace, array queue and write key'
 			);
 		},
+		contract: 'standalone SDK',
 		createScript: () =>
 			customerIo({
 				cdnUrl: globalThis.location?.origin,
