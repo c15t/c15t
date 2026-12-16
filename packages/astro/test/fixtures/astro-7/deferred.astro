@@ -5,5 +5,13 @@ import ConsentBannerDeferred from '@c15t/astro/components/consent-banner-deferre
 
 <html lang="en">
 	<head><ConsentScript /></head>
-	<body><ConsentBannerDeferred /></body>
+	<body>
+		<ConsentBannerDeferred />
+		<script
+			data-c15t-category="marketing"
+			is:inline
+			src="https://vendor.example/pixel.js"
+			type="text/plain"
+		></script>
+	</body>
 </html>

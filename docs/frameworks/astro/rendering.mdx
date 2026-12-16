@@ -16,7 +16,7 @@ browser finishes the job. A page rendered per request can.
 | Static pages, with the policy resolved in the browser | `output: 'static'`, no adapter | `manifest({ resolve: 'browser' })` | No. The browser renders it after reading the manifest |
 | Pages rendered on each request | `output: 'server'` and an adapter | `manifest()`, the default | Yes |
 | A server build with some prerendered pages | `output: 'server'`, `prerender = true` on those pages | `manifest()` | Only on the request-rendered pages |
-| Cached pages that still need a per-visitor banner | An adapter, and `ConsentBannerDeferred` in the layout | `manifest()` | Yes, from a server island |
+| Cached pages that still need a per-visitor banner | An adapter, and `ConsentBannerDeferred` in the layout | `manifest()` | No. A separate server island request returns the banner |
 | Local development and tests with no backend | Either output | `local()` | Depends on the output |
 
 Every path uses the same layout, client entrypoint and scripts from the
@@ -170,6 +170,11 @@ the banner arrives with the visitor's own policy. Server islands need an
 adapter. On a static host with no adapter, use `ConsentBanner` and let the
 browser render it.
 
+If a proxy routes several apps by path, Astro 7.5 and later let you
+[set a server island prefix](/docs/frameworks/astro/components/consent-banner-deferred#route-server-islands-through-a-proxy).
+Astro prepends `base` to `serverIslands.routePrefix`. Forward that path to
+the page's app so the c15t middleware can resolve consent on the island request.
+
 ## Keep consent across `ClientRouter` navigation
 
 With Astro's `ClientRouter`, the browser swaps pages without reloading scripts.
@@ -220,7 +225,9 @@ replay it after hydration; the Astro banner does not.
   `manifest({ resolve: 'browser' })`, or `/api/c15t/init` in a server build,
   and the banner appears after it returns.
 - **Server island:** the page source has no banner markup. In DevTools
-  Network, a request to `/_server-islands/ConsentBanner` returns it.
+  Network, look for the request under your site's `base` and island prefix
+  (`/_server-islands/` by default). Match the component identifier in the
+  page's fetch preload and check the response for the banner.
 - **Every path:** vendor requests stay absent until you allow their category,
   and a rejection survives a reload. See
   [Verify consent](/docs/guides/verify-consent).
