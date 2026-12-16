@@ -1,9 +1,13 @@
 ---
 title: Content Security Policy
-description: Pass a per-request CSP nonce to ConsentRoot in Next.js and allow the consent backend in connect-src.
-seoDescription: Pass a per-request CSP nonce to ConsentRoot in a Next.js app, see which scripts and styles it covers, and allow the consent backend in connect-src.
+description: Pass a per-request nonce to ConsentRoot or use the Next.js 16.5 experimental external browser runtime with a banner that waits for hydration.
+seoDescription: Configure c15t for Next.js with a per-request CSP nonce or use script-src 'self' with the experimental Next.js 16.5 App Router runtime.
 group: frameworks
 ---
+
+Use a request nonce to keep the banner interactive before hydration. If your
+App Router site can wait until hydration to show the banner and start vendors,
+Next.js 16.5 also lets you [use a same-origin script policy](#use-the-external-browser-runtime).
 
 ## Pass the request nonce to ConsentRoot
 
@@ -68,11 +72,8 @@ Reading `headers()` keeps the route dynamic, which a per-request nonce requires
 anyway. Do not combine a nonce-based policy with `cacheComponents: true`
 (Partial Prerendering): the static shell is rendered once at build time, so its
 scripts cannot carry a per-request nonce and the browser blocks them. Next.js
-documents this limitation in its CSP guide. For a prerendered shell use the
-hash-based policy that guide describes; a host-only `script-src` such as
-`'self'` does not authorize Next.js's inline bootstrap scripts and would need
-`'unsafe-inline'`, which defeats the policy. Otherwise keep the route fully
-dynamic and use the nonce.
+documents this limitation in its CSP guide. With the default runtime,
+`script-src 'self'` blocks the inline scripts Next.js needs to hydrate.
 
 `options.nonce` is read when `ConsentRoot` mounts. The provider keeps the latest
 value in a ref, but the script loader is created once per runtime, so a nonce
@@ -129,6 +130,46 @@ It does not apply to anything else:
 - Iframes, images or requests made by vendor scripts. Allow those hosts in
   `frame-src`, `img-src` and `connect-src` according to each vendor.
 
+## Use the external browser runtime
+
+In the [Next.js 16.5 App Router](https://github.com/vercel/next.js/releases/tag/v16.5.0),
+set `experimental: { externalBrowserRuntime: true }` in `next.config.ts`.
+Keep your existing `withConsentManifest` wrapper. The flag opts the App Router
+into experimental React so Next.js can hydrate under `script-src 'self'` in
+production. It only handles framework scripts and does not apply to the Pages
+Router.
+
+Choose how to render c15t based on where you resolve consent.
+
+- **In the browser**, use the [static layout](/docs/frameworks/next/rendering#render-static-isr-and-cached-pages).
+  Omit `state` on `ConsentRoot` and keep `<ConsentBanner />`. The HTML contains
+  neither the banner nor a vendor startup script.
+- **On the server**, keep `state={resolveConsent()}` to stream consent.
+  Pass `scriptLoader={{ serverStart: false }}` to `ConsentRoot` to skip the
+  inline vendor startup script. The server-rendered banner still adds its own
+  inline script to capture early taps. Replace `<ConsentBanner />` inside the
+  root with `<BrowserBanner />` from this Client Component.
+
+<include src="../../shared/examples/nextjs/browser-banner.mdx" />
+
+With either setup, visitors who need to choose see the banner only after
+hydration. Returning visitors with consent also wait until hydration for
+allowed scripts to start. If you need [early taps](/docs/frameworks/next/rendering#taps-before-hydration),
+keep the server-rendered banner and the request nonce.
+
+With `script-src 'self'`, use same-origin `src` entries. The browser blocks
+inline `textContent` entries even after hydration, and third-party scripts
+need their origins in `script-src`. Styles have a separate policy. For
+`style-src 'self'`, import `c15t/next/styles.css`, set `options={{ styles: false }}`
+on `ConsentRoot` and put theme variables in your stylesheet. `ConsentTheme`
+still renders an inline `<style>`. Check
+[style attributes](#what-the-nonce-applies-to) separately.
+
+Test with `next build` and `next start` under the enforced policy. Check for
+inline script violations on a first visit and after a grant. A gated
+same-origin script should load once on grant, once on a fresh load with
+consent and never on a fresh load after revocation.
+
 ## Allow the consent backend in connect-src
 
 The browser sends consent submissions to `${backendURL}/subjects`, and, when
@@ -155,7 +196,7 @@ in Next.js and is not subject to the browser's CSP.
 
 ## Verify
 
-Load a page with the policy enforced, not in report-only mode, and open the
+For the nonce setup, load a page with the policy enforced and open the
 browser console. The banner should render with its theme colors and no CSP
 violation should mention `c15t-theme`. Grant a category that gates one of your
 `scripts` entries, then check:
