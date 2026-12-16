@@ -87,24 +87,16 @@ describe('live vendor probe configs', () => {
 		}
 	});
 
-	it('allows Customer.io settings and SDK chunks while blocking collection', () => {
+	it('runs the published Customer.io SDK without a live source or collection endpoints', () => {
 		const [config] = configsForVendor('customer-io');
-		const allowed = [
-			config?.loaderUrlSubstring,
-			...(config?.allowUrlSubstrings ?? []),
-		].filter((value): value is string => Boolean(value));
-		const isAllowed = (url: string) =>
-			allowed.some((substring) => url.includes(substring));
-		expect(
-			isAllowed(
-				'https://cdp.customer.io/v1/projects/47e549aabef763c4f2fc/settings'
-			)
-		).toBe(true);
-		expect(
-			isAllowed('https://cdp.customer.io/v1/analytics-js/inAppPlugin.js')
-		).toBe(true);
-		expect(isAllowed('https://cdp.customer.io/v1/m')).toBe(false);
-		expect(isAllowed('https://cdp.customer.io/v1/track')).toBe(false);
+		const sdk =
+			'https://cdn.jsdelivr.net/npm/@customerio/cdp-analytics-browser@latest/dist/umd/standalone.js';
+		expect(config?.createScript?.().src).toBe(sdk);
+		expect(config?.loaderUrlSubstring).toBe(sdk);
+		expect(config?.allowUrlSubstrings ?? []).toEqual([]);
+		expect(config?.tier).toBe('full');
+		expect(config?.runtimeReplacedGlobals).toEqual(['cioanalytics']);
+		expect(config?.runtimeCheck).toBeTypeOf('function');
 	});
 
 	it('allows Ada rollout assets while blocking Agent and collection endpoints', () => {

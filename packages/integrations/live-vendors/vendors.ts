@@ -289,8 +289,17 @@ type RudderStackWindow = Window & {
 	};
 };
 
+const customerIoWriteKey = 'c15t-live-probe-placeholder';
+const customerIoSdk =
+	'https://cdn.jsdelivr.net/npm/@customerio/cdp-analytics-browser@latest/dist/umd/standalone.js';
+export const customerIoSettingsPath = `/v1/projects/${customerIoWriteKey}/settings`;
+
 type CustomerIoProbeWindow = Window & {
-	cioanalytics?: { _writeKey?: unknown; initialize?: unknown };
+	cioanalytics?: {
+		_writeKey?: unknown;
+		initialize?: unknown;
+		initialized?: boolean;
+	};
 };
 
 type PosthogProbeWindow = Window & {
@@ -1010,31 +1019,33 @@ export const liveVendorProbeConfigs: LiveVendorProbeConfig[] = [
 		vendor: 'attentive',
 	},
 	{
-		allowUrlSubstrings: [
-			'cdp.customer.io/v1/projects/47e549aabef763c4f2fc/settings',
-			'cdp.customer.io/v1/analytics-js/',
-		],
 		bootstrapCheck: () =>
 			check(
 				Array.isArray(window.cioanalytics) &&
 					(window as CustomerIoProbeWindow).cioanalytics?._writeKey ===
-						'47e549aabef763c4f2fc' &&
+						customerIoWriteKey &&
 					document.querySelector(
 						'script[data-global-customerio-analytics-key="cioanalytics"]'
 					) !== null,
 				'Customer.io namespace, array queue and write key'
 			),
-		createScript: () => customerIo({ writeKey: '47e549aabef763c4f2fc' }),
-		loaderUrlSubstring:
-			'cdp.customer.io/v1/analytics-js/snippet/47e549aabef763c4f2fc/analytics.min.js',
+		createScript: () =>
+			customerIo({
+				cdnUrl: globalThis.location?.origin,
+				loadOptions: { integrations: { 'Customer.io Data Pipelines': false } },
+				scriptUrl: customerIoSdk,
+				writeKey: customerIoWriteKey,
+			}),
+		loaderUrlSubstring: customerIoSdk,
 		notes:
-			'Public US write key yields actual JavaScript. Invalid keys or wrong regions can return 200 JSON and do not prove SDK execution. Collection and destination endpoints are blocked; account delivery and complete destination shutdown are not verified.',
-		runtimeCheck: () =>
-			check(
-				typeof (window as CustomerIoProbeWindow).cioanalytics?.initialize ===
-					'function',
-				'Customer.io installed its real analytics SDK'
-			),
+			'The published standalone SDK reads empty destination settings from the local harness. This checks SDK startup without a Customer.io account. Regional snippet URLs and event delivery are outside this probe.',
+		runtimeCheck: () => {
+			const sdk = (window as CustomerIoProbeWindow).cioanalytics;
+			return check(
+				typeof sdk?.initialize === 'function' && sdk.initialized === true,
+				'Customer.io initialized the standalone SDK'
+			);
+		},
 		runtimeReplacedGlobals: ['cioanalytics'],
 		tier: 'full',
 		vendor: 'customer-io',

@@ -346,6 +346,7 @@ export const resetVendorGlobals = function resetVendorGlobals() {
 		'capless',
 		'__cpl',
 		'aptrinsic',
+		'cioanalytics',
 		'clarity',
 		'dataLayer',
 		'DY',

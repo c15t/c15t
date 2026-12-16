@@ -39,7 +39,7 @@ import type {
 	LiveVendorReport,
 	LiveVendorResult,
 } from './types';
-import { liveVendorProbeConfigs } from './vendors';
+import { customerIoSettingsPath, liveVendorProbeConfigs } from './vendors';
 
 const MAX_ATTEMPTS = 2;
 const RETRY_DELAY_MS = 2_000;
@@ -780,6 +780,12 @@ const main = async function main(): Promise<void> {
 	const server = Bun.serve({
 		fetch(request) {
 			const { pathname } = new URL(request.url);
+
+			// The standalone Customer.io SDK fetches project settings before it
+			// replaces the queue. Only the configuration comes from the harness.
+			if (pathname === customerIoSettingsPath) {
+				return Response.json({ integrations: {} });
+			}
 
 			if (pathname === '/harness.js') {
 				return new Response(harnessJs, {
