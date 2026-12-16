@@ -24,7 +24,7 @@ c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-co
 
 ## Key Features
 
-- You own the data: consent records stay in your PostgreSQL, MySQL, SQLite, or Cloudflare D1 (experimental) database
+- You own the data: consent records stay in your PostgreSQL, MySQL, SQLite, or Cloudflare D1 database
 - Policy rules by region, with presets such as `policyRulePresets.europeOptIn()`
 - One web-standard `Request` to `Response` handler that mounts in Next.js, Nuxt, SvelteKit, TanStack Start, or any server
 - Geolocation from host headers, server-side translations, and audit logs
@@ -34,7 +34,7 @@ c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-co
 ## Prerequisites
 
 - A server with Node.js 20.19 or later, and a PostgreSQL, MySQL, or SQLite database with its driver: `@effect/sql-pg`, `@effect/sql-mysql2`, or `@effect/sql-sqlite-node`
-- Or a Cloudflare Worker with a D1 binding and `@effect/sql-d1` (experimental)
+- Or a Cloudflare Worker with a D1 binding and `@effect/sql-d1`
 - A static export cannot run the backend
 
 ## Installation

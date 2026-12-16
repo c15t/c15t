@@ -15,7 +15,7 @@ drivers:
 | `dialect: 'postgres'` | `@effect/sql-pg` | A runtime supporting that PostgreSQL driver's networking and dependencies. |
 | `dialect: 'mysql'` | `@effect/sql-mysql2` | A runtime supporting the MySQL driver and its connections. |
 | `dialect: 'sqlite'` | `@effect/sql-sqlite-node` | Node-compatible SQLite dependencies and a durable filesystem for retained data. |
-| `dialect: 'd1'` (experimental) | `@effect/sql-d1` | A Cloudflare Worker with a D1 binding. |
+| `dialect: 'd1'` | `@effect/sql-d1` | A Cloudflare Worker with a D1 binding. |
 
 The [Next.js backend mount](/docs/self-host/quickstart#nextjs-app-router) uses
 `runtime: 'nodejs'`. A serverless instance's temporary filesystem is not durable
@@ -25,9 +25,8 @@ volume and a supported driver.
 ## Run the backend on Cloudflare Workers with D1
 
 With `dialect: 'd1'`, the backend runs in a Cloudflare Worker and stores consent
-in D1. D1 support is experimental. A Worker receives its bindings with each
-request, so create the backend on the first request and keep it for the
-isolate's lifetime rather than building one per request:
+in D1. Create the backend on the first request, when the Worker receives its
+bindings. Reuse it for the rest of the isolate's lifetime.
 
 <include src="../../shared/examples/cloudflare-workers/cloudflare-d1-worker.mdx" />
 

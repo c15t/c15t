@@ -12,7 +12,7 @@ group: self-host
 | PostgreSQL | `{ dialect: 'postgres', url }` | `@effect/sql-pg` |
 | MySQL | `{ dialect: 'mysql', url }` | `@effect/sql-mysql2` |
 | SQLite | `{ dialect: 'sqlite', filename }` | `@effect/sql-sqlite-node` |
-| Cloudflare D1 (experimental) | `{ dialect: 'd1', db }` | `@effect/sql-d1` |
+| Cloudflare D1 | `{ dialect: 'd1', db }` | `@effect/sql-d1` |
 
 Pin the driver to the exact version in your installed `@c15t/backend` package's
 `peerDependencies`. For example, if the PostgreSQL peer is `4.0.0`, run
@@ -52,10 +52,8 @@ An in-memory database is suitable for disposable tests, not retained history.
 
 ## Use Cloudflare D1
 
-D1 support is experimental. The backend runs inside a Cloudflare Worker and
-reads the database through a D1 binding, so `db` is the binding from the
-Worker's `env`, not a connection URL. Install `@effect/sql-d1` in the Worker
-and declare the binding in its Wrangler config:
+Pass the D1 binding from the Cloudflare Worker's `env` as `db`. Install
+`@effect/sql-d1` in the Worker and declare the binding in its Wrangler config.
 
 ```jsonc title="wrangler.jsonc"
 {
@@ -95,7 +93,8 @@ The binding's `remote` flag in `wrangler.jsonc` decides which database the CLI
 migrates. Without it, or with `"remote": false`, the CLI migrates the local
 database that `wrangler dev` uses, under `.wrangler/state/v3` next to the
 Wrangler config. With `"remote": true`, it migrates the database on Cloudflare.
-Check the flag before running `--apply`.
+For remote migrations, sign in with `npx wrangler login` or set
+`CLOUDFLARE_API_TOKEN` in CI. Check the flag before running `--apply`.
 
 To migrate the database of a
 [Wrangler environment](https://developers.cloudflare.com/workers/wrangler/environments/),

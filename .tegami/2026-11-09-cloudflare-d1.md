@@ -4,7 +4,7 @@ packages:
   '@c15t/cli': minor
 ---
 
-### Add experimental Cloudflare D1 support
+### Add Cloudflare D1 support
 
 `@c15t/backend` accepts `database: { dialect: 'd1', db }`, where `db` is a
 Worker's D1 binding, and runs on Cloudflare Workers with the optional
