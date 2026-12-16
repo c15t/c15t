@@ -294,14 +294,6 @@ const customerIoSdk =
 	'https://cdn.jsdelivr.net/npm/@customerio/cdp-analytics-browser@latest/dist/umd/standalone.js';
 export const customerIoSettingsPath = `/v1/projects/${customerIoWriteKey}/settings`;
 
-type CustomerIoProbeWindow = Window & {
-	cioanalytics?: {
-		_writeKey?: unknown;
-		initialize?: unknown;
-		initialized?: boolean;
-	};
-};
-
 type PosthogProbeWindow = Window & {
 	__c15tPosthogQueueReplayExpected?: boolean;
 	__c15tPosthogQueueReplayed?: boolean;
@@ -1019,16 +1011,18 @@ export const liveVendorProbeConfigs: LiveVendorProbeConfig[] = [
 		vendor: 'attentive',
 	},
 	{
-		bootstrapCheck: () =>
-			check(
-				Array.isArray(window.cioanalytics) &&
-					(window as CustomerIoProbeWindow).cioanalytics?._writeKey ===
-						customerIoWriteKey &&
+		bootstrapCheck: () => {
+			const queue: unknown = window.cioanalytics;
+			return check(
+				Array.isArray(queue) &&
+					'_writeKey' in queue &&
+					queue._writeKey === customerIoWriteKey &&
 					document.querySelector(
 						'script[data-global-customerio-analytics-key="cioanalytics"]'
 					) !== null,
 				'Customer.io namespace, array queue and write key'
-			),
+			);
+		},
 		createScript: () =>
 			customerIo({
 				cdnUrl: globalThis.location?.origin,
@@ -1040,9 +1034,14 @@ export const liveVendorProbeConfigs: LiveVendorProbeConfig[] = [
 		notes:
 			'The published standalone SDK reads empty destination settings from the local harness. This checks SDK startup without a Customer.io account. Regional snippet URLs and event delivery are outside this probe.',
 		runtimeCheck: () => {
-			const sdk = (window as CustomerIoProbeWindow).cioanalytics;
+			const sdk: unknown = window.cioanalytics;
 			return check(
-				typeof sdk?.initialize === 'function' && sdk.initialized === true,
+				typeof sdk === 'object' &&
+					sdk !== null &&
+					'initialize' in sdk &&
+					typeof sdk.initialize === 'function' &&
+					'initialized' in sdk &&
+					sdk.initialized === true,
 				'Customer.io initialized the standalone SDK'
 			);
 		},

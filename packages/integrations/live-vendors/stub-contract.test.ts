@@ -16,7 +16,7 @@
  *    catches a vendor refusing to install, so a check our own stub already
  *    satisfies protects nothing and reports green forever.
  */
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 
 import {
 	loadScripts,
@@ -92,14 +92,17 @@ describe('vendor stub contracts', () => {
 			throw new Error('Missing Customer.io probe configuration.');
 		}
 		bootstrapOnly(config);
-		expect(window.cioanalytics).toMatchObject({
+		const queue: unknown = window.cioanalytics;
+		assert(Array.isArray(queue) && '_writeKey' in queue);
+		assert.isString(queue._writeKey);
+		expect(queue).toMatchObject({
 			_cdn: window.location.origin,
 			_loadOptions: { integrations: { 'Customer.io Data Pipelines': false } },
 		});
-		const queue = window.cioanalytics as { _writeKey?: string };
 		expect(`/v1/projects/${queue._writeKey}/settings`).toBe(
 			customerIoSettingsPath
 		);
+		expect(config.runtimeCheck?.().ok).toBe(false);
 
 		const sdk = {
 			initialize: () => undefined,

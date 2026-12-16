@@ -85,6 +85,11 @@ logic is pure and unit-tested in `report.test.ts`.
 
 ## Known limitations
 
+- Customer.io's regional snippet requires an active JavaScript source. The
+  monitor has no test source, so it loads the published standalone SDK from
+  jsDelivr and serves project settings locally with no destinations. A pass
+  means the SDK replaced the queue and initialized after consent. It says
+  nothing about a particular write key, regional snippet or event delivery.
 - `loader-only` vendors that declare neither `runtimeCheck` nor a nonempty
   `runtimeReplacedGlobals` list get bootstrap, consent, and endpoint-reachability
   coverage without runtime validation. Upgrading them to `full` needs real
