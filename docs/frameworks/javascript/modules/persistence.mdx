@@ -89,7 +89,7 @@ visitor acts, and `pagehide` runs any write still waiting.
 | Option | Default | What it does |
 | --- | --- | --- |
 | `storageKey` | `'c15t'` | The cookie and localStorage name. Other records use it as a prefix. |
-| `crossSubdomain` | `false` | Set the cookie on the root domain, so `www.example.com` and `shop.example.com` share it. |
+| `crossSubdomain` | `false` | Share the cookie across subdomains on the broadest domain the browser accepts. |
 | `defaultDomain` | current host | An explicit cookie domain, such as `'.example.com'`. Ignored when `crossSubdomain` is `true`. |
 | `defaultExpiryDays` | `365` | Cookie lifetime in days. The policy's own validity still decides when a choice expires. |
 
@@ -101,6 +101,12 @@ Use the same `storageConfig` on every site that shares the cookie. Pass it to
 ```ts
 storageConfig: { crossSubdomain: true },
 ```
+
+With `crossSubdomain` enabled, c15t sets and immediately removes a temporary
+cookie to find the shared domain. For example, `app.example.co.uk` and
+`shop.example.co.uk` share consent on `.example.co.uk`. On `my-app.vercel.app`,
+the cookie stays within `my-app.vercel.app` and its subdomains. To skip this
+check, set `defaultDomain` and leave `crossSubdomain` off.
 
 ## Keep open tabs in step
 

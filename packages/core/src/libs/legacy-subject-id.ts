@@ -7,7 +7,8 @@
  * @internal
  */
 import type { CookieOptions, StorageConfig } from './cookie';
-import { deleteCookie, getRawCookieValue, getRootDomain } from './cookie';
+import { deleteCookie, getRawCookieValue } from './cookie';
+import { cookieDomainsOf } from './cookie/domain-utils';
 import { resolveStorageKeys } from './storage-keys';
 
 const removeLocalStorageKey = function removeLocalStorageKey(
@@ -18,20 +19,6 @@ const removeLocalStorageKey = function removeLocalStorageKey(
 	} catch {
 		// Blocked storage holds nothing to remove.
 	}
-};
-
-/**
- * The page's host and every parent domain of it with at least two labels,
- * as cookie domains: `a.app.example.com`, `app.example.com`, `example.com`.
- * None for `localhost` or an IP address, which take host-only cookies.
- */
-const parentDomains = function parentDomains(): string[] {
-	const host = window.location.hostname;
-	if (!host.includes('.') || /^[\d.]+$/u.test(host) || host.includes(':')) {
-		return [];
-	}
-	const labels = host.split('.');
-	return labels.slice(0, -1).map((_, index) => labels.slice(index).join('.'));
 };
 
 /**
@@ -104,8 +91,7 @@ export const removeLegacySubjectId = function removeLegacySubjectId(
 	// configuration says, since the copy may predate it.
 	const domains = new Set([
 		'',
-		getRootDomain(),
-		...parentDomains(),
+		...cookieDomainsOf(window.location.hostname),
 		config?.defaultDomain ?? '',
 		cookie?.domain ?? '',
 	]);
