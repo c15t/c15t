@@ -41,7 +41,10 @@ C15T_NUXT_FUTURE=1 bun run --cwd internals/fixtures/nuxt-vapor build
 
 `future.compatibilityVersion: 5` still runs Nitro v2. To build on Nuxt 5
 itself, which runs Nitro v3, switch the fixture's dependencies for one run and
-restore them afterwards:
+restore them afterwards. Commit or set aside your own changes to `bun.lock`
+and this fixture's `package.json` first, because the restore step discards
+them. The journeys need the Chromium that
+[`internals/fixtures/acceptance`](../acceptance/README.md) installs.
 
 ```bash
 cd internals/fixtures/nuxt-vapor
