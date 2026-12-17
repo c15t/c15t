@@ -28,9 +28,6 @@ jobs:
     name: nuxt@5x (Nitro v3)
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 25
-    # Advisory: a Nuxt prerelease regression should not block anything, it
-    # should get looked at.
-    continue-on-error: true
     permissions:
       contents: read
     steps:
