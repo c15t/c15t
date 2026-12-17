@@ -47,6 +47,7 @@ restore them afterwards:
 cd internals/fixtures/nuxt-vapor
 bun add nuxt@5x nitro@latest --minimum-release-age=0
 cd ../../..
+bun turbo run build --filter="@c15t/fixture-nuxt-vapor^..."
 EXAMPLE_TARGET=nuxt-vapor bun run --cwd internals/fixtures/acceptance test
 git checkout bun.lock internals/fixtures/nuxt-vapor/package.json
 bun install
