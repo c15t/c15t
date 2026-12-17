@@ -3,6 +3,6 @@
 ```ts title="server/api/self-host/[...all].ts"
 export default defineEventHandler(async (event) => {
 	const instance = await getInstance();
-	return instance.handler(toWebRequest(event));
+	return instance.handler(event.req);
 });
 ```

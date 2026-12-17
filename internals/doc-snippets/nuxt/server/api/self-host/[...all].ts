@@ -1,5 +1,5 @@
 import { c15tInstance } from '@c15t/backend';
-import { toWebRequest } from 'h3';
+import { defineEventHandler } from 'nuxt/server';
 
 let backend: ReturnType<typeof c15tInstance> | undefined;
 
@@ -16,6 +16,6 @@ const getInstance = () => {
 // #region docs:self-host-route
 export default defineEventHandler(async (event) => {
 	const instance = await getInstance();
-	return instance.handler(toWebRequest(event));
+	return instance.handler(event.req);
 });
 // #endregion docs:self-host-route
