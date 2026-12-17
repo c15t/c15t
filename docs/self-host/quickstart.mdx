@@ -96,10 +96,16 @@ it:
 
 ### Nuxt
 
-The Nuxt example mounts the backend at `/api/self-host` as a Nitro catch-all
-route, converting the h3 event with `toWebRequest()`:
+The Nuxt example mounts the backend at `/api/self-host` as a server catch-all
+route. Import `defineEventHandler` from `nuxt/server`. Its event carries the
+web `Request` as `event.req`.
 
 <include src="../shared/examples/nuxt/self-host-route.mdx" />
+
+`nuxt/server` needs Nuxt 4.6 or later, and it is the form the Nuxt 5 alpha
+builds. Before Nuxt 4.6, leave that import out, because Nuxt auto-imports
+`defineEventHandler` in server routes. Import `toWebRequest` from `h3` and
+pass `toWebRequest(event)` to the handler.
 
 ### SvelteKit
 

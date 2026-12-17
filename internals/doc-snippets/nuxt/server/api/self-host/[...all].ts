@@ -1,6 +1,8 @@
 import { c15tInstance } from '@c15t/backend';
-import { toWebRequest } from 'h3';
+// #region docs:self-host-route
+import { defineEventHandler } from 'nuxt/server';
 
+// #hide docs
 let backend: ReturnType<typeof c15tInstance> | undefined;
 
 // One instance per server process, created on the first request.
@@ -13,9 +15,9 @@ const getInstance = () => {
 	return Promise.resolve(backend);
 };
 
-// #region docs:self-host-route
+// #endhide docs
 export default defineEventHandler(async (event) => {
 	const instance = await getInstance();
-	return instance.handler(toWebRequest(event));
+	return instance.handler(event.req);
 });
 // #endregion docs:self-host-route

@@ -704,6 +704,33 @@ describe('the early /init script for ssr: false pages', () => {
 		expect(plugins.some((path) => path.includes('init-prefetch'))).toBe(false);
 	});
 
+	test('types its route rule where Nitro v2 and Nitro v3 builds read it', async () => {
+		const nuxt = createNuxt({ backendURL: '/api/c15t' });
+		await runWithNuxtContext(nuxt, () => module({}, nuxt));
+		const { templates } = nuxt.options.build as unknown as {
+			templates: { filename: string; getContents: () => string }[];
+		};
+		const types =
+			templates
+				.find(({ filename }) => filename === 'types/c15t-route-rules.d.ts')
+				?.getContents() ?? '';
+		const rule = /c15t\?: \{[^}]*initPrefetch\?: boolean;/u.source;
+		// Nuxt 5 installs no `nitropack`: it types route rules with Nitro v3
+		// and reads this interface, as Nuxt 4.6 and later do.
+		expect(types).toMatch(
+			new RegExp(
+				`declare module '@nuxt/schema' \\{\\s*interface RouteRuleConfigExtensions \\{[^}]*${rule}`,
+				'u'
+			)
+		);
+		expect(types).toMatch(
+			new RegExp(
+				`declare module 'nitropack/types' \\{\\s*interface NitroRouteConfig \\{[^}]*${rule}`,
+				'u'
+			)
+		);
+	});
+
 	test("tells the server plugin about the app's ssr option", async () => {
 		expect((await setUp({ backendURL: '/api/c15t' }, false)).ssr).toBe(false);
 		expect((await setUp({ backendURL: '/api/c15t' })).ssr).toBe(true);

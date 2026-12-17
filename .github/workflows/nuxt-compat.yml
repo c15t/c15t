@@ -1,0 +1,85 @@
+name: Nuxt Compatibility
+
+# Builds the Nuxt fixture on the Nuxt 5 prerelease, which runs Nitro v3, and
+# runs the acceptance journeys against its Node server. The lockfile keeps the
+# fixture on Nuxt 4; this job switches it for one run.
+
+on:
+  schedule:
+    # Nightly, so a new Nuxt 5 prerelease breaks this workflow before it
+    # breaks a user.
+    - cron: '47 4 * * *'
+  workflow_dispatch:
+
+env:
+  # leadtype package-docs generation exceeds the default Node heap on
+  # cache-miss builds of larger packages (core, react).
+  NODE_OPTIONS: --max-old-space-size=6144
+  NUXT_TELEMETRY_DISABLED: 1
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  nuxt-5:
+    name: Nuxt 5 prerelease (Nitro v3)
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: ⬇️ Check out code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+
+      - name: 🧰 Set up the workspace
+        uses: ./.github/actions/setup
+        with:
+          # Nuxt 5 needs Node 22.22, 24.15 or later.
+          node-version: '24'
+          browsers: 'true'
+          cache-scope: nuxt-compat
+
+      # bunfig.toml delays new npm versions by three days; a prerelease can be
+      # newer than that, so the gate is lifted for this one add. The fixture
+      # already takes its server handlers from `nuxt/server`, so it runs on
+      # Nitro v3 unchanged. The range names a prerelease so it matches Nuxt 5
+      # alphas, betas and release candidates: Bun reads `nuxt@5x` as the range
+      # `5.x`, which matches no prerelease, and not as the `5x` dist-tag.
+      - name: ⏭️ Switch the fixture to the Nuxt 5 prerelease and Nitro v3
+        working-directory: internals/fixtures/nuxt-vapor
+        run: |
+          bun add "nuxt@^5.0.0-0" "nitro@latest" --minimum-release-age=0
+          bun -e "
+            const nuxt = require('nuxt/package.json').version;
+            const nitro = require('nitro/package.json').version;
+            console.log('nuxt', nuxt, 'nitro', nitro);
+            if (!nuxt.startsWith('5.') || !nitro.startsWith('3.')) {
+              throw new Error('Expected Nuxt 5 on Nitro v3');
+            }
+          "
+
+      - name: 🏗️ Build the packages the fixture installs
+        run: bun turbo run build --filter="@c15t/fixture-nuxt-vapor^..."
+
+      - name: 🧪 Build the fixture and run the acceptance journeys
+        env:
+          CI_INTEGRATION: examples
+          CI_TARGETS: nuxt-vapor
+        run: bun scripts/ci-browser.ts
+
+      - name: 📎 Save browser evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nuxt-compat-nuxt-5
+          include-hidden-files: true
+          path: |
+            internals/fixtures/acceptance/artifacts/
+            .ci-reports/
+          if-no-files-found: ignore
+          retention-days: 7
