@@ -29,7 +29,7 @@ after each Nuxt 5 upgrade, as in [Verify](#verify).
 Nuxt 5 builds your own server code with Nitro v3 too. A
 [self-hosted backend route](/docs/self-host/quickstart#nuxt) that imports
 `toWebRequest` from `h3` stops the build. Import `defineEventHandler` from
-`nuxt/server` instead.
+`nuxt/server` instead, and pass `event.req` to the handler.
 
 ## What the module registers
 

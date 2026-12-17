@@ -177,9 +177,10 @@ CI nightly. `next-compat.yml` separately probes Next canary releases as advisory
 checks, and `nuxt-compat.yml` switches the `nuxt-vapor` fixture to the Nuxt 5
 prerelease (Nitro v3) for one run of the acceptance journeys. Runtime
 benchmarks use one runner per package, except core-benchmarks, which splits
-across three, measuring base and head in alternating rounds on each runner. Routine PR comparisons use four quick-profile jobs; full validation uses
-ten jobs including browser performance. Historical v2 improvement
-comparisons remain an explicit release-profile benchmark command.
+across three, measuring base and head in alternating rounds on each runner.
+Routine PR comparisons use four quick-profile jobs; full validation uses ten
+jobs including browser performance. Historical v2 improvement comparisons
+remain an explicit release-profile benchmark command.
 
 `autofix.ci` runs `bun fmt` and `bun fmt:docs` and pushes formatting fixes.
 Pull before adding commits after it runs. PR Preview publishes package previews
