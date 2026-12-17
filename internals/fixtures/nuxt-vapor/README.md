@@ -48,7 +48,7 @@ them. The journeys need the Chromium that
 
 ```bash
 cd internals/fixtures/nuxt-vapor
-bun add nuxt@5x nitro@latest --minimum-release-age=0
+bun add "nuxt@^5.0.0-0" nitro@latest --minimum-release-age=0
 cd ../../..
 bun turbo run build --filter="@c15t/fixture-nuxt-vapor^..."
 EXAMPLE_TARGET=nuxt-vapor bun run --cwd internals/fixtures/acceptance test
