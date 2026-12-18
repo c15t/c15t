@@ -1,6 +1,6 @@
 {
 	"title": "@c15t/tanstack-start: TanStack Start cookie banner and cookie consent management",
-	"description": "Cookie banner, consent dialog, and preference center for TanStack Start. A server function in the root loader resolves each visitor's consent policy, such as GDPR opt-in in the EU, so the banner is in the first HTML.",
+	"description": "Resolve consent in your TanStack Start root loader and render the cookie banner in the first HTML response.",
 	"features": [
 		"Works with `@tanstack/react-start` 1.168.60 or a later 1.x release, including TanStack Start 1.0, on React 18 or 19",
 		"The root route loader resolves each visitor's policy on the server, so the banner is in the first HTML and does not appear late",
@@ -19,20 +19,20 @@
 		"Vite 7 or later, or Vite 8 or later for TanStack Start 1.0",
 		"React 18 or 19",
 		"Node.js 20.19 or later, or Node.js 22.12 or later for TanStack Start 1.0",
-		"An [Inth project](https://inth.com) (free sign-up). For development and tests, local mode needs no backend"
+		"Your backend URL and a policy that covers your site. Add your site to the backend's trusted origins. For browser-only tests, use [local mode](https://c15t.com/docs/concepts/modes#local)."
 	],
 	"manualInstallation": [
 		"",
 		"```bash\npnpm add @c15t/tanstack-start\n```",
 		"",
-		"Then add the prebuilt stylesheet to your app-level CSS entry point:",
+		"The components include their own styles. For Tailwind CSS 3, [load the stylesheet yourself](https://c15t.com/docs/frameworks/tanstack-start/customize#load-the-stylesheet-yourself) and set `styles: false` to avoid loading it twice.",
 		"",
 		"```css\n/* src/styles.css */\n@import \"@c15t/tanstack-start/styles.css\";\n```",
 		"",
 		"Using several c15t packages? Install [`c15t`](https://www.npmjs.com/package/c15t) and import `c15t/tanstack-start` instead. It is the same code."
 	],
 	"usage": [
-		"Set `VITE_C15T_BACKEND_URL` to your Inth backend URL in `.env`",
+		"Set `VITE_C15T_BACKEND_URL` to your c15t backend URL in `.env`",
 		"Add `consentManifest()` from `@c15t/tanstack-start/build` to `vite.config.ts`, before `tanstackStart()`. It downloads your policy at build time and keeps it on the server",
 		"```ts\n// vite.config.ts\nimport { consentManifest } from '@c15t/tanstack-start/build';\nimport { tanstackStart } from '@tanstack/react-start/plugin/vite';\nimport viteReact from '@vitejs/plugin-react';\nimport { defineConfig } from 'vite';\n\nexport default defineConfig({\n  plugins: [consentManifest(), tanstackStart(), viteReact()],\n});\n```",
 		"Resolve the consent state in the root route loader with `createConsentStateHandler()` in a server function, and pass it to `ConsentRoot`",
@@ -42,5 +42,5 @@
 	"docsLink": "https://c15t.com/docs/frameworks/tanstack-start/quickstart",
 	"quickStartLink": "https://c15t.com/docs/frameworks/tanstack-start/quickstart",
 	"showCLIGeneration": false,
-	"showHosting": true
+	"inthGuides": "Follow the [`@inth/tanstack-start`](https://inth.com/docs/sdk/tanstack-start/quickstart) quickstart."
 }

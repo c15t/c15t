@@ -19,7 +19,7 @@ export interface AgentSetupPlan {
 }
 
 const createSetupPrompt = (mode?: C15tStorageMode): string =>
-	`Set up c15t v3 consent management in this application, or upgrade or replace its existing consent setup, through a browser-verified integration. Follow the steps in order and finish the work.
+	`Set up or maintain c15t in this application and verify consent in a browser. Use v3 for new installs. Only upgrade an existing app or replace another consent manager when asked.
 
 Read the project's agent instructions first and preserve unrelated edits. Use any supplied public setup inputs. Do not provision a backend, edit backend configuration, or run database migrations. Keep the agent's configured approval and sandbox settings. Never read or include authentication tokens or other secrets in the task or your report.
 

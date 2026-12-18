@@ -18,7 +18,21 @@
 <a href="https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=c15t"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Made%20By-Inth-ffc803.svg?color=ffc803&labelTextColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAzOTMgNDAwIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTgyLjY2MiAwdjM2Ljg5NWgtNTkuMDMxdjgyLjczM2g1OS4wMzF2MzYuODkzSDI3LjQ4MnYtMzYuODkzaDU5LjAzVjM2Ljg5NWgtNTkuMDNWMHpNMzIxLjk0MSA4OS44NVYwaDM1LjM1NXYxNTYuNTIxaC0yNS43MTNsLTg2LjEzNy05MC4zNjR2OTAuMzY0aC0zNS4zNTVWMGgyNi4zNTV6Ii8%2BPHBhdGggZmlsbD0iIzAwMCIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzE4LjU3MSAxODUuNzE0aDc0LjI4NlY0MDBIMFYxODUuNzE0aDI3Mi44NTd2LTQ3LjE0M3ptLTI5MS4wOSAyOC45Njl2MzcuMTE4aDU4LjEzN3YxMTkuNjI4aDM2Ljg5NVYyNTEuODAxaDU4LjU4NHYtMzcuMTE4em0xODIuNjEuMjI0djE1Ni41MjJoMzYuODk0VjMxMy41OWg3My4zNDF2NTcuODM5aDM3LjExOFYyMTQuOTA3aC0zNy4xMTh2NjEuNzg4aC03My4zNDF2LTYxLjc4OHoiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D&valueColor=000000&mode=dark"><img src="https://shieldcn.dev/badge/Made%20By-Inth-ffc803.svg?color=ffc803&labelTextColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAzOTMgNDAwIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTgyLjY2MiAwdjM2Ljg5NWgtNTkuMDMxdjgyLjczM2g1OS4wMzF2MzYuODkzSDI3LjQ4MnYtMzYuODkzaDU5LjAzVjM2Ljg5NWgtNTkuMDNWMHpNMzIxLjk0MSA4OS44NVYwaDM1LjM1NXYxNTYuNTIxaC0yNS43MTNsLTg2LjEzNy05MC4zNjR2OTAuMzY0aC0zNS4zNTVWMGgyNi4zNTV6Ii8%2BPHBhdGggZmlsbD0iIzAwMCIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzE4LjU3MSAxODUuNzE0aDc0LjI4NlY0MDBIMFYxODUuNzE0aDI3Mi44NTd2LTQ3LjE0M3ptLTI5MS4wOSAyOC45Njl2MzcuMTE4aDU4LjEzN3YxMTkuNjI4aDM2Ljg5NVYyNTEuODAxaDU4LjU4NHYtMzcuMTE4em0xODIuNjEuMjI0djE1Ni41MjJoMzYuODk0VjMxMy41OWg3My4zNDF2NTcuODM5aDM3LjExOFYyMTQuOTA3aC0zNy4xMTh2NjEuNzg4aC03My4zNDF2LTYxLjc4OHoiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D&valueColor=000000&mode=light" alt="Made by Inth"></picture></a>
 </p>
 
-c15t is the open standard for cookie banners. It's an open-source cookie consent manager and consent management platform (CMP). One package gives you a GDPR cookie banner, a preference dialog, and consent-gated scripts for React, Next.js, Vue, Nuxt, Astro, TanStack Start, Svelte, SvelteKit, and plain JavaScript. [Inth](https://inth.com?utm_source=github&utm_medium=readme&utm_content=c15t) keeps the consent records, with no server for you to run.
+Add a cookie banner and let visitors change their choices in your app's privacy settings.
+
+## Who runs the consent backend?
+
+- **New managed app.** For hosted consent records or managed regional policies, use the [Inth SDK](https://inth.com/docs/sdk?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=c15t). Choose [`@inth/nextjs`](https://inth.com/docs/sdk/next/quickstart) for Next.js or [`@inth/react`](https://inth.com/docs/sdk/react/quickstart) for React. You control the UI. Inth stores [each choice and its policy](https://inth.com/docs/consent/guides/consent-records).
+- **Self-hosting.** Use c15t, the supported open-source community edition. [Run `@c15t/backend`](https://c15t.com/docs/self-host/quickstart) with your own database.
+- **Already using c15t?** Keep your packages and backend URL, including Inth hosting.
+
+To start a new managed app, run this in your app directory.
+
+```bash
+npx @inth/cli init
+```
+
+For c15t, follow the setup below. Use `npx @inth/cli c15t` to connect c15t to Inth hosting.
 
 c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-compliance/c15t/), including expo.dev, zed.dev, unkey.dev, mintlify.com, and sazabi.com.
 
@@ -34,7 +48,7 @@ c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-co
 
 ## Supported Frameworks
 
-| Framework | Import from | Quickstart |
+| Framework | Import or load | Quickstart |
 | --- | --- | --- |
 | JavaScript, headless | `c15t`, `c15t/runtime` | [Headless runtime](https://c15t.com/docs/frameworks/javascript/headless) |
 | React 18 and 19 (Vite, React Router) | `c15t/react` | [React](https://c15t.com/docs/frameworks/react/quickstart) |
@@ -44,22 +58,14 @@ c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-co
 | Astro 5, 6, and 7 | `c15t/astro` | [Astro](https://c15t.com/docs/frameworks/astro/quickstart) |
 | TanStack Start | `c15t/tanstack-start` | [TanStack Start](https://c15t.com/docs/frameworks/tanstack-start/quickstart) |
 | Svelte 5 and SvelteKit | `c15t/svelte` | [Svelte](https://c15t.com/docs/frameworks/svelte/quickstart), [SvelteKit](https://c15t.com/docs/frameworks/sveltekit/quickstart) |
-| Script tag, no build step (Webflow, WordPress, Framer, Squarespace) | [`@c15t/browser`](https://www.npmjs.com/package/@c15t/browser), a separate install | [HTML](https://c15t.com/docs/frameworks/html/quickstart) |
+| Script tag, no build step (Webflow, WordPress, Framer, Squarespace) | `c15t.js` from your backend or a CDN. No install required. | [HTML](https://c15t.com/docs/frameworks/html/quickstart) |
 
 Not sure which one fits? [Choose your setup](https://c15t.com/docs/concepts/choose-your-setup) compares the options by framework, rendering mode, and hosting.
-
-## Run c15t on Inth
-
-c15t needs a backend to serve policies and keep consent records. [Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=c15t) runs it for you. It stores every choice with its region and policy version, audits your live site and pull requests for privacy risk, and on Pro and above keeps each region's consent rules current with managed policy packs. You don't run the consent database, geo lookups, uptime, or upgrades.
-
-Sign-up is free. Run `npx @inth/cli c15t` to create a project and set up c15t, or create one by hand and copy its backend URL.
-
-For development and tests, local mode keeps choices in the browser and keeps no consent records. Don't ship it to production. Its factory is `local()`. The old name, `offline()`, still works and goes away in v4.
 
 ## Prerequisites
 
 - Node.js 20.19 or later
-- An [Inth project](https://inth.com) (free sign-up). For development and tests, local mode needs no backend
+- Your backend URL and a policy that covers your site. Add your site to the backend's trusted origins. For browser-only tests, use [local mode](https://c15t.com/docs/concepts/modes#local).
 
 ## Installation
 
@@ -73,8 +79,8 @@ Then follow the quickstart for your framework in [Supported Frameworks](#support
 
 ## Usage
 
-1. Wrap your app in `ConsentProvider` with the backend URL from your Inth project, and add the banner, the dialog, and a link that opens the dialog again
-2. Add vendor loaders to `scripts` to apply category permissions and vendor consent APIs
+1. Replace `https://your-project.inth.app` with your backend URL and `phc_your_project_key` with your PostHog key. Remove any other PostHog loader.
+2. Wrap your React app in `Consent` once, above the router. The `measurement` category controls PostHog.
 
 ```tsx
 // src/consent.tsx (React)
@@ -87,8 +93,6 @@ import {
   hosted,
 } from 'c15t/react'
 import type { ReactNode } from 'react'
-
-import 'c15t/react/styles.css'
 
 const options = {
   mode: hosted({ backendURL: 'https://your-project.inth.app' }),
@@ -105,6 +109,8 @@ export const Consent = ({ children }: { children: ReactNode }) => (
 )
 ```
 
+3. In a private window under an opt-in policy, click **Reject All**. Check that `POST /subjects` succeeds at your backend URL. Reload and open **Privacy settings**. Optional categories should still be off.
+
 ## Documentation
 
 See the [documentation](https://c15t.com/docs) for guides, API reference, and examples.
@@ -117,6 +123,7 @@ See the [documentation](https://c15t.com/docs) for guides, API reference, and ex
 | `c15t/react` | [`@c15t/react`](https://www.npmjs.com/package/@c15t/react) |
 | `c15t/next` | [`@c15t/nextjs`](https://www.npmjs.com/package/@c15t/nextjs) |
 | `c15t/vue` | [`@c15t/vue`](https://www.npmjs.com/package/@c15t/vue) |
+| `c15t/svelte` | [`@c15t/svelte`](https://www.npmjs.com/package/@c15t/svelte) |
 | `c15t/astro` | [`@c15t/astro`](https://www.npmjs.com/package/@c15t/astro) |
 | `c15t/tanstack-start` | [`@c15t/tanstack-start`](https://www.npmjs.com/package/@c15t/tanstack-start) |
 

@@ -1,10 +1,10 @@
 {
 	"title": "@c15t/cli: Cookie consent setup CLI",
-	"description": "Set up a c15t cookie consent banner for React, Next.js, and other supported frameworks, preview file edits, and configure consent integrations. Choose a hosted backend, a self-hosted backend, or local mode for development and tests.",
+	"description": "Preview the files and packages for a c15t integration before you change your app.",
 	"features": [
 		"V3 quickstart files for Next.js, Nuxt, TanStack Start, Astro, React, JavaScript, a script tag, Vue, Svelte, SvelteKit, and Solid",
 		"Preview and apply integration files with explicit framework wiring instructions",
-		"Use prepared local package snapshots before v3 is published",
+		"Preview local c15t builds with prepared package snapshots",
 		"Add consent-aware script integration examples",
 		"Manage hosted authentication and projects, or plan self-hosted database migrations",
 		"Structured JSON results and a reusable command runner for automation",
@@ -16,10 +16,12 @@
 		"npm, pnpm, or yarn package manager"
 	],
 	"usage": [
-		"Build the CLI from the checkout with bun run --cwd packages/cli build",
-		"Preview unpublished v3 boilerplate: node packages/cli/dist/bin.mjs generate offline --framework react --cwd /path/to/app --plan --json",
-		"Repeat with --apply to create files, then follow the generated README to connect them to your application",
-		"Use --package-source with prepared local snapshots to avoid fetching unpublished v3 packages"
+		"Preview the React files for a backend you run or one hosted by Inth. Replace the example URL with yours.",
+		"```sh\nnpx @c15t/cli generate hosted --framework react --backend-url https://app.example.com/api/c15t --plan --json\n```",
+		"For browser-only development, preview this alternative. Choices stay in the browser.",
+		"```sh\nnpx @c15t/cli generate offline --framework react --plan --json\n```",
+		"Review the plan. Replace `--plan` with `--apply` to write the files, then install the dependencies in the output and connect the generated components to your app.",
+		"To try an unpublished build, use `--package-source` with a checkout that contains prepared c15t packages."
 	],
 	"commands": [
 		{
@@ -82,6 +84,7 @@
 	"githubLink": "https://github.com/c15t/c15t",
 	"showCLIGeneration": true,
 	"customSections": {
-		"Setup Paths": "- **Hosted on inth.com**: Configure a hosted c15t instance\n- **Self-hosted backend**: Generate config and run database migrations for @c15t/backend\n- **Local mode**: Generate a browser-only setup for development and tests. c15t keeps no server-side record of consent"
-	}
+		"Setup Paths": "- [Self-host c15t](https://c15t.com/docs/self-host/quickstart) with `@c15t/backend` and run database migrations.\n- Connect c15t to Inth with your project's backend URL.\n- Use local mode for development and tests. Choices stay in the browser."
+	},
+	"inthGuides": "Choose [`@inth/nextjs`](https://inth.com/docs/sdk/next/quickstart) for Next.js or [`@inth/react`](https://inth.com/docs/sdk/react/quickstart) for React."
 }

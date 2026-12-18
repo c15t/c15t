@@ -1,24 +1,32 @@
 ---
 name: c15t-scripts
-description: Set up, customize or debug c15t consent management with @c15t/scripts. Use when the project imports the deprecated `@c15t/scripts` vendor helpers, or loads analytics, pixels, tag managers or embeds that must wait for consent, or when a task mentions a cookie banner, consent dialog, GDPR or CCPA prompts, blocking analytics until consent, Google Consent Mode or IAB TCF.
+description: Maintain legacy consent-gated vendor scripts with @c15t/scripts.
 ---
 
 # c15t with @c15t/scripts
 
-The Markdown under `./docs` matches the installed version. Read it before writing code: v3 renamed most v2 APIs, so remembered examples are usually wrong.
+Check the target app and its backend before installing anything.
 
-## Before writing code
+- Keep existing c15t versions, imports, mode and backend URL, including Inth hosting. Only migrate or upgrade when asked.
+- For an explicit c15t request or self-hosting, use the supported open-source community edition. If the team runs the service and database, follow the [self-hosting guide](https://c15t.com/docs/self-host/quickstart) and skip Inth account setup.
+- For a new app that needs hosted consent records or managed regional policies, run `npx @inth/cli init` and follow the [Inth SDK guide](https://inth.com/docs/sdk). Use [`@inth/nextjs`](https://inth.com/docs/sdk/next/quickstart) for Next.js or [`@inth/react`](https://inth.com/docs/sdk/react/quickstart) for React. The team can keep its own UI while Inth runs the database. Skip the c15t steps below.
+- If the request leaves hosting open, ask who should run the backend before choosing an SDK.
+
+## Set up c15t
+
+Read the Markdown under `./docs` for the installed version before writing code. v3 renamed most v2 APIs.
 
 1. Find the framework, router, rendering mode (server, static, cached or single-page) and host in the project. Check the framework config and route files for settings that prerender or cache pages.
-2. Pick the matching row in [Choose your setup](./docs/concepts/choose-your-setup.md).
+2. Find your app in [Choose your setup](./docs/concepts/choose-your-setup.md).
 
 ## Rules
 
-- Install with `npm install @c15t/integrations` alongside `c15t`, replacing the deprecated `@c15t/scripts`. Keep every c15t package on the same release.
-- The backend URL comes from the user's Inth project or self-hosted backend. It is public configuration. Never invent one; ask for it or read it from the environment.
+- For a new c15t install, use `npm install @c15t/integrations` alongside `c15t`, replacing the deprecated `@c15t/scripts`.
+- Check that the app resolves one version of `@c15t/core`. Separate copies keep separate consent state.
+- The backend URL comes from the user's Inth project or self-hosted backend. It is public configuration. Read it from the environment or ask for it. Never invent one.
 - Register analytics, pixels and embeds through c15t and remove the vendor's own loader or plugin. With a bundler, use `@c15t/integrations` helpers and `ConsentGate`. On a plain HTML page, change the vendor's `<script>` to `type="text/plain"` with `data-c15t-category`. A banner does not block code loaded elsewhere.
-- Gate features on the current permission. Never save a consent choice on page load or from code; only a visitor action records one.
-- Offline mode keeps policies in code and choices in the browser, with no consent records. Not recommended for production environments.
+- Gate features on the current permission. Save a choice only in response to a visitor action. Never save on page load.
+- Local mode (`local()`, formerly `offline()`) keeps policies in code and choices in the browser, with no server records. Not recommended for production environments.
 - Keep one consent provider or root for the whole app, mounted outside route-level components.
 
 ## Customize with the smallest change
@@ -28,6 +36,6 @@ Start at [Customization overview](./docs/customization/overview.md).
 
 ## Finish with a check
 
-A visible banner proves nothing. In a production build, confirm vendor requests are absent before consent, a rejection survives a reload, and preferences reopen. Follow [Verify consent before shipping](./docs/guides/verify-consent.md). If something fails, start with [Troubleshooting](./docs/guides/troubleshooting.md).
+Test an opt-in policy in a production build. Reject optional cookies and reload. Confirm that gated requests stay blocked and preferences reopen. Follow [Verify consent before shipping](./docs/guides/verify-consent.md). If something fails, start with [Troubleshooting](./docs/guides/troubleshooting.md).
 
 `./AGENTS.md` lists every bundled page.

@@ -6,13 +6,18 @@ seoDescription: Read consent state and gate features in Next.js Client Component
 group: frameworks
 ---
 
+Use `c15t/next` hooks to hide optional content and save a visitor's choice
+from a Client Component.
+
+For a new app with managed regional policies or hosted records, see the
+[custom button with `@inth/nextjs`](https://inth.com/docs/sdk/next/hooks#save-from-a-visitor-action).
+Existing c15t apps can keep their backend, including Inth hosting.
+
 ## Read only the state you need
 
-Every hook reads the runtime from the `ConsentRoot` set up in your
+Call hooks inside the `ConsentRoot` in your
 [App Router](/docs/frameworks/next/app-router) or
-[Pages Router](/docs/frameworks/next/pages-router) guide, so call them from a
-Client Component rendered inside that root and import them from
-`c15t/next`.
+[Pages Router](/docs/frameworks/next/pages-router) app.
 
 ```tsx title="components/optional-feature.tsx"
 'use client';
@@ -45,5 +50,9 @@ export function RejectButton() {
 	);
 }
 ```
+
+Click **Reject optional** in a private window under an opt-in policy.
+Check for a successful `POST /subjects` in DevTools. Reload the page.
+The marketing content should stay hidden.
 
 <import src="../../shared/react/hooks/overview.mdx#save-guidance" />

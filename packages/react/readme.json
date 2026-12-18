@@ -1,6 +1,6 @@
 {
 	"title": "@c15t/react: React cookie banner and cookie consent components",
-	"description": "React cookie banner, consent dialog, and preference center for React 18 and 19. Each visitor's consent policy decides whether optional cookies wait for an opt-in, as EU cookie rules require, or load until the visitor opts out. Use headless hooks when you want your own design.",
+	"description": "Add a React cookie banner and let visitors reopen privacy settings without leaving your app.",
 	"features": [
 		"Works with React 18 and 19, including React Server Components through 'use client' entry points",
 		"Prebuilt cookie banner, consent dialog, and preference center with a theme system",
@@ -12,28 +12,29 @@
 	"prerequisites": [
 		"React 18 or 19",
 		"Node.js 20.19 or later",
-		"An [Inth project](https://inth.com) (free sign-up). For development and tests, local mode needs no backend"
+		"Your backend URL and a policy that covers your site. Add your site to the backend's trusted origins. For browser-only tests, use [local mode](https://c15t.com/docs/concepts/modes#local)."
 	],
 	"manualInstallation": [
 		"",
 		"```bash\npnpm add @c15t/react\n```",
 		"",
-		"Then add the prebuilt stylesheet to your app-level CSS entry point:",
+		"The components include their own styles. For Tailwind CSS 3, [load the stylesheet yourself](https://c15t.com/docs/frameworks/react/customize#import-the-stylesheet-yourself) and set `styles: false` to avoid loading it twice.",
 		"",
 		"```css\n/* src/index.css */\n@import \"@c15t/react/styles.css\";\n```",
 		"",
-		"If you use the prebuilt IAB TCF UI, also import `@c15t/react/iab/styles.css`. It is published separately so apps without IAB do not ship those styles.",
+		"If you load styles yourself and use the prebuilt IAB TCF UI, also import `@c15t/react/iab/styles.css`. It is published separately so apps without IAB do not ship those styles.",
 		"",
 		"Using several c15t packages? Install [`c15t`](https://www.npmjs.com/package/c15t) and import `c15t/react` instead. It is the same code."
 	],
 	"usage": [
-		"Wrap your app in `ConsentProvider` with the backend URL from your Inth project",
-		"Render `ConsentBanner`, `ConsentDialog` and `ConsentDialogLink` inside the provider, and mount it once for the life of the app",
+		"Replace `https://your-project.inth.app` with your backend URL, including any path prefix.",
+		"Wrap your app in `Consent` once, above the router.",
 		"```tsx\n// src/consent.tsx\nimport {\n  ConsentBanner,\n  ConsentDialog,\n  ConsentDialogLink,\n  ConsentProvider,\n  hosted,\n} from '@c15t/react'\nimport type { ReactNode } from 'react'\n\nconst mode = hosted({ backendURL: 'https://your-project.inth.app' })\n\nexport const Consent = ({ children }: { children: ReactNode }) => (\n  <ConsentProvider options={{ mode }}>\n    {children}\n    <ConsentBanner />\n    <ConsentDialog />\n    <ConsentDialogLink>Privacy settings</ConsentDialogLink>\n  </ConsentProvider>\n)\n```",
+		"In a private window under an opt-in policy, click **Reject All**. Check that `POST /subjects` succeeds at your backend URL. Reload and open **Privacy settings**. Optional categories should still be off.",
 		"For the full setup, see the [React quickstart](https://c15t.com/docs/frameworks/react/quickstart)"
 	],
 	"docsLink": "https://c15t.com/docs/frameworks/react/quickstart",
 	"quickStartLink": "https://c15t.com/docs/frameworks/react/quickstart",
 	"showCLIGeneration": false,
-	"showHosting": true
+	"inthGuides": "Choose [`@inth/react`](https://inth.com/docs/sdk/react/quickstart) or see the [custom React banner](https://inth.com/docs/sdk/react/headless#minimal-example)."
 }

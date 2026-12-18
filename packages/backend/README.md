@@ -18,7 +18,21 @@
 <a href="https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40c15t%2Fbackend"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Made%20By-Inth-ffc803.svg?color=ffc803&labelTextColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAzOTMgNDAwIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTgyLjY2MiAwdjM2Ljg5NWgtNTkuMDMxdjgyLjczM2g1OS4wMzF2MzYuODkzSDI3LjQ4MnYtMzYuODkzaDU5LjAzVjM2Ljg5NWgtNTkuMDNWMHpNMzIxLjk0MSA4OS44NVYwaDM1LjM1NXYxNTYuNTIxaC0yNS43MTNsLTg2LjEzNy05MC4zNjR2OTAuMzY0aC0zNS4zNTVWMGgyNi4zNTV6Ii8%2BPHBhdGggZmlsbD0iIzAwMCIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzE4LjU3MSAxODUuNzE0aDc0LjI4NlY0MDBIMFYxODUuNzE0aDI3Mi44NTd2LTQ3LjE0M3ptLTI5MS4wOSAyOC45Njl2MzcuMTE4aDU4LjEzN3YxMTkuNjI4aDM2Ljg5NVYyNTEuODAxaDU4LjU4NHYtMzcuMTE4em0xODIuNjEuMjI0djE1Ni41MjJoMzYuODk0VjMxMy41OWg3My4zNDF2NTcuODM5aDM3LjExOFYyMTQuOTA3aC0zNy4xMTh2NjEuNzg4aC03My4zNDF2LTYxLjc4OHoiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D&valueColor=000000&mode=dark"><img src="https://shieldcn.dev/badge/Made%20By-Inth-ffc803.svg?color=ffc803&labelTextColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAzOTMgNDAwIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTgyLjY2MiAwdjM2Ljg5NWgtNTkuMDMxdjgyLjczM2g1OS4wMzF2MzYuODkzSDI3LjQ4MnYtMzYuODkzaDU5LjAzVjM2Ljg5NWgtNTkuMDNWMHpNMzIxLjk0MSA4OS44NVYwaDM1LjM1NXYxNTYuNTIxaC0yNS43MTNsLTg2LjEzNy05MC4zNjR2OTAuMzY0aC0zNS4zNTVWMGgyNi4zNTV6Ii8%2BPHBhdGggZmlsbD0iIzAwMCIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzE4LjU3MSAxODUuNzE0aDc0LjI4NlY0MDBIMFYxODUuNzE0aDI3Mi44NTd2LTQ3LjE0M3ptLTI5MS4wOSAyOC45Njl2MzcuMTE4aDU4LjEzN3YxMTkuNjI4aDM2Ljg5NVYyNTEuODAxaDU4LjU4NHYtMzcuMTE4em0xODIuNjEuMjI0djE1Ni41MjJoMzYuODk0VjMxMy41OWg3My4zNDF2NTcuODM5aDM3LjExOFYyMTQuOTA3aC0zNy4xMTh2NjEuNzg4aC03My4zNDF2LTYxLjc4OHoiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D&valueColor=000000&mode=light" alt="Made by Inth"></picture></a>
 </p>
 
-Run the c15t cookie consent backend on your own server and database. It resolves consent policies for GDPR and other privacy laws, stores consent records and audit history, and serves every c15t frontend through one web `Request` handler.
+Run the c15t consent backend on your server and store visitor choices in PostgreSQL, MySQL, SQLite or Cloudflare D1.
+
+## Who runs the consent backend?
+
+- **New managed app.** For hosted consent records or managed regional policies, use the [Inth SDK](https://inth.com/docs/sdk?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40c15t%2Fbackend). Choose [`@inth/nextjs`](https://inth.com/docs/sdk/next/quickstart) for Next.js or [`@inth/react`](https://inth.com/docs/sdk/react/quickstart) for React. You control the UI. Inth stores [each choice and its policy](https://inth.com/docs/consent/guides/consent-records).
+- **Self-hosting.** Use c15t, the supported open-source community edition. [Run `@c15t/backend`](https://c15t.com/docs/self-host/quickstart) with your own database.
+- **Already using c15t?** Keep your packages and backend URL, including Inth hosting.
+
+To start a new managed app, run this in your app directory.
+
+```bash
+npx @inth/cli init
+```
+
+For c15t, follow the setup below. Use `npx @inth/cli c15t` to connect c15t to Inth hosting.
 
 c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-compliance/c15t/), including expo.dev, zed.dev, unkey.dev, mintlify.com, and sazabi.com.
 
@@ -29,7 +43,7 @@ c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-co
 - One web-standard `Request` to `Response` handler that mounts in Next.js, Nuxt, SvelteKit, TanStack Start, or any server
 - Geolocation from host headers, server-side translations, and audit logs
 - IAB TCF configuration with the Global Vendor List and custom vendors
-- The same API as Inth, so frontends change only the backend URL
+- Use the same c15t frontend with a self-hosted backend or Inth hosting by setting its backend URL
 
 ## Prerequisites
 
@@ -40,10 +54,12 @@ c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-co
 ## Installation
 
 ```bash
-pnpm add @c15t/backend @effect/sql-sqlite-node
+pnpm add @c15t/backend
+pnpm add --save-exact @effect/sql-sqlite-node@4.0.0
+pnpm add -D @c15t/cli
 ```
 
-Install the driver version that the backend lists as a peer dependency. Do not want to run a database? [Inth](https://inth.com) runs this backend for you.
+This example uses SQLite. Install the driver version listed in your backend's peer dependencies. Keep `@c15t/cli` in the same project so the migration command can find the driver.
 
 ## Usage
 
@@ -60,7 +76,7 @@ export default defineConfig({
 })
 ```
 
-2. Create the schema: `npx @c15t/cli self-host migrate --config ./c15t-backend.config.ts --plan`, then run it again with `--apply`
+2. Review the schema changes with `npx @c15t/cli self-host migrate --config ./c15t-backend.config.ts --plan`. Back up any existing data, then run the command again with `--apply`.
 3. Mount the handler on a catch-all route for `GET`, `POST`, `PUT`, `PATCH`, and `OPTIONS`
 
 ```ts
@@ -79,18 +95,13 @@ export const PATCH = GET
 export const OPTIONS = GET
 ```
 
-4. Point your frontend at the backend URL, such as `https://app.example.com/api/c15t`, where the quickstart asks for the Inth URL
-5. For other servers, PostgreSQL, Cloudflare Workers with D1, and deployment checks, see the [self-hosting guide](https://c15t.com/docs/self-host/quickstart)
+4. Set the frontend's backend URL to the public route, including its path prefix. For example, use `https://app.example.com/api/c15t`.
+5. Request `/api/c15t/status` and check for HTTP 200. Under an opt-in policy, click **Reject All** and check for a successful `POST /api/c15t/subjects`.
+6. For other servers and deployment checks, see the [self-hosting guide](https://c15t.com/docs/self-host/quickstart). For [Cloudflare Workers with D1](https://c15t.com/docs/self-host/guides/database-setup#use-cloudflare-d1), configure a Worker binding.
 
 ## Documentation
 
 See the [documentation](https://c15t.com/docs/self-host/overview) for guides, API reference, and examples.
-
-## Hosted or Self-Hosted
-
-Self-host when you need to run the service and its database yourself. You then own provisioning, migrations, backups, policy configuration, signing secrets, availability, and upgrades.
-
-[Inth](https://inth.com) runs the same backend for you, with a dashboard, audit history, and a managed IAB CMP ID. Your frontend code is the same either way.
 
 ## Support
 

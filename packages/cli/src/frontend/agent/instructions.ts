@@ -234,10 +234,10 @@ Do this before installing anything; the result decides which path you take when 
    depends on or imports, such as a shared UI package that exports the provider; skip
    workspaces the app does not reach. Server and tooling packages (@c15t/backend,
    @c15t/node-sdk, @c15t/cli) don't count.
-   ├── Yes, every c15t package and pinned script URL is 3.x → keep it; check its storage mode (Storage mode below).
-   ├── Yes, any c15t package is below 3.0 → Upgrade path.
+   ├── Yes, the user requested an upgrade to v3 → Upgrade path.
+   ├── Yes, otherwise → Keep the installed version, imports, mode and configured URL unless asked to change them.
    └── No
-       ├── Another consent manager or a homegrown banner exists → Replace path.
+       ├── Another consent manager or a homegrown banner exists → Replace path only if requested.
        └── Nothing → Install path.
    \`\`\`
 
@@ -251,7 +251,9 @@ Do this before installing anything; the result decides which path you take when 
 
 Show the inventory as a short checklist and continue.${askTogether}
 
-## ${install}. Install or upgrade c15t
+## ${install}. Set up c15t
+
+For an existing installation, use the installed version's docs and types. Unless the user requests an upgrade, skip installation and migration. For v2 apps, also skip the v3 integration examples. The steps below cover new installs and requested upgrades.
 
 Install only the packages the framework's quickstart installs (\`${origin}/docs/frameworks/<framework>/quickstart.md\`), and skip \`@c15t/integrations\` when no vendor helper is used. Svelte and SvelteKit install \`c15t\` and import from \`c15t/svelte\`. A plain HTML site that loads c15t with a script tag installs nothing. Resolve the exact version of \`c15t\` and each \`@c15t/*\` package from the \`${distTag}\` dist-tag first. Use the command for the project's package manager; \`npm view\` also works anywhere npm is installed:
 
@@ -267,7 +269,9 @@ ${storageMode(mode, origin)}
 
 ### Upgrade path
 
-Upgrade before any other change. v3 renamed most v2 APIs, and editing v2 code by hand produces a mix of both. Pick the guide by the v2 package the app uses, not by its framework: \`@c15t/nextjs\` uses \`${origin}/docs/frameworks/next/upgrade-v3.md\`, \`@c15t/react\` without it uses \`${origin}/docs/frameworks/react/upgrade-v3.md\`, and the \`c15t\` store alone uses \`${origin}/docs/frameworks/javascript/upgrade-v3.md\`. Read it and follow it in order. Always run its codemod command exactly as the guide writes it, with every listed transform, first with \`--dry-run\`, then for real, before editing c15t code by hand. The transforms depend on each other (one renames components, another rewrites import paths), so a subset leaves broken imports. They also cover every file, including ones you have not read; hand edits miss them. Then resolve every \`TODO(c15t v3)\` the codemods leave. A hosted backend such as an Inth project needs no change. If the app runs its own \`@c15t/backend\`, stop and tell the user: a v3 client cannot read a v2 backend, so both must ship together, and the backend follows \`${origin}/docs/self-host/upgrade-v3.md\`.
+Only use this path for a requested v3 upgrade. Inth hosting needs no backend change. For a self-hosted \`@c15t/backend\`, plan the frontend and backend upgrade together before changing either. A v3 client cannot read a v2 backend. Follow \`${origin}/docs/self-host/upgrade-v3.md\`.
+
+Pick the guide for the v2 package the app uses. For \`@c15t/nextjs\` use \`${origin}/docs/frameworks/next/upgrade-v3.md\`, for \`@c15t/react\` alone use \`${origin}/docs/frameworks/react/upgrade-v3.md\` and for the \`c15t\` store alone use \`${origin}/docs/frameworks/javascript/upgrade-v3.md\`. Always run its codemod command exactly as the guide writes it, with every listed transform. Preview with \`--dry-run\`, review the changes and run the command before editing code by hand. Resolve every \`TODO(c15t v3)\` the codemods leave.
 
 ${byMode(mode, {
 	custom: '',
@@ -350,7 +354,7 @@ Report:
 		offline: 'the storage mode',
 		unknown: 'the storage mode and, in hosted mode, the backend URL',
 	})}
-- the c15t version installed and which path you took (install, upgrade or replace)
+- the c15t version and whether you kept, installed, upgraded or replaced the setup
 - the inventory, with each tool's helper or documented exception, removed loading paths, kept event callers and the checks you ran
 - what is integrated, browser-verified, unverified or blocked, and who owns each remaining external change
 

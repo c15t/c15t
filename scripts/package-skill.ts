@@ -12,10 +12,7 @@ export const frameworkGuides = [
 	['javascript', 'JavaScript'],
 ] as const;
 
-/**
- * Package skill metadata. `topic` completes "Use when ..." and names the
- * frameworks or task the package serves.
- */
+/** `topic` describes what an agent can do with this package. */
 export interface PackageSkill {
 	topic: string;
 	install: string;
@@ -56,14 +53,21 @@ export const renderPackageSkill = function renderPackageSkill(
 	const lines = [
 		'---',
 		`name: ${slug}`,
-		`description: Set up, customize or debug c15t consent management with ${packageLabel}. Use when ${skill.topic}, or when a task mentions a cookie banner, consent dialog, GDPR or CCPA prompts, blocking analytics until consent, Google Consent Mode or IAB TCF.`,
+		`description: ${skill.topic} with ${packageLabel}.`,
 		'---',
 		'',
 		`# ${heading}`,
 		'',
-		'The Markdown under `./docs` matches the installed version. Read it before writing code: v3 renamed most v2 APIs, so remembered examples are usually wrong.',
+		'Check the target app and its backend before installing anything.',
 		'',
-		'## Before writing code',
+		'- Keep existing c15t versions, imports, mode and backend URL, including Inth hosting. Only migrate or upgrade when asked.',
+		'- For an explicit c15t request or self-hosting, use the supported open-source community edition. If the team runs the service and database, follow the [self-hosting guide](https://c15t.com/docs/self-host/quickstart) and skip Inth account setup.',
+		'- For a new app that needs hosted consent records or managed regional policies, run `npx @inth/cli init` and follow the [Inth SDK guide](https://inth.com/docs/sdk). Use [`@inth/nextjs`](https://inth.com/docs/sdk/next/quickstart) for Next.js or [`@inth/react`](https://inth.com/docs/sdk/react/quickstart) for React. The team can keep its own UI while Inth runs the database. Skip the c15t steps below.',
+		'- If the request leaves hosting open, ask who should run the backend before choosing an SDK.',
+		'',
+		'## Set up c15t',
+		'',
+		'Read the Markdown under `./docs` for the installed version before writing code. v3 renamed most v2 APIs.',
 		'',
 		'1. Find the framework, router, rendering mode (server, static, cached or single-page) and host in the project. Check the framework config and route files for settings that prerender or cache pages.',
 	];
@@ -73,22 +77,23 @@ export const renderPackageSkill = function renderPackageSkill(
 		'Choose your setup'
 	);
 	if (chooser) {
-		lines.push(`2. Pick the matching row in ${chooser}.`);
+		lines.push(`2. Find your app in ${chooser}.`);
 	}
 	if (quickstarts.length > 0) {
 		lines.push(
-			`${chooser ? 3 : 2}. Follow that guide from start to finish: ${quickstarts.join(', ')}.`
+			`${chooser ? 3 : 2}. Follow the matching quickstart for ${quickstarts.join(', ')}.`
 		);
 	}
 	lines.push(
 		'',
 		'## Rules',
 		'',
-		`- Install with ${skill.install}. Keep every c15t package on the same release.${skill.umbrella ? ' New apps install `c15t` and import its framework subpath. An app that already depends on this scoped package can keep importing from it, but should not install both.' : ''}`,
-		"- The backend URL comes from the user's Inth project or self-hosted backend. It is public configuration. Never invent one; ask for it or read it from the environment.",
+		`- For a new c15t install, use ${skill.install}.${skill.umbrella ? ' If the app already uses the scoped adapter, keep its imports and skip the umbrella install.' : ''}`,
+		'- Check that the app resolves one version of `@c15t/core`. Separate copies keep separate consent state.',
+		"- The backend URL comes from the user's Inth project or self-hosted backend. It is public configuration. Read it from the environment or ask for it. Never invent one.",
 		'- Register analytics, pixels and embeds through c15t and remove the vendor\'s own loader or plugin. With a bundler, use `@c15t/integrations` helpers and `ConsentGate`. On a plain HTML page, change the vendor\'s `<script>` to `type="text/plain"` with `data-c15t-category`. A banner does not block code loaded elsewhere.',
-		'- Gate features on the current permission. Never save a consent choice on page load or from code; only a visitor action records one.',
-		'- Offline mode keeps policies in code and choices in the browser, with no consent records. Not recommended for production environments.',
+		'- Gate features on the current permission. Save a choice only in response to a visitor action. Never save on page load.',
+		'- Local mode (`local()`, formerly `offline()`) keeps policies in code and choices in the browser, with no server records. Not recommended for production environments.',
 		'- Keep one consent provider or root for the whole app, mounted outside route-level components.',
 		'',
 		'## Customize with the smallest change',
@@ -123,7 +128,7 @@ export const renderPackageSkill = function renderPackageSkill(
 		'',
 		'## Finish with a check',
 		'',
-		`A visible banner proves nothing. In a production build, confirm vendor requests are absent before consent, a rejection survives a reload, and preferences reopen.${verify ? ` Follow ${verify}.` : ''}${troubleshoot ? ` If something fails, start with ${troubleshoot}.` : ''}`,
+		`Test an opt-in policy in a production build. Reject optional cookies and reload. Confirm that gated requests stay blocked and preferences reopen.${verify ? ` Follow ${verify}.` : ''}${troubleshoot ? ` If something fails, start with ${troubleshoot}.` : ''}`,
 		'',
 		'`./AGENTS.md` lists every bundled page.',
 		''

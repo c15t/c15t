@@ -73,7 +73,7 @@ describe('agent setup', () => {
 		(options) => {
 			const { prompt } = createAgentSetupPlan(options);
 			expect(prompt).toBe(`${DEFAULT_C15T_SETUP_PROMPT}\n`);
-			expect(prompt).toMatch(/^Set up c15t v3 consent management/u);
+			expect(prompt).toMatch(/^Set up or maintain c15t/u);
 			expect(prompt).toContain('## 1. Inventory the application');
 			expect(prompt).toContain('## 5. Hand back');
 			expect(prompt).toContain('Never choose offline silently.');
@@ -527,9 +527,12 @@ describe('c15t setup instructions', () => {
 		}
 	});
 
-	it('keeps the migration rules that decide an upgrade', () => {
+	it('keeps an existing install unless the user requests an upgrade', () => {
 		const instructions = createC15tSetupInstructions();
-		expect(instructions).toContain('below 3.0 → Upgrade path.');
+		const [inventory] = instructions.split('## 2.');
+		expect(inventory).toContain('Keep the installed version');
+		expect(inventory).toContain('requested an upgrade');
+		expect(instructions).not.toContain('below 3.0 → Upgrade path.');
 		expect(instructions).toContain('### Upgrade path');
 		expect(instructions).toContain(
 			'Always run its codemod command exactly as the guide writes it, with every listed transform'

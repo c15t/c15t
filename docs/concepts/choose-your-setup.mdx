@@ -1,14 +1,27 @@
 ---
 title: Choose your setup
-description: Pick the c15t setup for your framework and rendering mode, and set up the consent backend on Inth.
-seoDescription: Find the c15t package and setup for your framework and rendering mode, connect the Inth consent backend, and see how the server gets the policy.
+description: Choose who runs the consent backend, then find the c15t guide for your framework and rendering mode.
+seoDescription: Choose a managed or self-hosted consent backend, find your c15t framework guide and check how your app loads regional policies.
 group: concepts
 ---
 
-## Find your app in this table
+Choose a consent SDK based on who runs the backend, then match the setup to
+your framework and rendering mode.
 
-Most apps need one row. Follow its guide from start to finish; each guide links
-to the alternatives it rules out.
+## Who runs the consent backend?
+
+For a new app that needs hosted consent records or managed regional policies,
+use the Inth SDK. You can build the banner in your code while Inth runs the
+service and database. Run `npx @inth/cli init` and follow the
+[`@inth/nextjs`](https://inth.com/docs/sdk/next/quickstart),
+[`@inth/react`](https://inth.com/docs/sdk/react/quickstart) or
+[other framework guide](https://inth.com/docs/sdk).
+
+Choose c15t, the supported open-source community edition, to
+[run your own backend](/docs/self-host/quickstart). If your app already uses
+c15t, keep your SDK and backend URL. Inth can host c15t without a migration.
+
+## Find the c15t guide for your app
 
 | Your app | Setup | Guide |
 | --- | --- | --- |
@@ -27,7 +40,7 @@ to the alternatives it rules out.
 | Nuxt with `nuxt generate` on static hosting | Nuxt module, browser resolves consent from the manifest or `/init` | [Nuxt static hosting](/docs/frameworks/nuxt/rendering#deploy-to-static-hosting) |
 | Nuxt with `ssr: false` | Nuxt module, browser resolves consent from the manifest | [Nuxt single-page app](/docs/frameworks/nuxt/rendering#build-a-single-page-app-with-ssr-false) |
 | Vue with Vite | Vue plugin, browser resolves consent | [Vue](/docs/frameworks/vue/quickstart) |
-| Vue rendered on the server without Nuxt | Vue plugin; the banner mounts after hydration. Use Nuxt for the banner in server HTML. | [Vue rendering](/docs/frameworks/vue/rendering#server-rendering-without-nuxt) |
+| Vue rendered on the server without Nuxt | Vue plugin mounts the banner after hydration. Use Nuxt for server HTML. | [Vue rendering](/docs/frameworks/vue/rendering#server-rendering-without-nuxt) |
 | Astro with static output | Browser resolves consent through the hosted backend | [Astro static output](/docs/frameworks/astro/rendering#static-output-with-hosted) |
 | Astro with server output and an adapter | Middleware resolves consent from a build-time manifest | [Astro server output](/docs/frameworks/astro/rendering#server-output-with-manifest) |
 | Svelte with Vite | Svelte provider, browser resolves consent | [Svelte](/docs/frameworks/svelte/quickstart) |
@@ -42,18 +55,18 @@ and subscribe to it from your components.
 
 ## Set up the consent backend
 
-The backend supplies policies and stores consent records. Every setup above
-uses [Inth](https://inth.com), and sign-up is free. Create the project before
-you write any code.
+The backend supplies policies and stores consent records. For a
+[self-hosted backend](/docs/self-host/quickstart), configure your database,
+policy rules and trusted origins. Use your service URL, including its path
+prefix, wherever the c15t guide asks for a backend URL.
+
+For c15t with [Inth hosting](https://inth.com), use your existing project or
+create one. Set its policy rules, add your site's origin to its trusted origins
+and copy its backend URL.
 
 For development and tests, [local mode](/docs/concepts/modes#local) needs no
 backend. Policies live in your code and choices stay in the browser. c15t keeps
 no server-side record of consent, so don't ship local mode to production.
-
-To use Inth, create a project, set its policy rules, add your site's origin to
-its trusted origins, and copy the backend URL. The guides use the placeholder
-`https://your-project.inth.app`; replace it with your project's backend URL,
-including any path prefix.
 
 ## Server rendering or browser rendering
 
@@ -65,8 +78,8 @@ Where consent resolves decides what the visitor's first HTML contains.
 | The browser resolves consent | The HTML is the same for everyone. After the page loads, the browser requests the policy, then shows the banner or runs gated scripts. |
 
 A static or prerendered page cannot contain one visitor's consent, because the
-same HTML goes to everyone. Static sites still use Inth; the browser talks to it
-directly. A same-origin `/api/c15t` route only works where a server runs it.
+same HTML goes to everyone. The browser can talk directly to your consent
+backend. A same-origin `/api/c15t` route only works where a server runs it.
 
 Pages that are cached and shared between visitors, such as Next.js ISR or
 `'use cache'` routes, need browser resolution for the same reason. Cache the
@@ -74,29 +87,15 @@ public policy manifest, never a response that contains a visitor's consent.
 
 ## How the server gets the policy
 
-Use a build-time manifest as the default for supported production builds.
-`manifest()` is the default mode in Next.js, TanStack Start, Nuxt, Astro and
-SvelteKit, so their servers resolve requests from the deployment's snapshot.
-React, Vue and Svelte single-page apps have no server, so their quickstarts
-use `hosted()`: the backend reads each visitor's location from the `/init`
-request. They can bundle the manifest for browser resolution too, but a
-regional policy still needs `/init` on a first visit unless the page knows
-the location. The framework quickstarts show the build
-integration. [Consent modes](/docs/concepts/modes) lists every mode, its
-options and the backend URL variable each framework reads.
+The Next.js, TanStack Start, Nuxt, Astro server and SvelteKit quickstarts
+[download a manifest at build time](/docs/concepts/modes#download-the-manifest-at-build-time).
+Rebuild after policy changes. If the download fails, [check the build
+error](/docs/concepts/modes#what-happens-when-the-download-fails).
 
-<include src="../shared/build-time-manifest.mdx" />
+To pick up changes without rebuilding, use `manifest({ source: 'runtime' })`
+to cache the policy on your server, or `hosted()` to request the visitor's
+policy from `/init`. The React, Vue and Svelte single-page guides use
+`hosted()`. All three modes save choices to your backend.
 
-<include src="../shared/build-time-manifest-notes.mdx" />
-
-For deployments that need policy updates without a rebuild, choose a runtime
-path:
-
-- **Cached manifest**, `manifest({ source: 'runtime' })`.
-  Your server downloads the project's public policy file, caches it, and
-  resolves each visitor locally. Consent saves still go to the backend.
-- **`/init`**, `hosted()`. Each visit asks the backend to resolve the visitor.
-  Simpler, but every page load makes a request to the backend.
-
-[Data fetching](/docs/concepts/data-fetching) compares them in detail,
-including proxies and custom transports.
+[Compare consent modes](/docs/concepts/modes) or
+[choose how to fetch policy data](/docs/concepts/data-fetching).

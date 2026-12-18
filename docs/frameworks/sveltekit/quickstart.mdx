@@ -1,168 +1,100 @@
 ---
 title: Quickstart
-description: Bundle your c15t policy into a SvelteKit server at build time, resolve consent in the root layout load so the banner is in the server HTML, then hydrate ConsentRoot with consent-gated scripts and a preferences link.
+description: Connect a SvelteKit server to c15t, render a cookie banner in the root layout and verify that PostHog waits for analytics consent.
 seoTitle: 'SvelteKit cookie banner: c15t quickstart with SSR'
 group: frameworks
 ---
 
-## Before you start
+Render the banner in SvelteKit's first HTML response and reuse the
+visitor's choice across navigations.
 
-This guide sets up a server-rendered SvelteKit app. The root layout's server
-`load` resolves each visitor's consent before the page renders, so the banner
-is part of the first HTML and a returning visitor's choice applies from the
-first paint. For prerendered pages, a static site or SPA mode, follow this
-guide and then [rendering and deployment](/docs/frameworks/sveltekit/rendering).
-The `examples/sveltekit` app in the c15t repository is the finished result.
+For static pages, prerendering or SPA mode, [choose a rendering path](/docs/frameworks/sveltekit/rendering).
 
-`c15t/svelte` supports SvelteKit 2.63 and later, including SvelteKit 3,
-with Svelte 5.20 and later. The examples use SvelteKit 3. On SvelteKit 2, keep
-the adapter in `svelte.config.js` instead of passing it to `sveltekit()`.
+- Use Svelte 5.20 or later with SvelteKit 2.63 or later. This example uses SvelteKit 3.
+- Use the URL of your [self-hosted c15t backend](/docs/self-host/quickstart) or
+  [Inth project](https://inth.com/dashboard/sign-up?framework=sveltekit).
+  Add your site to the trusted origins. Use an opt-in policy with `measurement`.
 
-The guide uses [Inth](https://inth.com) for policies and consent records.
-[Create an Inth project](https://inth.com/dashboard/sign-up?framework=sveltekit), then:
+## Set up with an agent
 
-1. Set its policy rules, including the `measurement` category for the
-   vendor below.
-2. Add your app's origin, such as `http://localhost:5173`, to its trusted
-   origins.
-3. Copy the project's backend URL. The build downloads the policy from it and
-   the browser saves choices to it.
+For a new c15t installation, run this in the app directory to start Codex.
+Add `--plan` to preview the prompt without launching an agent.
 
-The setup bundles your policy into the server at build time, the recommended
-production setup. Rebuild after changing policies, translations or vendors.
+```sh
+npx @c15t/cli setup --codex --framework sveltekit
+```
 
-## Install
+<Prompt title="Set up c15t for SvelteKit" description="Or paste this task into your coding agent.">
+  1. Confirm SvelteKit serves requests at runtime. If the app is static, stop and tell me. Keep existing c15t versions, settings and URLs.
+  2. For a new app, install `c15t` and `@c15t/integrations`. Follow the SvelteKit guide in `node_modules/c15t/AGENTS.md`. Ask for `PUBLIC_C15T_BACKEND_URL` if missing.
+  3. Add the Vite plugin, server hook, layout load and consent UI. Keep server data serializable. Preserve existing hooks and loads.
+  4. Verify the banner in the server HTML, reloading after rejection and allowing analytics. Report changes and test results.
+</Prompt>
+
+## 1. Install c15t
 
 <CommandTabs command="c15t @c15t/integrations" mode="install" />
 
-The `c15t` package exports components from `c15t/svelte`, server helpers
-from `c15t/svelte/kit` and the Vite plugin from `c15t/svelte/vite`.
-`@c15t/integrations` holds the vendor helpers.
+Import components from `c15t/svelte` and server helpers from `c15t/svelte/kit`.
 
-## Set the backend URL
+## 2. Set the backend URL
 
-Set `PUBLIC_C15T_BACKEND_URL` to your project's backend URL, including any
-path prefix, in `.env` or your host's build environment:
+Set `PUBLIC_C15T_BACKEND_URL` in `.env` and your build environment.
+Replace the example URL with your backend URL, including its path prefix.
 
 ```sh title=".env"
 PUBLIC_C15T_BACKEND_URL=https://your-project.inth.app
 ```
 
-If your app already sets `PUBLIC_INTH_PROJECT_URL` for other Inth SDKs, that works
-too. When both are set, `PUBLIC_C15T_BACKEND_URL` wins.
+## 3. Bundle the policy at build time
 
-The example app's `.env` points at `https://example-inth.inth.app`, a demo
-project. The build reads the variable, and the server and the browser use the
-value the build read, so rebuild after you change it.
-
-## Bundle the policy at build time
-
-Add `consentManifest` to the plugins in `vite.config.ts`:
+Add `consentManifest()` before `sveltekit()` in `vite.config.ts`.
+Keep your adapter in `svelte.config.js` if you use SvelteKit 2.
 
 <include src="../../shared/examples/sveltekit/vite-config.mdx" />
 
-`consentManifest` downloads your project's public policy from
-`<backendURL>/manifest` during `vite build`, and in `vite dev` the first time
-the server loads it. The policy stays on the server:
-the browser bundle never gets it. No file is written into your project. In a
-build, the plugin also lets `c15tHandle`, added below, preload the script
-loader on pages that register scripts.
+Rebuild after changing the backend URL, policies, translations or vendors.
+To apply policy changes without rebuilding, [fetch the manifest at runtime](/docs/frameworks/sveltekit/rendering#fetch-the-manifest-at-runtime).
 
-<include src="../../shared/build-time-manifest-notes.mdx" />
+## 4. Add the server hook
 
-To apply policy edits without a rebuild, fetch the policy at runtime instead;
-see [fetch the manifest at runtime](/docs/frameworks/sveltekit/rendering#fetch-the-manifest-at-runtime).
-
-## Add the server hook
-
-`c15tHandle` holds the consent config and reads the consent cookie, location
-headers and Global Privacy Control once per request. It stores them on
-`event.locals.c15t` for `loadConsent` and any other load or endpoint that
-needs them. It also writes a server-rendered banner's rules into the HTML
-`<head>` as `<style>` elements, so the banner is styled before hydration
-without a stylesheet request. Add it to `src/hooks.server.ts`:
+Register `c15tHandle()` in `src/hooks.server.ts` to read the visitor's
+cookie and location on each request.
 
 <include src="../../shared/examples/sveltekit/hooks.mdx" />
 
-With no options, the mode is `manifest()`: the server resolves each visitor
-from the bundled policy. [Rendering and deployment](/docs/frameworks/sveltekit/rendering)
-covers `hosted()`, `local()` and the other options.
-
-Type `event.locals.c15t` with one line in `src/app.d.ts`:
+Add the reference for `event.locals.c15t` to `src/app.d.ts`.
 
 <include src="../../shared/examples/sveltekit/app-locals.mdx" />
 
-## Resolve consent in the root layout load
+## 5. Load consent in the root layout
 
-Export `loadConsent` as the root layout's server load:
+Export `loadConsent` as `load` in `src/routes/+layout.server.ts`. If you
+already have a load function, merge the returned `consent` into its data.
 
 <include src="../../shared/examples/sveltekit/layout-server.mdx" />
 
-`loadConsent` resolves the visitor's policy from the bundled snapshot with
-the inputs `c15tHandle` read, and returns `{ consent }`, a plain,
-serializable object for `ConsentRoot`. Rendering a page makes no policy
-request to the backend. `loadConsent` never throws. If resolution takes
-longer than 500 ms, it returns the stored choice without a policy, and the
-browser resolves the policy after hydration.
+## 6. Render the banner and preferences
 
-While SvelteKit prerenders pages at build time, `loadConsent` returns no
-visitor's consent and no policy, because a prerendered page goes to every
-visitor. It reads SvelteKit's `building` flag itself.
-[Prerender some pages](/docs/frameworks/sveltekit/rendering#prerender-some-pages)
-covers how the browser resolves consent there.
-
-## Render ConsentRoot in the root layout
+Pass `data.consent` to `ConsentRoot` in `src/routes/+layout.svelte`.
+Define `scripts` here because server load functions cannot return functions.
 
 <include src="../../shared/examples/sveltekit/layout.mdx" />
 
-Pass `data.consent` through unchanged. `ConsentRoot` starts from it, so the
-server and the browser render the same banner and the browser makes no second
-request for the policy. A page the server resolved ships no resolver, policy
-rules or snapshot to the browser.
+Replace `phc_your_project_key` with your PostHog key. Remove any existing
+loader in `src/app.html` or your application code.
 
-PostHog waits for measurement permission. Replace `phc_your_project_key`
-with your PostHog project key. Remove any `<script>` tags in `src/app.html` or
-SDK imports that already load PostHog, so c15t is the only thing that loads
-it. Create `scripts` in the layout component, not in `+layout.server.ts`:
-they hold functions, which a server load cannot send to the browser.
+## 7. Verify consent
 
-`ConsentBanner` shows the banner when the policy asks for one.
-`ConsentDialog` is the preference dialog; it loads in its own chunk after the
-page, before anyone opens it. `ConsentDialogLink` is the persistent way back to
-preferences. Put it where visitors look for privacy settings, such as the
-footer. There is no stylesheet to import: the components bring their own
-rules, and the server hook writes the banner's into the HTML.
+Run `vite build` and `vite preview`. Open a private window and select
+**Network** in DevTools.
 
-Keep `ConsentRoot` in the root layout so it stays mounted across client-side
-navigation.
-
-## Verify consent
-
-Build the app with `vite build` and serve the production build with
-`vite preview`, then open it in a private window with DevTools open:
-
-1. View the page source. It contains `data-testid="consent-banner-root"`, so
-   the banner is in the server HTML, and `<head>` holds a
-   `<style data-c15t-styles>` element with its rules.
-2. In the Network panel, no requests go to PostHog.
-3. Select **Reject All** and reload. The page source no longer contains the
-   banner, and PostHog requests stay absent.
-4. Select **Privacy settings**, turn on **Analytics** (the `measurement`
-   category) and save. PostHog loads.
-5. Turn it off and save. The page reloads and PostHog does not load.
-6. Navigate to another route and back. The choice holds without a new banner.
-
-If the build fails or the banner is missing from the page source, see
-[troubleshooting](/docs/frameworks/sveltekit/troubleshooting).
-[Verify consent](/docs/guides/verify-consent) has the release checklist.
+1. View the page source. Look for `data-testid="consent-banner-root"`. PostHog should have no requests.
+2. Click **Reject All** and check that `POST /subjects` succeeds. Reload. The server HTML no longer contains the banner.
+3. Open **Privacy settings**, enable **Analytics** and save. PostHog loads.
+4. Disable **Analytics** and save. After reload, navigate away and back. The banner stays closed and PostHog stays blocked.
 
 ## Next steps
 
-- [Rendering and deployment](/docs/frameworks/sveltekit/rendering): runtime
-  policy fetching, prerendered pages, static sites, SPA mode and edge adapters.
-- [Customize](/docs/frameworks/sveltekit/customize): brand colors rendered on
-  the server, slots and copy.
-- [Scripts and embeds](/docs/frameworks/sveltekit/scripts): more vendors,
-  gated iframes and network blocking.
-- [Context getters](/docs/frameworks/sveltekit/getters): read consent in your
-  own components.
+- [Troubleshoot missing server HTML](/docs/frameworks/sveltekit/troubleshooting).
+- [Configure other scripts](/docs/frameworks/sveltekit/scripts) and [verify network requests](/docs/guides/verify-consent).

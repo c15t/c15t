@@ -1,7 +1,7 @@
 {
 	"name": "c15t",
 	"version": "3.3.0",
-	"description": "c15t: The open standard for cookie banners. Cookie banner and cookie consent manager for React, Next.js, Vue and JavaScript. Cookie consent banner and consent management platform (CMP) with GDPR cookie consent, GDPR consent records, Google Consent Mode v2 and IAB TCF.",
+	"description": "Use the c15t community edition for open-source cookie banners and self-host with @c15t/backend, or choose the Inth SDK for new managed apps.",
 	"keywords": [
 		"cmp",
 		"consent",

@@ -16,13 +16,39 @@
   <a href="https://inth.com?utm_source=github&utm_medium=repo_homepage"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Made%20By-Inth-ffc803.svg?size=xs&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAzOTMgNDAwIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTgyLjY2MiAwdjM2Ljg5NWgtNTkuMDMxdjgyLjczM2g1OS4wMzF2MzYuODkzSDI3LjQ4MnYtMzYuODkzaDU5LjAzVjM2Ljg5NWgtNTkuMDNWMHpNMzIxLjk0MSA4OS44NVYwaDM1LjM1NXYxNTYuNTIxaC0yNS43MTNsLTg2LjEzNy05MC4zNjR2OTAuMzY0aC0zNS4zNTVWMGgyNi4zNTV6Ii8%2BPHBhdGggZmlsbD0iIzAwMCIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzE4LjU3MSAxODUuNzE0aDc0LjI4NlY0MDBIMFYxODUuNzE0aDI3Mi44NTd2LTQ3LjE0M3ptLTI5MS4wOSAyOC45Njl2MzcuMTE4aDU4LjEzN3YxMTkuNjI4aDM2Ljg5NVYyNTEuODAxaDU4LjU4NHYtMzcuMTE4em0xODIuNjEuMjI0djE1Ni41MjJoMzYuODk0VjMxMy41OWg3My4zNDF2NTcuODM5aDM3LjExOFYyMTQuOTA3aC0zNy4xMTh2NjEuNzg4aC03My4zNDF2LTYxLjc4OHoiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D&color=ffc803&labelTextColor=000000&valueColor=000000&mode=dark"><img src="https://shieldcn.dev/badge/Made%20By-Inth-ffc803.svg?size=xs&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAzOTMgNDAwIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTgyLjY2MiAwdjM2Ljg5NWgtNTkuMDMxdjgyLjczM2g1OS4wMzF2MzYuODkzSDI3LjQ4MnYtMzYuODkzaDU5LjAzVjM2Ljg5NWgtNTkuMDNWMHpNMzIxLjk0MSA4OS44NVYwaDM1LjM1NXYxNTYuNTIxaC0yNS43MTNsLTg2LjEzNy05MC4zNjR2OTAuMzY0aC0zNS4zNTVWMGgyNi4zNTV6Ii8%2BPHBhdGggZmlsbD0iIzAwMCIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzE4LjU3MSAxODUuNzE0aDc0LjI4NlY0MDBIMFYxODUuNzE0aDI3Mi44NTd2LTQ3LjE0M3ptLTI5MS4wOSAyOC45Njl2MzcuMTE4aDU4LjEzN3YxMTkuNjI4aDM2Ljg5NVYyNTEuODAxaDU4LjU4NHYtMzcuMTE4em0xODIuNjEuMjI0djE1Ni41MjJoMzYuODk0VjMxMy41OWg3My4zNDF2NTcuODM5aDM3LjExOFYyMTQuOTA3aC0zNy4xMTh2NjEuNzg4aC03My4zNDF2LTYxLjc4OHoiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D&color=ffc803&labelTextColor=000000&valueColor=000000&mode=light" alt="Made by Inth"></picture></a>
 </p>
 
-c15t is the open standard for cookie banners. It's an open-source cookie consent manager and consent management platform (CMP) for JavaScript. You get a GDPR cookie banner, a preference dialog, and consent-gated scripts for React, Next.js, Vue, Nuxt, Svelte, Astro, TanStack Start, and plain HTML. Google Consent Mode v2 works through `@c15t/integrations`, and IAB TCF through an optional add-on.
+Use c15t, the supported open-source community edition, to add a cookie banner and let visitors change their choices in your app.
 
-c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-compliance/c15t/), including expo.dev, zed.dev, unkey.dev, mintlify.com, and sazabi.com.
+**[c15t docs](https://c15t.com/docs)** · **[Inth SDK](https://inth.com/docs/sdk?utm_source=github&utm_medium=repo_homepage)** · **[Discord](https://c15t.link/discord)**
 
-**[Docs](https://c15t.com/docs)** · **[Sign up for Inth](https://inth.com?utm_source=github&utm_medium=repo_homepage)** · **[Discord](https://c15t.link/discord)**
+## Who runs the consent backend?
+
+- For hosted consent records or managed regional policies in a new app, choose [`@inth/nextjs`](https://inth.com/docs/sdk/next/quickstart) for Next.js or [`@inth/react`](https://inth.com/docs/sdk/react/quickstart) for React. You control the UI. Inth stores each choice with the policy that applied.
+- To run the backend and database yourself, install c15t and [self-host `@c15t/backend`](https://c15t.com/docs/self-host/quickstart). You manage the policies, backups and upgrades.
+- Already using c15t? Keep your packages and backend URL. Inth can host your consent records without an SDK change.
+
+### Start a managed app with Inth
+
+Run this in your app directory. Without an account, you get a 72-hour sandbox.
+
+```bash
+npx @inth/cli init
+```
+
+You can build your own [React banner](https://inth.com/docs/sdk/react/headless#minimal-example) or [Next.js banner](https://inth.com/docs/sdk/next/headless#minimal-example). To check the connection, open a private window under an opt-in policy and reject optional cookies. Find the refusal, time and policy in the same project's [consent records](https://inth.com/docs/consent/guides/consent-records).
+
+### Set up c15t
+
+Follow the [manual setup](#manual-setup) with your own backend URL. To set up c15t with Inth hosting, use the c15t command.
+
+```bash
+npx @inth/cli c15t
+```
+
+The [Inth CLI](https://inth.com/docs/cli) lets you pick or create a project. Choose a coding agent to fit c15t to your app, or run `inth c15t scaffold` to write your framework's quickstart files. Use `--claude`, `--codex`, `--cursor` or `--grok` to select an agent.
 
 ## Why c15t
+
+c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-compliance/c15t/), including expo.dev, zed.dev, unkey.dev, mintlify.com, and sazabi.com.
 
 - **Consent lives in your code.** The banner ships in your bundle and renders with your app, not from a third-party snippet that loads after your page.
 - **Analytics, ads, and pixels follow each visitor's choice.** Ready-made loaders cover 40+ vendors, such as Google Tag Manager, GA4, Meta Pixel, and PostHog.
@@ -30,21 +56,10 @@ c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-co
 - **Server-rendered pages can ship the banner in the first HTML.** Next.js, Nuxt, Astro, TanStack Start, and SvelteKit resolve each visitor's policy on the server, so the banner does not wait for a request from the browser.
 - **Standards built in:** Google Consent Mode v2, IAB TCF 2.4, IAB GPP, and Global Privacy Control.
 - **Your design or ours.** Use the prebuilt components with a theme system, or build your own UI on headless hooks and composables.
-- **Consent records with no server to run.** Inth stores each choice with its region and policy version, and gives you a dashboard to manage policies.
 
-## Get started
+## Supported frameworks
 
-The fastest way to set up c15t, for you or your coding agent:
-
-```bash
-npx @inth/cli c15t
-```
-
-The [Inth CLI](https://inth.com/docs/cli) signs you in to Inth, creates or picks a project, and sets up c15t in your app. Then pick how. A coding agent fits c15t to your layout and moves your analytics behind consent. `inth c15t scaffold` writes your framework's quickstart files instead. Add `--claude`, `--codex`, `--cursor`, or `--grok` to go straight to that agent.
-
-## Supported Frameworks
-
-| Framework | Install | Import from | Quickstart |
+| Framework | Install | Import or load | Quickstart |
 | --- | --- | --- | --- |
 | React 18 and 19 (Vite, React Router) | `c15t` | `c15t/react` | [React](https://c15t.com/docs/frameworks/react/quickstart) |
 | Next.js 15 and 16 (App Router, Pages Router) | `c15t` | `c15t/next` | [Next.js](https://c15t.com/docs/frameworks/next/quickstart) |
@@ -54,33 +69,23 @@ The [Inth CLI](https://inth.com/docs/cli) signs you in to Inth, creates or picks
 | TanStack Start | `c15t` | `c15t/tanstack-start` | [TanStack Start](https://c15t.com/docs/frameworks/tanstack-start/quickstart) |
 | Svelte 5 and SvelteKit | `c15t` | `c15t/svelte` | [Svelte](https://c15t.com/docs/frameworks/svelte/quickstart), [SvelteKit](https://c15t.com/docs/frameworks/sveltekit/quickstart) |
 | JavaScript, headless | `c15t` | `c15t`, `c15t/runtime` | [Headless runtime](https://c15t.com/docs/frameworks/javascript/headless) |
-| Script tag, no build step (Webflow, WordPress, Framer, Squarespace) | `@c15t/browser` | `<script>` from a CDN | [HTML](https://c15t.com/docs/frameworks/html/quickstart) |
+| Script tag, no build step (Webflow, WordPress, Framer, Squarespace) | No install | `c15t.js` from your backend or a CDN | [HTML](https://c15t.com/docs/frameworks/html/quickstart) |
 
-## Run c15t on Inth
+## Using c15t with Inth hosting
 
-c15t needs a backend to serve policies and keep consent records. [Inth](https://inth.com?utm_source=github&utm_medium=repo_homepage) runs it for you, and adds the tools you need once someone asks you to prove consent:
-
-- **Consent records.** Every choice is stored with its region and policy version, so you can show what each visitor agreed to.
-- **Website audit.** Catches scripts and vendors that appear on your live site.
-- **Code audit.** Checks each pull request for privacy risk.
-- **Policy packs.** Managed consent rules for each region on Pro and above, so a new privacy law doesn't mean a redeploy.
-- **Inth Agent.** Ask what changed and follow the answer to its source.
-
-You don't run the consent database, geo lookups, uptime, or upgrades. Inth's [SOC 2 Type 2 report](https://inth.com/trust) answers procurement questions.
-
-Sign-up is free. Run `npx @inth/cli c15t` to create a project and set up c15t, or create one by hand and copy its backend URL. [See pricing](https://inth.com/pricing).
-
-For development and tests, local mode keeps choices in the browser and keeps no consent records. Don't ship it to production. Its factory is `local()`. The old name, `offline()`, still works and goes away in v4.
+If Inth already hosts your c15t backend, use the same project. You can review consent history by region and policy, check your live site and pull requests for new trackers, and manage policies in the dashboard. Inth operates the service and database. See the [SOC 2 Type 2 report](https://inth.com/trust) for procurement reviews.
 
 ## Manual setup
 
-A Next.js App Router app with the prebuilt banner, the preference dialog, and PostHog held until the visitor allows measurement. Install c15t and the vendor loaders:
+This Next.js App Router example uses the c15t banner and preferences dialog. It waits for the visitor to allow measurement before loading PostHog.
 
 ```bash
 pnpm add c15t @c15t/integrations
 ```
 
-[Create an Inth project](https://inth.com?utm_source=github&utm_medium=repo_homepage) and set `NEXT_PUBLIC_C15T_BACKEND_URL` to its backend URL in `.env.local`. Then add three files:
+Set `NEXT_PUBLIC_C15T_BACKEND_URL` in `.env.local` to your [self-hosted backend URL](https://c15t.com/docs/self-host/quickstart) or your [Inth project](https://inth.com?utm_source=github&utm_medium=repo_homepage) backend URL. Allow your site's origin and include `measurement` in the policy. Replace `phc_your_project_key` with your PostHog key and remove any other PostHog loader.
+
+For development and tests, [`local()`](https://c15t.com/docs/concepts/modes#local) keeps choices in the browser without a server record. The old name, `offline()`, works until v4.
 
 ```ts
 // next.config.ts
@@ -141,7 +146,15 @@ const RootLayout = ({ children }: { children: ReactNode }) => (
 export default RootLayout
 ```
 
-The layout stays a Server Component. You write no `'use client'` wrapper and need no c15t stylesheet import. The [Next.js quickstart](https://c15t.com/docs/frameworks/next/quickstart) walks through each file. The quickstart for each other framework has the same example.
+### Verify the banner
+
+Run a production build and open a private window under an opt-in policy. In DevTools, open **Network**.
+
+1. Click **Reject All**. Check that `POST /subjects` succeeds at your backend URL.
+2. Reload. The banner stays closed and PostHog stays blocked.
+3. Open **Privacy settings**, enable **Analytics** and save. Look for PostHog's `array.js`.
+
+See the [Next.js quickstart](https://c15t.com/docs/frameworks/next/quickstart) for other routers and deployment options.
 
 ## Integrations
 
@@ -181,7 +194,7 @@ YouTube and Google Maps use consent-gated embeds with no extra package. The [Def
 
 [`@c15t/scripts`](./packages/scripts) is deprecated. It re-exports `@c15t/integrations` for older imports and goes away in v4.
 
-## Docs for AI Agents
+## Docs for AI agents
 
 Every package that has docs ships them as Markdown, matched to the installed version. After you install c15t, point your coding agent at `node_modules/c15t/AGENTS.md`.
 
