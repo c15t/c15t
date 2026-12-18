@@ -24,8 +24,8 @@
 	"usage": [
 		"For Nuxt, set `NUXT_PUBLIC_C15T_BACKEND_URL` to your backend URL and register the module.",
 		"```ts\n// nuxt.config.ts\nexport default defineNuxtConfig({\n  modules: ['c15t/vue'],\n})\n```",
-		"Add `ConsentRoot` and the privacy settings link to `app/app.vue`.",
-		"```vue\n<!-- app/app.vue -->\n<template>\n  <ConsentRoot />\n  <NuxtPage />\n  <footer>\n    <ConsentDialogLink>Privacy settings</ConsentDialogLink>\n  </footer>\n</template>\n```",
+		"Add `ConsentRoot` and the privacy settings link to your app root. Use `app.vue` in the default Nuxt 3 layout or `app/app.vue` in the Nuxt 4 layout.",
+		"```vue\n<!-- Nuxt 3: app.vue | Nuxt 4: app/app.vue -->\n<template>\n  <ConsentRoot />\n  <NuxtPage />\n  <footer>\n    <ConsentDialogLink>Privacy settings</ConsentDialogLink>\n  </footer>\n</template>\n```",
 		"For Vue with Vite, skip the Nuxt steps. Follow the [Vue plugin setup](https://c15t.com/docs/frameworks/vue/quickstart) to pass the backend URL and render `ConsentRoot`.",
 		"For the full setup, see the [Nuxt quickstart](https://c15t.com/docs/frameworks/nuxt/quickstart) or the [Vue quickstart](https://c15t.com/docs/frameworks/vue/quickstart)"
 	],

@@ -534,6 +534,10 @@ describe('c15t setup instructions', () => {
 		expect(inventory).toContain('requested an upgrade');
 		expect(instructions).not.toContain('below 3.0 → Upgrade path.');
 		expect(instructions).toContain('### Upgrade path');
+		expect(instructions).toContain('compatible with the installed SDK');
+		const [existing, v3] = instructions.split('### Integrations for v3');
+		expect(existing).toContain('keep `@c15t/scripts` and its imports');
+		expect(v3).toContain('`@c15t/integrations` helper');
 		expect(instructions).toContain(
 			'Always run its codemod command exactly as the guide writes it, with every listed transform'
 		);

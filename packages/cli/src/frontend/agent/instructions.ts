@@ -123,6 +123,10 @@ const integrationGuidance = (
 	origin: string
 ) => `Work one tool at a time from the inventory.
 
+For a v2 app, follow the installed version’s integration guides and keep \`@c15t/scripts\` and its imports. Skip the v3 instructions below and continue with browser verification. Migrate to \`@c15t/integrations\` only as part of a requested v3 upgrade.
+
+### Integrations for v3
+
 1. **Read before editing.** Read the bundled integrations overview (\`node_modules/c15t/docs/integrations/overview.md\`, or \`${origin}/docs/integrations/overview.md\`), then the tool's full guide and the framework's scripts guide. The overview lists each helper's loading behavior; a search excerpt does not. Note the package version, the guide you read, the helper's import, its required options, and what it does before consent and on withdrawal. Never infer that no helper exists because the app does not use one.
 2. **Pick the mechanism against the site's requirement.**
    - A \`@c15t/integrations\` helper exists and its loading behavior meets the site's requirement recorded in the inventory → use it through the provider's documented scripts option.
@@ -145,7 +149,7 @@ const integrationGuidance = (
 4. **Keep the product's events.** Keep vendor IDs, settings, event names and payloads. Point each event caller at the loader c15t owns, and make sure the call is a no-op or queued by the vendor's own documented queue while consent is missing. Never add a queue that replays events collected without consent, replace tracking with empty functions, or keep a second SDK bootstrap to preserve an event API. Check for module-level SDK calls that run before consent is known.
 5. **Withdrawal must stop the tool.** Follow the guide's revocation behavior (opt-out API, reload, or unload). A one-time gate at startup is not enough.
 6. **Tag managers.** Inspect the container's tags too. Non-Google tags ignore Consent Mode; give each a consent requirement, or move it out of the container to its own helper. Expose the categories the downstream tags need in the c15t UI. Report container changes you cannot make yourself with an owner and the exact next step.
-7. **Search again.** For each tool, search the app and shared packages for its ID, domain, global (\`gtag\`, \`fbq\`, \`posthog\`) and old loader. Every remaining match must have a stated role. Keep one loading path per tool. Remove vendor packages from package.json once nothing imports them (for example \`@next/third-parties\`, \`posthog-js\`, \`@c15t/scripts\`); a leftover dependency invites someone to load the vendor again.
+7. **Search again.** For each tool, search the app and shared packages for its ID, domain, global (\`gtag\`, \`fbq\`, \`posthog\`) and old loader. Every remaining match must have a stated role. Keep one loading path per tool. Remove vendor packages such as \`@next/third-parties\` or \`posthog-js\` only after confirming that nothing imports them.
 
 Naming: follow the app's conventions. Name consent code for consent (\`ConsentProvider\`), vendor configuration for the vendor, and event functions for the product action (\`trackSignup\`). Do not prefix app code with \`C15T\`, and avoid names like \`ConsentAwareAnalytics\` or \`AnalyticsV2\`. Keep exported names other code depends on. Use c15t's documented category values. Remove old consent state, files and dependencies only after checking their remaining consumers. Server-side tracking and forwarding are outside the browser consent boundary; list them separately.
 
@@ -253,7 +257,9 @@ Show the inventory as a short checklist and continue.${askTogether}
 
 ## ${install}. Set up c15t
 
-For an existing installation, use the installed version's docs and types. Unless the user requests an upgrade, skip installation and migration. For v2 apps, also skip the v3 integration examples. The steps below cover new installs and requested upgrades.
+For an existing installation, use the installed version's docs and types. If a requested integration needs a missing helper, add only a version compatible with the installed SDK. Keep existing package versions and imports. If no version fits, ask before upgrading.
+
+The installation instructions below cover new installs and requested upgrades.
 
 Install only the packages the framework's quickstart installs (\`${origin}/docs/frameworks/<framework>/quickstart.md\`), and skip \`@c15t/integrations\` when no vendor helper is used. Svelte and SvelteKit install \`c15t\` and import from \`c15t/svelte\`. A plain HTML site that loads c15t with a script tag installs nothing. Resolve the exact version of \`c15t\` and each \`@c15t/*\` package from the \`${distTag}\` dist-tag first. Use the command for the project's package manager; \`npm view\` also works anywhere npm is installed:
 

@@ -59,7 +59,9 @@ policies, translations or vendors. To apply policy edits on a running server,
 
 ## 3. Mount the consent UI
 
-Add `ConsentRoot` and a preferences link to `app/app.vue`.
+Add `ConsentRoot` and a preferences link to your app root.
+The examples use the Nuxt 4 layout. With the default Nuxt 3 layout,
+use `app.vue`, `app.config.ts` and `components/` without the `app/` prefix.
 Keep the root outside `NuxtPage` so it stays mounted during navigation.
 
 <include src="../../shared/examples/nuxt/root.mdx" />

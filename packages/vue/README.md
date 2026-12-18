@@ -71,10 +71,10 @@ export default defineNuxtConfig({
 })
 ```
 
-2. Add `ConsentRoot` and the privacy settings link to `app/app.vue`.
+2. Add `ConsentRoot` and the privacy settings link to your app root. Use `app.vue` in the default Nuxt 3 layout or `app/app.vue` in the Nuxt 4 layout.
 
 ```vue
-<!-- app/app.vue -->
+<!-- Nuxt 3: app.vue | Nuxt 4: app/app.vue -->
 <template>
   <ConsentRoot />
   <NuxtPage />

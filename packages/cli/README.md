@@ -64,7 +64,11 @@ pnpm dlx @c15t/cli setup
 # bunx --bun @c15t/cli setup
 ```
 
-Use `--plan` to preview the changes. The CLI shows which packages and files your framework needs.
+To preview changes in a Next.js App Router project, replace the example URL with your backend URL. This command lists the dependencies and file edits without writing them.
+
+```bash
+pnpm dlx @c15t/cli setup --mode hosted --backend-url https://app.example.com/api/c15t --plan
+```
 
 ## Usage
 
