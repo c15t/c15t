@@ -123,7 +123,11 @@ const integrationGuidance = (
 	origin: string
 ) => `Work one tool at a time from the inventory.
 
-For a v2 app, keep \`@c15t/scripts\` and its imports. Look up integration guides and \`/docs/\` links in the installed package's \`AGENTS.md\` or \`docs/\` directory. If the guides are missing, check the installed types and existing loaders. Check for duplicate loaders and tags that bypass consent. Skip the v3 instructions below and continue with browser verification. Migrate to \`@c15t/integrations\` only as part of a requested v3 upgrade.
+### Integrations for v2
+
+For a v2 app, keep \`@c15t/scripts\` and its imports. Migrate to \`@c15t/integrations\` only as part of a requested v3 upgrade. Look up integration guides and \`/docs/\` links in the installed package's \`AGENTS.md\` or \`docs/\` directory.
+
+Follow each vendor's v2 guide to gate loading and tracking according to the site's consent rules. If a guide is missing, use the installed types and existing loaders to implement those rules. Preserve vendor IDs and event calls. Remove duplicate loaders and tags that bypass consent. Handle withdrawal as the vendor documents. Skip the v3 instructions below and continue with browser verification.
 
 ### Integrations for v3
 
@@ -313,6 +317,8 @@ Trace a choice from the browser to the handler, backend or browser storage the a
 ### Verify v2
 
 Before a choice and after rejection, check that each vendor follows the site's consent rules. Accept all and check that each tool loads once. Reopen settings and withdraw consent. Check that tracking stops and each choice persists after reload and navigation. Test individual categories, keyboard controls and a narrow viewport.
+
+If a vendor stays loaded after withdrawal, verify its documented opt-out call. If the helper skips it, use a consent-change callback supported by the installed SDK to send it once and retest.
 
 - In **custom mode**, confirm the app's handler, such as \`endpointHandlers.setConsent\`, succeeds and persists the choice.
 - In **hosted mode**, trace the request through any proxy to the configured backend. Confirm it succeeds and find the matching record in the intended project.

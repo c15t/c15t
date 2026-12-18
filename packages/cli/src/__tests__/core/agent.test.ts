@@ -572,6 +572,7 @@ describe('c15t setup instructions', () => {
 			expect(setup).toContain('Trace a choice from the browser');
 			expect(setup).toContain('report the intended destination as unverified');
 			const [v2] = verification?.split('### Verify v3') ?? [];
+			expect(v2).toContain('verify its documented opt-out call');
 			expect(v2).toContain('`endpointHandlers.setConsent`');
 			expect(v2).toContain('matching record');
 			expect(v2).toContain('browser storage');
@@ -709,6 +710,19 @@ describe('c15t setup instructions', () => {
 		expect(() =>
 			createC15tIntegrationGuidance({ origin: 'ftp://docs.example.com' })
 		).toThrow();
+	});
+
+	it('asks agents to gate v2 vendors before browser verification', () => {
+		const [beforeVerification, next] = createC15tIntegrationGuidance().split(
+			'continue with browser verification'
+		);
+		expect(beforeVerification).toContain(
+			"Follow each vendor's v2 guide to gate loading and tracking"
+		);
+		expect(beforeVerification).toContain(
+			'Remove duplicate loaders and tags that bypass consent'
+		);
+		expect(next).toContain('### Integrations for v3');
 	});
 
 	it.each([
