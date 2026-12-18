@@ -111,14 +111,21 @@ suite('the published artifact', () => {
 		}
 	});
 
-	it.each(['@effect/sql-pg', '@effect/sql-mysql2', '@effect/sql-sqlite-node'])(
+	it.each([
+		'@effect/sql-pg',
+		'@effect/sql-mysql2',
+		'@effect/sql-sqlite-node',
+		'@effect/sql-d1',
+	])(
 		'bundles the connector with only %s and keeps its import traceable',
 		async (driver) => {
 			// stdin has no resolveDir, so the workspace cannot supply missing peers.
-			// A bare import of either unused driver must not break a server build.
+			// A bare import of an unused driver must not break a server build.
+			// The connector's own D1 helper is a relative import, which stdin
+			// cannot resolve either, so it stays external. It imports no driver.
 			const { metafile } = await build({
 				bundle: true,
-				external: ['effect', driver],
+				external: ['effect', driver, '../sql/d1.js'],
 				format: 'esm',
 				logLevel: 'silent',
 				metafile: true,

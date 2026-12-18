@@ -16,11 +16,11 @@ import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-import type { DatabaseOption } from '@c15t/backend';
 import * as p from '@clack/prompts';
 import { satisfies, valid, validRange } from 'semver';
 import { z } from 'zod';
 
+import type { CliDatabaseOption } from '~/commands/self-host/migrate/resolve-d1';
 import type { CliContext } from '~/context/types';
 import { CliError } from '~/core/errors';
 
@@ -61,6 +61,15 @@ export const DIALECTS = {
 
 export type Dialect = keyof typeof DIALECTS;
 
+// D1 connects through a Wrangler binding, so the config prompt in `DIALECTS`
+// has nothing to ask for. The backend still loads a driver for it.
+const DRIVERS = {
+	d1: '@effect/sql-d1',
+	mysql: DIALECTS.mysql.driver,
+	postgres: DIALECTS.postgres.driver,
+	sqlite: DIALECTS.sqlite.driver,
+} as const;
+
 const backendManifest = z.object({
 	peerDependencies: z.record(z.string(), z.string()),
 });
@@ -68,12 +77,12 @@ const driverManifest = z.object({ version: z.string() });
 
 // Resolve peers from the backend that provides createMigrator. A different
 // driver may be visible from the project root or the CLI itself.
-const resolveDriver = (dialect: Dialect, cliUrl: string) => {
+const resolveDriver = (dialect: keyof typeof DRIVERS, cliUrl: string) => {
 	const entry = createRequire(cliUrl).resolve('@c15t/backend');
 	const require = createRequire(entry);
 	// The backend exports dist/index.js but doesn't expose package.json.
 	const manifest = backendManifest.safeParse(require('../package.json'));
-	const { driver } = DIALECTS[dialect];
+	const driver = DRIVERS[dialect];
 	const peer = manifest.data?.peerDependencies[driver];
 	const required = peer && validRange(peer) ? peer : undefined;
 	return { driver, require, required };
@@ -81,14 +90,14 @@ const resolveDriver = (dialect: Dialect, cliUrl: string) => {
 
 /** Check only the driver the backend will load. Custom layers own their clients. */
 export const checkDatabaseDriver = (
-	database: DatabaseOption,
+	database: CliDatabaseOption,
 	cliUrl = import.meta.url
 ) => {
 	if (
 		!database ||
 		typeof database !== 'object' ||
 		!('dialect' in database) ||
-		!Object.hasOwn(DIALECTS, database.dialect)
+		!Object.hasOwn(DRIVERS, database.dialect)
 	) {
 		return;
 	}
@@ -115,7 +124,8 @@ export const checkDatabaseDriver = (
 
 	// Postgres and MySQL pass a Redacted URL across the package boundary.
 	// Each copy of Effect has its own registry, even at the same version.
-	if (database.dialect === 'sqlite') {
+	// SQLite and D1 pass no Redacted value.
+	if (database.dialect === 'sqlite' || database.dialect === 'd1') {
 		return;
 	}
 	let separate: boolean;

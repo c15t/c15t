@@ -71,6 +71,7 @@ export type { DatabaseClassification as Shape } from './db/classify';
 // oxlint-enable anti-slop/no-shape-in-symbol-names
 export { classify } from './db/classify';
 export type { DatabaseConfig, DatabaseOption } from './db/connect';
+export type { D1Database, D1PreparedStatement, D1Result } from './sql/d1';
 export {
 	DriverNotInstalledError,
 	MissingDatabaseError,

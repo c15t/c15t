@@ -34,6 +34,8 @@
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
 
+import type { D1Database } from '../../sql/d1';
+import { INSPECTABLE_SQLITE_TABLES } from '../adopt';
 import * as Dialect from '../dialect';
 
 export const DECISION_TABLE = 'runtimePolicyDecision';
@@ -264,3 +266,185 @@ export const up = Effect.gen(function* up() {
 		sqlite: () => rebuildSqlite,
 	});
 });
+
+export const rebuildD1 = async (
+	db: D1Database,
+	ledger?: {
+		appliedAt: string | number;
+		id: number;
+		name: string;
+	}
+): Promise<void> => {
+	const table = 'runtimePolicyDecision';
+	const temporary = '_c15t_migration7_decision';
+	const links = '_c15t_migration7_links';
+
+	const column = await db
+		.prepare(`PRAGMA table_info("runtimePolicyDecision")`)
+		.all<{ name: string; notnull: number }>();
+
+	const jurisdiction = column.results.find(
+		(item) => item.name === 'jurisdiction'
+	);
+
+	if (!jurisdiction || jurisdiction.notnull === 0) {
+		return;
+	}
+
+	const definition = await db
+		.prepare(
+			`SELECT sql FROM sqlite_master
+       WHERE type = 'table' AND name = ?`
+		)
+		.bind(table)
+		.first<{ sql: string }>();
+
+	if (!definition?.sql) {
+		throw new Error('D1 migration 7: table definition missing');
+	}
+
+	const collisions = await db
+		.prepare(`
+    SELECT name
+    FROM sqlite_master
+    WHERE name IN (?, ?)
+  `)
+		.bind(temporary, links)
+		.all<{ name: string }>();
+
+	if (collisions.results.length > 0) {
+		throw new Error('D1 migration 7: migration table already exists');
+	}
+
+	// Never rebuild a parent table whose drop could fire destructive
+	// actions on its children.
+	// Skips internal tables by exact prefix. D1 refuses a pragma on its
+	// reserved `_cf_*` tables, and a `like` pattern would also skip
+	// application tables.
+	const tables = await db
+		.prepare(INSPECTABLE_SQLITE_TABLES)
+		.all<{ name: string }>();
+
+	const foreignKeyLists = await Promise.all(
+		tables.results.map(async (candidate) => {
+			const escaped = candidate.name.replaceAll('"', '""');
+
+			const foreignKeys = await db
+				.prepare(`PRAGMA foreign_key_list("${escaped}")`)
+				.all<{
+					table: string;
+					on_delete: string;
+					on_update: string;
+				}>();
+
+			return {
+				foreignKeys: foreignKeys.results,
+				name: candidate.name,
+			};
+		})
+	);
+
+	for (const candidate of foreignKeyLists) {
+		for (const fk of candidate.foreignKeys) {
+			// SQLite identifiers ignore case, and the pragma reports the
+			// spelling the child table declared.
+			if (fk.table.toLowerCase() !== table.toLowerCase()) {
+				continue;
+			}
+
+			if (
+				candidate.name !== 'consent' ||
+				fk.on_delete.toUpperCase() !== 'NO ACTION'
+			) {
+				throw new Error(
+					`D1 migration 7: unsupported foreign key from ${candidate.name}`
+				);
+			}
+		}
+	}
+
+	const attached = await db
+		.prepare(
+			`SELECT sql FROM sqlite_master
+       WHERE tbl_name = ?
+         AND type IN ('index', 'trigger')
+         AND sql IS NOT NULL
+       ORDER BY CASE type WHEN 'index' THEN 0 ELSE 1 END`
+		)
+		.bind(table)
+		.all<{ sql: string }>();
+
+	const createTable = relaxJurisdictionSql(definition.sql, temporary);
+
+	// Every change runs in one D1 batch, so any SQL failure rolls back
+	// all of it.
+	const statements = [
+		db.prepare('PRAGMA defer_foreign_keys = ON'),
+		// As in the SQLite rebuild: views and other tables' triggers that name
+		// the table would make the default rename fail while it is dropped.
+		db.prepare('PRAGMA legacy_alter_table = ON'),
+
+		db.prepare(`
+			CREATE TABLE "${links}" (
+				id TEXT PRIMARY KEY,
+				runtimePolicyDecisionId TEXT NOT NULL
+			)
+		`),
+
+		db.prepare(`
+			INSERT INTO "${links}" (id, runtimePolicyDecisionId)
+			SELECT id, runtimePolicyDecisionId
+			FROM consent
+			WHERE runtimePolicyDecisionId IS NOT NULL
+		`),
+
+		db.prepare(`
+			UPDATE consent
+			SET runtimePolicyDecisionId = NULL
+			WHERE runtimePolicyDecisionId IS NOT NULL
+		`),
+
+		db.prepare(createTable),
+
+		db.prepare(`
+			INSERT INTO "${temporary}"
+			SELECT * FROM "${table}"
+		`),
+
+		db.prepare(`DROP TABLE "${table}"`),
+
+		db.prepare(`
+			ALTER TABLE "${temporary}"
+			RENAME TO "${table}"
+		`),
+		db.prepare('PRAGMA legacy_alter_table = OFF'),
+
+		...attached.results.map(({ sql }) => db.prepare(sql)),
+
+		db.prepare(`
+			UPDATE consent
+			SET runtimePolicyDecisionId = (
+				SELECT runtimePolicyDecisionId
+				FROM "${links}"
+				WHERE "${links}".id = consent.id
+			)
+			WHERE id IN (SELECT id FROM "${links}")
+		`),
+
+		db.prepare(`DROP TABLE "${links}"`),
+
+		...(ledger
+			? [
+					db
+						.prepare(`
+						INSERT INTO "c15t_migrations"
+							("id", "name", "appliedAt")
+						VALUES (?, ?, ?)
+					`)
+						.bind(ledger.id, ledger.name, ledger.appliedAt),
+				]
+			: []),
+	];
+
+	await db.batch(statements);
+};
