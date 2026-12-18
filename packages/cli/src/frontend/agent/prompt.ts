@@ -21,7 +21,7 @@ export interface AgentSetupPlan {
 const createSetupPrompt = (mode?: C15tStorageMode): string =>
 	`Set up or maintain c15t in this application and verify consent in a browser. Use v3 for new installs. Only upgrade an existing app or replace another consent manager when asked.
 
-Read the project's agent instructions first and preserve unrelated edits. Use any supplied public setup inputs. Do not provision a backend, edit backend configuration, or run database migrations. Keep the agent's configured approval and sandbox settings. Never read or include authentication tokens or other secrets in the task or your report.
+Read the project's agent instructions first and preserve unrelated edits. Use the supplied public setup inputs where they agree with the user's decisions. Do not provision a backend, edit backend configuration, or run database migrations. Keep the agent's configured approval and sandbox settings. Never read or include authentication tokens or other secrets in the task or your report.
 
 ${createC15tSetupInstructions({ mode })}`;
 
@@ -54,7 +54,7 @@ export const createAgentSetupPlan = (
 			throw new Error('A backend URL requires hosted mode.');
 		}
 		// Embed the parsed URL, never the raw input, so the prompt shows
-		// exactly the endpoint the agent will configure.
+		// exactly the endpoint the user or host requested.
 		backendURL = readBackendURL(options.backendURL);
 	}
 	if (options.framework && !isBoilerplateFramework(options.framework)) {

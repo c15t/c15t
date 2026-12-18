@@ -16,7 +16,7 @@ export interface C15tSetupInstructionsOptions {
 	 * Defaults to `latest`.
 	 */
 	distTag?: string;
-	/** Storage mode the host already chose. Omit to have the agent ask. */
+	/** Requested mode. Existing apps keep their mode unless asked to switch. */
 	mode?: C15tStorageMode;
 	/**
 	 * Number of the first step heading. Hosts that put their own numbered
@@ -103,13 +103,13 @@ const storageMode = (mode: C15tStorageMode | undefined, origin: string) => {
 	const transport = `the v3 \`init\` and \`save\` contract in \`${origin}/docs/concepts/data-fetching.md\``;
 	switch (mode) {
 		case 'hosted':
-			return 'Use hosted mode with the backend URL from the setup inputs or earlier steps, exactly as given. If none was given, ask for it. Never construct or invent a backend URL or integration ID.';
+			return 'Use hosted mode with the backend URL agreed during inventory. For a new install, use the URL from the setup inputs or earlier steps exactly as given. If the URL is missing, ask for it. Never construct or invent a backend URL or integration ID.';
 		case 'offline':
 			return 'Use local mode, `local()`. It is for development and tests: choices stay in the browser and c15t keeps no server-side record of consent. Do not add a backend URL, and tell the user to switch to hosted mode before they deploy.';
 		case 'custom':
 			return `Use \`custom(transport)\` with the app's own transport. Implement ${transport}. If the code does not show how the transport persists a choice, ask.`;
 		default:
-			return `Use the storage mode from the setup inputs or the app's current c15t configuration. If neither settles it, ask the user to choose:
+			return `Use the storage mode agreed during inventory. If neither the app nor the setup inputs specify one, ask the user to choose:
 
 - hosted: a consent backend, such as an Inth project, records each choice. It needs a provisioned HTTP or HTTPS backend URL. Ask for it; never construct or invent a backend URL or integration ID.
 - offline (\`local()\`): for development and tests only. Choices stay in the browser and c15t keeps no server-side record of consent.
@@ -245,6 +245,8 @@ Do this before installing anything; the result decides which path you take when 
        └── Nothing → Install path.
    \`\`\`
 
+   For an existing c15t app, compare the setup inputs and earlier decisions with the app's storage mode and its handler or backend URL. Check the full path and any proxy target. A different URL alone doesn't authorize a switch. If the inputs conflict with the app and the user hasn't decided, stop and ask which to use before editing.
+
    A homegrown banner counts as a consent manager: a component or script that shows a choice, stores it (cookie or localStorage) and checks it before tracking.
 3. Inventory every optional tool. Search dependencies, imports, root layouts and document heads, inline scripts, framework plugins, environment variable names, vendor domains and IDs, iframes and embeds, and tag-manager containers. Include first-party tracking such as a fetch to an app-owned metrics endpoint. For each tool, record:
    - every file that loads or initializes it
@@ -259,9 +261,9 @@ Show the inventory as a short checklist and continue.${askTogether}
 
 For an existing installation, use the installed version's docs and types. If a requested integration needs a missing helper, add only a version compatible with the installed SDK. Keep existing package versions and imports. If no version fits, ask before upgrading.
 
-If you keep v2, preserve its storage handlers and go directly to “Move every tool behind consent”. If v2 docs are missing, use the installed exports, types and app code. Skip the v3 web guides.
+If you keep v2, preserve its storage handlers unless the user asked to change them. Go directly to “Move every tool behind consent”. If v2 docs are missing, use the installed exports, types and app code. Skip the v3 web guides.
 
-The installation instructions below cover new installs and requested upgrades.
+The installation instructions below cover new installs and requested upgrades. When upgrading, keep the current storage mode and destination unless the user requested a switch. Skip instructions for any other mode.
 
 Install only the packages the framework's quickstart installs (\`${origin}/docs/frameworks/<framework>/quickstart.md\`), and skip \`@c15t/integrations\` when no vendor helper is used. Svelte and SvelteKit install \`c15t\` and import from \`c15t/svelte\`. A plain HTML site that loads c15t with a script tag installs nothing. Resolve the exact version of \`c15t\` and each \`@c15t/*\` package from the \`${distTag}\` dist-tag first. Use the command for the project's package manager; \`npm view\` also works anywhere npm is installed:
 
@@ -281,14 +283,7 @@ Only use this path for a requested v3 upgrade. Inth hosting needs no backend cha
 
 Pick the guide for the v2 package the app uses. For \`@c15t/nextjs\` use \`${origin}/docs/frameworks/next/upgrade-v3.md\`, for \`@c15t/react\` alone use \`${origin}/docs/frameworks/react/upgrade-v3.md\` and for the \`c15t\` store alone use \`${origin}/docs/frameworks/javascript/upgrade-v3.md\`. Always run its codemod command exactly as the guide writes it, with every listed transform. Preview with \`--dry-run\`, review the changes and run the command before editing code by hand. Resolve every \`TODO(c15t v3)\` the codemods leave.
 
-${byMode(mode, {
-	custom: '',
-	hosted:
-		"Keep the app's backend URL unless the setup inputs or earlier steps supply another one.\n\n",
-	offline: '',
-	unknown:
-		"In hosted mode, keep the app's backend URL unless the setup inputs or earlier steps supply another one.\n\n",
-})}### Replace path
+### Replace path
 
 Record the old consent manager's categories, storage key, callbacks and every caller that reads its state. Map each old category to a c15t category by purpose, not by name. Then follow the install path and, while moving tools behind consent, move every caller to c15t and delete the old banner, its storage reads and its callbacks. Old stored choices do not carry over unless the c15t docs describe an import; visitors choose again.
 
@@ -309,33 +304,23 @@ ${integrationGuidance(origin)}
 
 ## ${verify}. Verify in a browser
 
-Run the project's typecheck, tests and production build. Serve the production build${byMode(
-		mode,
-		{
-			custom: '',
-			hosted: ' from an origin the consent backend trusts',
-			offline: '',
-			unknown: ' (in hosted mode, from an origin the consent backend trusts)',
-		}
-	)} and use a fresh browser profile for each journey. Follow the checks for the version the app now runs.
+Run the project's typecheck, tests and production build. Serve the production build and use a fresh browser profile for each journey. For hosted storage, use an origin the backend trusts.
+
+Trace a choice from the browser to the handler, backend or browser storage the app actually uses. Follow only the checks for that version and mode. If the mode or destination differs from what you agreed during inventory, report the intended destination as unverified even if the write succeeds.
 
 ### Verify v2
 
 Before a choice and after rejection, check that each vendor follows the site's consent rules. Accept all and check that each tool loads once. Reopen settings and withdraw consent. Check that tracking stops and each choice persists after reload and navigation. Test individual categories, keyboard controls and a narrow viewport.
 
-${byMode(mode, {
-	custom:
-		"Check that the app's existing handler, such as `endpointHandlers.setConsent`, succeeds and persists the choice.",
-	hosted:
-		'Confirm the save succeeds and check the record in the configured backend.',
-	offline: 'Check the saved choice in browser storage.',
-	unknown:
-		'In custom mode, check that the existing handler, such as `endpointHandlers.setConsent`, succeeds and persists the choice. In hosted mode, check the backend record. In offline mode, check browser storage.',
-})} Report anything you could not verify and continue to “Hand back”.
+- In **custom mode**, confirm the app's handler, such as \`endpointHandlers.setConsent\`, succeeds and persists the choice.
+- In **hosted mode**, trace the request through any proxy to the configured backend. Confirm it succeeds and find the matching record in the intended project.
+- In **offline mode**, check the saved choice in browser storage only.
+
+Report anything you could not verify and continue to “Hand back”.
 
 ### Verify v3
 
-Follow the bundled guides/verify-consent page (\`${origin}/docs/guides/verify-consent.md\`). Check, by network requests and storage rather than by what the page shows:
+Follow the bundled guides/verify-consent page (\`${origin}/docs/guides/verify-consent.md\`). If the app kept a different mode, skip checks specific to the requested mode and follow the installed guide for the mode it kept. Check network requests and storage at each step.
 
 1. First visit: under a policy that asks for a choice, the banner shows; under any policy, no optional tool sends a request that the site's requirement forbids. Also check a location without a prompt as the guide describes: no banner is correct there.${byMode(
 		mode,
@@ -374,12 +359,7 @@ A closing banner does not prove a saved choice; ${byMode(mode, {
 ## ${handoff}. Hand back
 
 Report:
-- changed files, ${byMode(mode, {
-		custom: 'the storage mode and how the transport persists choices',
-		hosted: 'the storage mode and the backend URL',
-		offline: 'the storage mode',
-		unknown: 'the storage mode and, in hosted mode, the backend URL',
-	})}
+- changed files, the storage mode you checked and how the app saved the choice (public backend URL, custom handler and its result, or browser storage)
 - the c15t version and whether you kept, installed, upgraded or replaced the setup
 - the inventory, with each tool's helper or documented exception, removed loading paths, kept event callers and the checks you ran
 - what is integrated, browser-verified, unverified or blocked, and who owns each remaining external change

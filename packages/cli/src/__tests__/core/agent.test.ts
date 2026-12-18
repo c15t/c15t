@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import * as controlPlane from '../../control-plane';
+import type { AgentSetupOptions } from '../../frontend/agent';
 import {
 	createAgentSetupPlan,
 	createC15tIntegrationGuidance,
@@ -549,17 +550,30 @@ describe('c15t setup instructions', () => {
 		);
 	});
 
-	it.each(['custom', undefined] as const)(
-		'verifies a retained v2 handler before the v3 checks in %s mode',
-		(mode) => {
-			const { prompt } = createAgentSetupPlan({ mode });
+	const setupInputs: AgentSetupOptions[] = [
+		{},
+		{ mode: 'custom' },
+		{ mode: 'offline' },
+		{ mode: 'hosted' },
+		{ backendURL: 'https://consent.example.com/another-project' },
+	];
+	it.each(setupInputs)(
+		'verifies the storage a v2 app keeps with setup inputs %j',
+		(inputs) => {
+			const { prompt } = createAgentSetupPlan(inputs);
 			const [setup, verification] = prompt.split('### Verify v2');
+			const inventory = setup?.split('## 2.')[0];
+			expect(inventory).toContain('path and any proxy target');
+			expect(inventory).toContain('stop and ask which to use before editing');
 			expect(setup).toContain('If v2 docs are missing');
-			const [v2, v3] = verification?.split('### Verify v3') ?? [];
+			expect(setup).toContain('Trace a choice from the browser');
+			expect(setup).toContain('report the intended destination as unverified');
+			const [v2] = verification?.split('### Verify v3') ?? [];
 			expect(v2).toContain('`endpointHandlers.setConsent`');
+			expect(v2).toContain('matching record');
+			expect(v2).toContain('browser storage');
 			expect(v2).toContain('after reload');
-			expect(v2).not.toContain('`save`');
-			expect(v3).toContain("transport's `save`");
+			expect(v2).not.toMatch(/`(?:init|save)`/u);
 		}
 	);
 
@@ -739,6 +753,7 @@ describe('c15t setup instructions', () => {
 		expect(instructions).toContain(
 			"reaches the app's transport in custom mode"
 		);
+		expect(instructions).toContain("the transport's `save` in custom mode");
 	});
 
 	it('gives a valid version lookup for each package manager', () => {
