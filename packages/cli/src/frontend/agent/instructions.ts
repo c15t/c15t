@@ -107,7 +107,7 @@ const storageMode = (mode: C15tStorageMode | undefined, origin: string) => {
 		case 'offline':
 			return 'Use local mode, `local()`. It is for development and tests: choices stay in the browser and c15t keeps no server-side record of consent. Do not add a backend URL, and tell the user to switch to hosted mode before they deploy.';
 		case 'custom':
-			return `Use \`custom(transport)\` with the app's own transport. It must implement ${transport}; v2 endpoint handlers such as \`setConsent\` do not fit. If the code does not show how the transport reaches the app's backend, ask.`;
+			return `Use \`custom(transport)\` with the app's own transport. Implement ${transport}. If the code does not show how the transport persists a choice, ask.`;
 		default:
 			return `Use the storage mode from the setup inputs or the app's current c15t configuration. If neither settles it, ask the user to choose:
 
@@ -123,7 +123,7 @@ const integrationGuidance = (
 	origin: string
 ) => `Work one tool at a time from the inventory.
 
-For a v2 app, follow the installed version’s integration guides and keep \`@c15t/scripts\` and its imports. Skip the v3 instructions below and continue with browser verification. Migrate to \`@c15t/integrations\` only as part of a requested v3 upgrade.
+For a v2 app, follow the installed version’s integration guides and keep \`@c15t/scripts\` and its imports. If the guides are missing, check the installed types and existing loaders. Check for duplicate loaders and tags that bypass consent. Skip the v3 instructions below and continue with browser verification. Migrate to \`@c15t/integrations\` only as part of a requested v3 upgrade.
 
 ### Integrations for v3
 
@@ -259,6 +259,8 @@ Show the inventory as a short checklist and continue.${askTogether}
 
 For an existing installation, use the installed version's docs and types. If a requested integration needs a missing helper, add only a version compatible with the installed SDK. Keep existing package versions and imports. If no version fits, ask before upgrading.
 
+If you keep v2, preserve its storage handlers and go directly to “Move every tool behind consent”. If v2 docs are missing, use the installed exports, types and app code. Skip the v3 web guides.
+
 The installation instructions below cover new installs and requested upgrades.
 
 Install only the packages the framework's quickstart installs (\`${origin}/docs/frameworks/<framework>/quickstart.md\`), and skip \`@c15t/integrations\` when no vendor helper is used. Svelte and SvelteKit install \`c15t\` and import from \`c15t/svelte\`. A plain HTML site that loads c15t with a script tag installs nothing. Resolve the exact version of \`c15t\` and each \`@c15t/*\` package from the \`${distTag}\` dist-tag first. Use the command for the project's package manager; \`npm view\` also works anywhere npm is installed:
@@ -269,7 +271,7 @@ Install other packages the quickstart lists, such as \`svelte\` or \`@astrojs/sv
 
 After installing, read \`node_modules/c15t/SKILL.md\` and \`node_modules/c15t/AGENTS.md\`. They index the bundled docs for the installed version. Read the bundled choose-your-setup page and the full quickstart for this framework before writing code. If the bundled docs are missing, use \`${origin}/docs/concepts/choose-your-setup.md\` and \`${origin}/docs/frameworks/<framework>/quickstart.md\`. Check each API you use against the installed package's exports and types.
 
-### Storage mode
+### Storage mode for v3
 
 ${storageMode(mode, origin)}
 
@@ -292,7 +294,7 @@ Record the old consent manager's categories, storage key, callbacks and every ca
 
 ### Install path
 
-Configure the storage mode (Storage mode above).${byMode(mode, {
+Configure the storage mode for v3.${byMode(mode, {
 		custom: '',
 		hosted:
 			" Put the backend URL in the app's existing environment conventions as a public variable.",
@@ -315,7 +317,25 @@ Run the project's typecheck, tests and production build. Serve the production bu
 			offline: '',
 			unknown: ' (in hosted mode, from an origin the consent backend trusts)',
 		}
-	)} and use a fresh browser profile for each journey. Follow the bundled guides/verify-consent page (\`${origin}/docs/guides/verify-consent.md\`). Check, by network requests and storage rather than by what the page shows:
+	)} and use a fresh browser profile for each journey. Follow the checks for the version the app now runs.
+
+### Verify v2
+
+Before a choice and after rejection, check that each vendor follows the site's consent rules. Accept all and check that each tool loads once. Reopen settings and withdraw consent. Check that tracking stops and each choice persists after reload and navigation. Test individual categories, keyboard controls and a narrow viewport.
+
+${byMode(mode, {
+	custom:
+		"Check that the app's existing handler, such as `endpointHandlers.setConsent`, succeeds and persists the choice.",
+	hosted:
+		'Confirm the save succeeds and check the record in the configured backend.',
+	offline: 'Check the saved choice in browser storage.',
+	unknown:
+		'In custom mode, check that the existing handler, such as `endpointHandlers.setConsent`, succeeds and persists the choice. In hosted mode, check the backend record. In offline mode, check browser storage.',
+})} Report anything you could not verify and continue to “Hand back”.
+
+### Verify v3
+
+Follow the bundled guides/verify-consent page (\`${origin}/docs/guides/verify-consent.md\`). Check, by network requests and storage rather than by what the page shows:
 
 1. First visit: under a policy that asks for a choice, the banner shows; under any policy, no optional tool sends a request that the site's requirement forbids. Also check a location without a prompt as the guide describes: no banner is correct there.${byMode(
 		mode,

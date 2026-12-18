@@ -549,6 +549,20 @@ describe('c15t setup instructions', () => {
 		);
 	});
 
+	it.each(['custom', undefined] as const)(
+		'verifies a retained v2 handler before the v3 checks in %s mode',
+		(mode) => {
+			const { prompt } = createAgentSetupPlan({ mode });
+			const [setup, verification] = prompt.split('### Verify v2');
+			expect(setup).toContain('If v2 docs are missing');
+			const [v2, v3] = verification?.split('### Verify v3') ?? [];
+			expect(v2).toContain('`endpointHandlers.setConsent`');
+			expect(v2).toContain('after reload');
+			expect(v2).not.toContain('`save`');
+			expect(v3).toContain("transport's `save`");
+		}
+	);
+
 	it('treats a browser-side c15t package or c15t.js script tag in the target app as an existing setup', () => {
 		const instructions = createC15tSetupInstructions();
 		expect(instructions).toContain("Does the target app's package.json");
