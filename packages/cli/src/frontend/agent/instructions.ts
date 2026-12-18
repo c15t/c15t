@@ -123,7 +123,7 @@ const integrationGuidance = (
 	origin: string
 ) => `Work one tool at a time from the inventory.
 
-For a v2 app, follow the installed version’s integration guides and keep \`@c15t/scripts\` and its imports. If the guides are missing, check the installed types and existing loaders. Check for duplicate loaders and tags that bypass consent. Skip the v3 instructions below and continue with browser verification. Migrate to \`@c15t/integrations\` only as part of a requested v3 upgrade.
+For a v2 app, keep \`@c15t/scripts\` and its imports. Look up integration guides and \`/docs/\` links in the installed package's \`AGENTS.md\` or \`docs/\` directory. If the guides are missing, check the installed types and existing loaders. Check for duplicate loaders and tags that bypass consent. Skip the v3 instructions below and continue with browser verification. Migrate to \`@c15t/integrations\` only as part of a requested v3 upgrade.
 
 ### Integrations for v3
 
@@ -221,7 +221,9 @@ export const createC15tSetupInstructions = (
 		? ''
 		: ' Ask the questions from the inventory, and the storage mode question if it applies, together.';
 
-	return `Every c15t docs link below uses ${origin}, which documents the c15t release on the \`${distTag}\` npm dist-tag. Other c15t docs hosts and remembered examples can describe a different major version with different APIs, so do not use them.
+	return `Every c15t docs link below uses ${origin}, which documents the c15t release on the \`${distTag}\` npm dist-tag. Use this site for new installs and requested upgrades.
+
+If you keep the app's current version, read its bundled docs first. Use online guides only if they match the installed version.
 
 ## ${inventory}. Inventory the application
 

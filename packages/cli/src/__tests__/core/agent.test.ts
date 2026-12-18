@@ -459,6 +459,9 @@ describe('c15t setup instructions', () => {
 		});
 		expect(instructions).toContain(`uses ${origin}, which documents`);
 		expect(instructions).toContain('`beta` npm dist-tag');
+		expect(instructions).toContain(
+			'Use online guides only if they match the installed version.'
+		);
 		expect(instructions).toContain('npm view <package>@beta version');
 		expect(instructions).toContain(
 			`${origin}/docs/frameworks/next/upgrade-v3.md`
@@ -694,6 +697,11 @@ describe('c15t setup instructions', () => {
 	it('exports the integration guidance for hosts that reuse it alone', () => {
 		const guidance = createC15tIntegrationGuidance({ origin });
 		expect(guidance).toMatch(/^Work one tool at a time from the inventory\./u);
+		const [v2] = guidance.split('### Integrations for v3');
+		expect(v2).toContain(
+			"`/docs/` links in the installed package's `AGENTS.md` or `docs/` directory"
+		);
+		expect(v2).not.toContain(origin);
 		expect(guidance).toContain('| Export | Replace with |');
 		expect(guidance).toContain(`${origin}/docs/integrations/overview.md`);
 		expect(guidance).not.toMatch(/\bsteps? \d/iu);
