@@ -1,6 +1,8 @@
 ---
 packages:
-  '@c15t/backend': patch
+  "@c15t/backend":
+    replay:
+      - exit-prerelease(npm:@c15t/backend)
 ---
 
 ### Build self-hosted Next.js routes with one database driver
