@@ -1,6 +1,6 @@
 {
 	"title": "@c15t/astro: Astro cookie banner and cookie consent management",
-	"description": "Cookie banner, preference dialog, and consent-gated scripts for Astro 5, 6, and 7. Middleware resolves each request's consent policy, such as GDPR opt-in in the EU. The banner is plain `.astro` markup with no framework JavaScript. The preference dialog loads as a Svelte, React, or Vue island only when a visitor opens it.",
+	"description": "Add a cookie banner to a static or server-rendered Astro site with a preferences dialog in a client island.",
 	"features": [
 		"Visitors download no UI framework for the banner. The dialog's framework loads only when a visitor opens it",
 		"Write the dialog island in Svelte, React, or Vue, so it uses the framework your site already ships",
@@ -13,7 +13,7 @@
 		"Astro 5, 6, or 7",
 		"One of `@astrojs/svelte`, `@astrojs/react`, or `@astrojs/vue` for the preference dialog",
 		"A server adapter for server output, or none for static output",
-		"An [Inth project](https://inth.com) (free sign-up). For development and tests, local mode needs no backend"
+		"Your backend URL and a policy that covers your site. Add your site to the backend's trusted origins. For browser-only tests, use [local mode](https://c15t.com/docs/concepts/modes#local)."
 	],
 	"manualInstallation": [
 		"",
@@ -22,7 +22,7 @@
 		"The `c15t` package re-exports this package at `c15t/astro`, and the docs use that path. For React or Vue dialogs, install `@astrojs/react react react-dom` or `@astrojs/vue vue` instead of Svelte. `@astrojs/node` is the server adapter in the example below. Use your host's adapter instead, or leave it out for static output."
 	],
 	"usage": [
-		"Set `PUBLIC_C15T_BACKEND_URL` to your Inth backend URL in `.env`",
+		"Set `PUBLIC_C15T_BACKEND_URL` to your c15t backend URL in `.env`",
 		"Register your UI framework, then `c15t()`, in `astro.config.mjs`",
 		"```js\n// astro.config.mjs\nimport node from '@astrojs/node'\nimport svelte from '@astrojs/svelte'\nimport { defineConfig } from 'astro/config'\nimport c15t from 'c15t/astro'\n\nexport default defineConfig({\n  adapter: node({ mode: 'standalone' }),\n  integrations: [svelte(), c15t()],\n  output: 'server',\n})\n```",
 		"Add `ConsentScript` to `<head>`, and `ConsentBanner`, `ConsentDialog`, and `ConsentDialogLink` to your layout, from `c15t/astro/components`",
@@ -31,5 +31,5 @@
 	"docsLink": "https://c15t.com/docs/frameworks/astro/quickstart",
 	"quickStartLink": "https://c15t.com/docs/frameworks/astro/quickstart",
 	"showCLIGeneration": false,
-	"showHosting": true
+	"inthGuides": "Follow the [`@inth/astro`](https://inth.com/docs/sdk/astro/quickstart) quickstart."
 }

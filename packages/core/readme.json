@@ -1,6 +1,6 @@
 {
 	"title": "@c15t/core: Headless JavaScript cookie consent engine",
-	"description": "The headless JavaScript cookie consent engine behind every c15t adapter. It resolves consent policies for GDPR and other privacy laws, stores choices, and holds back configured scripts, iframes, and network requests that the visitor's policy and choices do not allow. Use it to build your own consent UI or to connect a framework that has no c15t adapter.",
+	"description": "Build your own JavaScript consent UI and use the c15t runtime to decide which scripts may load.",
 	"features": [
 		"Bring your own UI: render from a consent snapshot, and c15t keeps state, storage, and policy resolution",
 		"Control configured scripts, iframes, and network requests with category permissions from the resolved policy",
@@ -11,7 +11,7 @@
 	],
 	"prerequisites": [
 		"Node.js 20.19 or later",
-		"An [Inth project](https://inth.com) (free sign-up). For development and tests, local mode needs no backend"
+		"Your backend URL and a policy that covers your site. Add your site to the backend's trusted origins. For browser-only tests, use [local mode](https://c15t.com/docs/concepts/modes#local)."
 	],
 	"manualInstallation": [
 		"",
@@ -21,11 +21,11 @@
 	],
 	"usage": [
 		"Create one runtime for the page with `createConsentRuntime` and a mode such as `hosted()`",
+		"```ts\n// src/consent-runtime.ts\nimport { hosted } from '@c15t/core'\nimport { createConsentRuntime } from '@c15t/core/runtime'\n\nexport const runtime = createConsentRuntime({\n  mode: hosted({ backendURL: 'https://your-project.inth.app' }),\n})\n```",
 		"Call `runtime.start()` in the browser",
 		"Render your banner from `runtime.kernel.getSnapshot()` and update it from `runtime.kernel.subscribe()`",
-		"Record choices with `runtime.kernel.commands.save('all')`, `save('none')`, or an object such as `{ measurement: true }`",
-		"For the full walkthrough, see the [headless runtime guide](https://c15t.com/docs/frameworks/javascript/headless)",
-		"```ts\n// src/consent-runtime.ts\nimport { hosted } from '@c15t/core'\nimport { createConsentRuntime } from '@c15t/core/runtime'\n\nexport const runtime = createConsentRuntime({\n  mode: hosted({ backendURL: 'https://your-project.inth.app' }),\n})\n```"
+		"Save only from a visitor action. Call `runtime.kernel.commands.save('all')` to accept or `runtime.kernel.commands.save('none')` to reject.",
+		"For the full walkthrough, see the [headless runtime guide](https://c15t.com/docs/frameworks/javascript/headless)"
 	],
 	"docsLink": "https://c15t.com/docs/frameworks/javascript/headless",
 	"quickStartLink": "https://c15t.com/docs/frameworks/javascript/headless",
@@ -34,5 +34,5 @@
 	"customSections": {
 		"Related Packages": "- [c15t](https://www.npmjs.com/package/c15t): this engine plus the React, Next.js, Vue, Nuxt, Astro, and TanStack Start adapters in one install\n- [@c15t/browser](https://www.npmjs.com/package/@c15t/browser): a stock banner and preference dialog for plain JavaScript and script-tag sites\n- [@c15t/integrations](https://www.npmjs.com/package/@c15t/integrations): consent-aware analytics, tag manager, pixel, and widget loaders"
 	},
-	"showHosting": true
+	"inthGuides": "Follow the [`@inth/sdk`](https://inth.com/docs/sdk/javascript/quickstart) quickstart for JavaScript."
 }

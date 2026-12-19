@@ -1,162 +1,109 @@
 ---
 title: Quickstart
-description: Add c15t consent management to a Next.js App Router app with Inth, a build-time policy manifest and consent-gated scripts, then check it works. Links to the Pages Router and static export guides.
+description: Set up a c15t cookie banner in the Next.js App Router, connect the consent backend and check that PostHog waits for permission.
 seoTitle: 'Next.js cookie banner: c15t quickstart for the App Router'
 group: frameworks
 ---
 
-## Before you start
+Show a cookie banner in the Next.js App Router and load PostHog only after
+the visitor opts in.
 
-This guide is for the App Router on a Next.js server, the setup most Next.js
-apps use. When you finish, your server works out each visitor's consent and
-sends it in the same response as the page. The browser makes no `/init`
-request, and analytics wait until consent allows them. Consent
-choices are saved to Inth.
+Using the Pages Router, static export or cached pages?
+[Pick a different setup](#use-another-router-or-deployment).
 
-Not using Next.js? Each framework has its own guide, including React with Vite
-and plain JavaScript. Pick yours from the [framework list](/docs/frameworks).
+- Run Next.js 15 or 16 on a server.
+- Use the URL of your [self-hosted c15t backend](/docs/self-host/quickstart) or
+  [Inth project](https://inth.com/dashboard/sign-up?framework=next).
+  Add your site to the trusted origins. Use an opt-in policy with `measurement`.
 
-Using the Pages Router, `output: 'export'` or cached pages? Find your app in
-[Use another router or deployment](#use-another-router-or-deployment) first.
+## Set up with an agent
 
-You need an [Inth project](https://inth.com/dashboard/sign-up?framework=next). Set its policy rules, add your
-site's origin to its trusted origins, and copy its backend URL. The URL is
-public configuration, not a secret.
+For a new c15t installation, run this in the app directory to start Codex.
+Add `--plan` to preview the prompt without launching an agent.
 
-This setup bundles your policy into the build. We recommend it for
-production, but it means you rebuild after you change policies, translations
-or vendors.
+```sh
+npx @c15t/cli setup --codex --framework next-app
+```
 
-## Install c15t
+<Prompt title="Set up c15t for Next.js" description="Or paste this task into your coding agent.">
+  1. Confirm this is a server-rendered App Router app. Stop and tell me if the routes are static, cached or use the Pages Router. Keep any installed c15t version, mode and backend URL.
+  2. For a new install, add `c15t` and `@c15t/integrations`. Read `node_modules/c15t/AGENTS.md` and its Next.js quickstart. Ask for the backend URL if missing.
+  3. Configure the manifest, one root layout and a footer preferences link. Move the existing PostHog loader into the consent config. Keep its project key and region.
+  4. Verify rejection, reload and an analytics grant in a browser. Report files changed, requests observed and any unverified steps.
+</Prompt>
+
+## 1. Install c15t
 
 <CommandTabs command="c15t @c15t/integrations" mode="install" />
 
-You don't need to import a stylesheet, because the components add their own
-`<style>` elements. Tailwind CSS 3 is the exception. Import the stylesheet
-yourself and set `styles: false`, as
-[Customize](/docs/frameworks/next/customize#load-the-stylesheet-yourself)
-shows.
+For Tailwind CSS 3, [import the stylesheet](/docs/frameworks/next/customize#load-the-stylesheet-yourself)
+and set `styles: false`. Other setups need no CSS import.
 
-## Set the backend URL
+## 2. Set the backend URL
 
-Set your project's backend URL, including any path prefix, in `.env.local` and
-in your host's build settings:
+Replace the example URL in `.env.local` and your build settings. Include
+any path prefix, such as `/api/c15t`.
 
 ```sh title=".env.local"
-NEXT_PUBLIC_C15T_BACKEND_URL=https://example-inth.inth.app
+NEXT_PUBLIC_C15T_BACKEND_URL=https://your-project.inth.app
 ```
 
-If your app already sets `NEXT_PUBLIC_INTH_PROJECT_URL` for other Inth SDKs, that works
-too. When both are set, `NEXT_PUBLIC_C15T_BACKEND_URL` wins.
+`NEXT_PUBLIC_C15T_BACKEND_URL` takes precedence over `NEXT_PUBLIC_INTH_PROJECT_URL`.
 
-`https://example-inth.inth.app` is a demo project you can use to try the
-setup. Next.js inlines `NEXT_PUBLIC_` variables at build time. The build, the
-server and the browser all see the same URL, and changing it on a deployed app
-does nothing until you rebuild.
+## 3. Configure Next.js
 
-## Bundle the manifest during builds
-
-<include src="../../shared/build-time-manifest.mdx" />
-
-Wrap your Next.js config in `withConsentManifest`. An existing config object
-or function goes in as the first argument, unchanged:
+Wrap your existing config in `withConsentManifest` in `next.config.ts`.
 
 <include src="../../shared/examples/nextjs/quickstart-next-config.mdx" />
 
-`next build` and `next dev` fetch `${NEXT_PUBLIC_C15T_BACKEND_URL}/manifest`
-and write the policy to `node_modules/.cache/c15t/`. That's outside your source
-tree, so there's nothing to add to `.gitignore`. `resolveConsent` finds the
-file on its own. When the build produced a snapshot, `next start` serves it
-without fetching the policy again.
+The build downloads your policy. Rebuild after changing the URL, policies,
+translations or vendors. See [manifest download errors](/docs/concepts/modes#what-happens-when-the-download-fails).
 
-<include src="../../shared/build-time-manifest-notes.mdx" />
+### Add the consent config
 
-## Add the consent config
-
-Create `c15t.config.ts` at the project root:
+Create `c15t.config.ts` at the app root. Replace `phc_your_project_key` with
+your PostHog key and remove any other PostHog loader, including `next/script`
+and tag manager entries.
 
 <include src="../../shared/examples/nextjs/quickstart-config.mdx" />
 
-`withConsentManifest` finds this file, so `ConsentRoot` and `resolveConsent`
-read it without an import. Export the config as the file's default export.
-The browser bundle includes this file too, so keep secrets out of it. Scripts
-are fine.
+The browser also loads this file. Keep secrets out of it.
 
-The config sets no `mode`, so it uses `manifest()`: the server resolves each
-visitor from the bundled policy. [Consent modes](/docs/concepts/modes) lists
-the alternatives.
+## 4. Mount the banner
 
-The example holds PostHog back until `measurement` is allowed. Swap
-`phc_your_project_key` for your key, or use whichever
-[integration](/docs/integrations/overview) your app needs.
-`cookieless_mode: 'never'` stops PostHog from switching to cookieless capture
-after a rejection. Remove any PostHog loader you already have in `next/script`
-or your tag manager. Otherwise PostHog loads twice, and the old copy ignores
-consent.
+### Resolve consent in the root layout
 
-## Resolve consent in the root layout
-
-Render `ConsentRoot` in the root layout and pass it `resolveConsent()` without
-awaiting it:
+Pass `resolveConsent()` to `ConsentRoot` in `app/layout.tsx`.
 
 <include src="../../shared/examples/nextjs/quickstart-layout.mdx" />
 
-The layout is a Server Component. `c15t/next` gives it `ConsentRoot`,
-`ConsentBanner`, `ConsentDialog` and `ConsentDialogLink` as client components,
-so you don't need a `'use client'` wrapper. `ConsentRoot` already wraps
-`ConsentProvider`, so don't mount both.
+Keep the layout as a Server Component. `ConsentRoot` includes the provider.
+Passing the promise lets the page stream while consent resolves. To put the
+banner in the first HTML, [await consent](/docs/frameworks/next/app-router#render-the-banner-in-the-server-html).
 
-Because the layout doesn't await `resolveConsent()`, Next.js sends the page
-without waiting for it and streams the consent result later in the same response. Until
-it arrives, the banner stays hidden and every optional category stays denied,
-so nothing loads early. If you want the banner in the first HTML, see
-[render the banner in the server HTML](/docs/frameworks/next/app-router#render-the-banner-in-the-server-html).
+## 5. Verify consent
 
-## Check it works
+Run `next build` and `next start`. Open a private window and check **Network**
+in DevTools.
 
-Start the production build with `next build` and `next start`, then open the
-site in a fresh browser session with DevTools open.
-
-1. Under an opt-in policy, the banner appears and the Network panel shows no
-   PostHog request.
-2. Click **Reject All**, then reload. The banner stays closed and PostHog does
-   not load.
-3. Open **Privacy settings** in the footer and turn on **Analytics** (the
-   `measurement` category). PostHog loads.
-4. Open **Privacy settings** again and turn **Analytics** off. The page
-   reloads and PostHog does not load again.
-5. The browser makes no `/init` request, and choices post to
-   `${backendURL}/subjects`.
-
-If the banner does not appear, see
-[why is there no banner](/docs/guides/troubleshooting#why-is-there-no-banner)
-and [Next.js troubleshooting](/docs/frameworks/next/troubleshooting).
-[Verify consent](/docs/guides/verify-consent) has the release checklist.
-Check the Network panel, not just the banner. A banner can appear while
-analytics still load.
+1. Load the page. The banner appears without a browser request to `/init` or PostHog.
+2. Click **Reject All**. Check for a successful `POST /subjects` at your backend URL.
+3. Reload. The banner stays closed and PostHog stays blocked.
+4. Open **Privacy settings**, enable **Analytics** and save. Look for PostHog's `array.js`.
+5. Disable **Analytics** and save. The page reloads without PostHog.
 
 ## Use another router or deployment
 
-| Your app | Guide |
+| App | Guide |
 | --- | --- |
-| App Router with a Next.js server | [App Router](/docs/frameworks/next/app-router), the full version of this quickstart |
-| Pages Router with a Next.js server | [Pages Router](/docs/frameworks/next/pages-router) |
-| `output: 'export'`, with either router | [Static export](/docs/frameworks/next/static-export) |
-| Static, ISR or `'use cache'` pages, Cache Components, `ensureStatic`, or the banner in the first HTML | [Rendering and deployment](/docs/frameworks/next/rendering) |
-| The fewest files, with consent resolved in the browser | [Client-side initialization](/docs/frameworks/next/client-side) |
-
-`local()` keeps policy in your code and choices in the browser, with no
-consent records. Not recommended for production environments. See
-[local configuration](/docs/frameworks/next/data-fetching-reference#local-configuration).
+| Pages Router | [Resolve consent in `getServerSideProps`](/docs/frameworks/next/pages-router) |
+| `output: 'export'` | [Use static export](/docs/frameworks/next/static-export) |
+| ISR, Cache Components or cached pages | [Choose a rendering mode](/docs/frameworks/next/rendering) |
+| Client-side app | [Resolve consent in the browser](/docs/frameworks/next/client-side) |
+| Development without a backend | [Keep choices in the browser](/docs/frameworks/next/data-fetching-reference#local-configuration) |
 
 ## Next steps
 
-- [App Router](/docs/frameworks/next/app-router): the awaited layout, the
-  consent route for static pages, and backend `/init` instead of the manifest.
-- [Scripts](/docs/frameworks/next/scripts): more vendors and how each loads
-  and revokes.
-- [Customize](/docs/frameworks/next/customize): theme, layout and copy.
-- [shadcn/ui](/docs/frameworks/next/shadcn): use your own shadcn components
-  for the banner and preferences.
-- [Runnable Next.js example](/docs/examples): this quickstart as an app you
-  can run.
+- [Add more vendors](/docs/frameworks/next/scripts) and check when each script loads.
+- [Customize the banner](/docs/frameworks/next/customize) or [build your own controls](/docs/frameworks/next/hooks).
+- [Troubleshoot a missing banner](/docs/frameworks/next/troubleshooting) or [verify consent before release](/docs/guides/verify-consent).

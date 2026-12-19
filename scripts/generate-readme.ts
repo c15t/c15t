@@ -1,5 +1,3 @@
-// scripts/generate-readmes.ts
-
 import * as fssync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -34,18 +32,27 @@ const SOCIAL_PROOF_LINE =
 	'c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-compliance/c15t/), including expo.dev, zed.dev, unkey.dev, mintlify.com, and sazabi.com.';
 
 /**
- * Renders the shared hosting section with Inth links tagged for one package.
+ * Explain the SDK choice before any package-specific setup commands.
  *
  * @param npmBadgeName - URL-encoded package name used as the UTM content.
- * @returns The Markdown for the Run c15t on Inth section.
+ * @param guides - Links to the matching Inth framework guides.
  */
-const renderHostingSection = (npmBadgeName: string) => `## Run c15t on Inth
+const renderSdkChoice = (
+	npmBadgeName: string,
+	guides: string
+) => `## Who runs the consent backend?
 
-c15t needs a backend to serve policies and keep consent records. [Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=${npmBadgeName}) runs it for you. It stores every choice with its region and policy version, audits your live site and pull requests for privacy risk, and on Pro and above keeps each region's consent rules current with managed policy packs. You don't run the consent database, geo lookups, uptime, or upgrades.
+- **New managed app.** For hosted consent records or managed regional policies, use the [Inth SDK](https://inth.com/docs/sdk?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=${npmBadgeName}). ${guides} You control the UI. Inth stores [each choice and its policy](https://inth.com/docs/consent/guides/consent-records).
+- **Self-hosting.** Use c15t, the supported open-source community edition. [Run \`@c15t/backend\`](https://c15t.com/docs/self-host/quickstart) with your own database.
+- **Already using c15t?** Keep your packages and backend URL, including Inth hosting.
 
-Sign-up is free. Run \`npx @inth/cli c15t\` to create a project and set up c15t, or create one by hand and copy its backend URL.
+To start a new managed app, run this in your app directory.
 
-For development and tests, local mode keeps choices in the browser and keeps no consent records. Don't ship it to production. Its factory is \`local()\`. The old name, \`offline()\`, still works and goes away in v4.`;
+\`\`\`bash
+npx @inth/cli init
+\`\`\`
+
+For c15t, follow the setup below. Use \`npx @inth/cli c15t\` to connect c15t to Inth hosting.`;
 
 // Types
 interface PackageReadmeConfig {
@@ -80,11 +87,8 @@ interface PackageReadmeConfig {
 	customSections?: Record<string, string>;
 	/** Sections rendered directly after Key Features, before setup steps. */
 	leadSections?: Record<string, string>;
-	/**
-	 * Renders the shared Hosting section: `'lead'` places it after Key
-	 * Features, `true` places it after Usage.
-	 */
-	showHosting?: boolean | 'lead';
+	/** Framework-specific links for packages where readers choose an SDK. */
+	inthGuides?: string;
 	/** Set from package.json: true when the published tarball includes AGENTS.md. */
 	shipsAgentDocs?: boolean;
 }
@@ -265,7 +269,7 @@ ${config.features.map((f) => `- ${f}`).join('\n')}`;
 	if (config.showCLIGeneration) {
 		quickStartBlock = `## Quick Start
 
-Easiest setup with @c15t/cli:
+Run the c15t setup command from your app directory.
 
 \`\`\`bash
 # Set up c15t in your project
@@ -275,12 +279,11 @@ pnpm dlx @c15t/cli setup
 # bunx --bun @c15t/cli setup
 \`\`\`
 
-The CLI will:
+To preview changes in a Next.js App Router project, replace the example URL with your backend URL. This command lists the dependencies and file edits without writing them.
 
-- Install necessary packages
-- Configure your c15t instance
-- Set up environment variables
-- Add consent management components to your app
+\`\`\`bash
+pnpm dlx @c15t/cli setup --mode hosted --backend-url https://app.example.com/api/c15t --plan --json
+\`\`\`
 `;
 	}
 
@@ -368,10 +371,6 @@ This package ships its documentation as Markdown, matched to the installed versi
 On the web, every page of the [c15t docs](https://c15t.com/docs) has a Markdown version, and [llms.txt](https://c15t.com/docs/llms.txt) lists them all. Install the c15t agent skills with \`npx skills add c15t/skills\`.`;
 	}
 
-	const hostingBlock = config.showHosting
-		? renderHostingSection(npmBadgeName)
-		: '';
-
 	let customSectionsBlock = '';
 	if (config.customSections) {
 		customSectionsBlock = Object.entries(config.customSections)
@@ -393,16 +392,15 @@ On the web, every page of the [c15t docs](https://c15t.com/docs) has a Markdown 
 	const readmeContent = [
 		bannerBlock,
 		config.description,
+		config.inthGuides ? renderSdkChoice(npmBadgeName, config.inthGuides) : '',
 		SOCIAL_PROOF_LINE,
 		featuresBlock,
 		leadSectionsBlock,
-		config.showHosting === 'lead' ? hostingBlock : '',
 		prerequisitesBlock,
 		quickStartBlock,
 		manualInstallationBlock,
 		installationBlock,
 		usageBlock,
-		config.showHosting === true ? hostingBlock : '',
 		commandsBlock,
 		globalFlagsBlock,
 		telemetryBlock,
@@ -421,6 +419,23 @@ On the web, every page of the [c15t docs](https://c15t.com/docs) has a Markdown 
 		.replace(/\n{2,}$/u, '\n');
 
 	return `${readmeContent.trim()}\n`;
+};
+
+/** Render the README that ships with a package, using its own metadata. */
+export const renderPackageReadme = async (dir: string): Promise<string> => {
+	const raw = await fs.readFile(path.join(dir, 'readme.json'), 'utf8');
+	const config = JSON.parse(raw) as PackageReadmeConfig;
+	const manifest = JSON.parse(
+		await fs.readFile(path.join(dir, 'package.json'), 'utf8')
+	);
+
+	return baseReadmeTemplate({
+		...config,
+		description: config.description || manifest.description || '',
+		packageName: manifest.name || path.basename(dir),
+		shipsAgentDocs:
+			Array.isArray(manifest.files) && manifest.files.includes('AGENTS.md'),
+	});
 };
 
 /**
@@ -448,40 +463,9 @@ const generateReadmes = async function generateReadmes() {
 	await packageDirs.reduce<Promise<void>>(async (previous, packageName) => {
 		await previous;
 		try {
-			const readmeConfigPath = path.join(
-				packagesDir,
-				packageName,
-				'readme.json'
-			);
-			const packageJsonPath = path.join(
-				packagesDir,
-				packageName,
-				'package.json'
-			);
-
-			const raw = await fs.readFile(readmeConfigPath, 'utf8');
-			const readmeConfig = JSON.parse(raw) as PackageReadmeConfig;
-
-			// Read package.json to supplement missing details
-			const packageJson = JSON.parse(
-				await fs.readFile(packageJsonPath, 'utf8')
-			);
-
-			// Set package name
-			readmeConfig.packageName = packageJson.name || packageName;
-
-			readmeConfig.shipsAgentDocs = Array.isArray(packageJson.files)
-				? packageJson.files.includes('AGENTS.md')
-				: false;
-
-			// Set description from package.json if not in readme.json
-			if (!readmeConfig.description) {
-				readmeConfig.description = packageJson.description || '';
-			}
-
-			const content = baseReadmeTemplate(readmeConfig);
-			const readmePath = path.join(packagesDir, packageName, 'README.md');
-
+			const dir = path.join(packagesDir, packageName);
+			const content = await renderPackageReadme(dir);
+			const readmePath = path.join(dir, 'README.md');
 			await fs.writeFile(readmePath, content, 'utf8');
 			console.log(`Generated README for ${packageName}`);
 		} catch (error) {
@@ -490,9 +474,6 @@ const generateReadmes = async function generateReadmes() {
 	}, Promise.resolve());
 };
 
-try {
+if (process.argv[1] === __filename) {
 	await generateReadmes();
-} catch (error) {
-	console.error('Fatal error generating READMEs:', error);
-	process.exit(1);
 }

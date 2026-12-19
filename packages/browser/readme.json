@@ -1,6 +1,6 @@
 {
 	"title": "@c15t/browser: Cookie banner and cookie consent for any website, with one script tag",
-	"description": "Cookie banner, preference center, and consent-gated scripts for sites without a build step: Webflow, WordPress, Framer, Squarespace, and plain HTML. Configure consent policies for GDPR and other privacy laws, then paste one script tag. Bundled apps can import the same runtime as an ES module.",
+	"description": "Add a cookie banner and privacy settings to an HTML or CMS site with one script tag.",
 	"features": [
 		"One script tag from a CDN, configured with data attributes or calls queued on `window.c15t`",
 		"Prebuilt banner and preference dialog in a shadow root, so your site's CSS does not change them",
@@ -12,13 +12,13 @@
 	],
 	"prerequisites": [
 		"A page where you can add a `<script>` tag",
-		"An [Inth project](https://inth.com) (free sign-up). For development and tests, local mode needs no backend"
+		"Your backend URL and a policy that covers your site. Add your site to the backend's trusted origins. For browser-only tests, use [local mode](https://c15t.com/docs/concepts/modes#local)."
 	],
 	"manualInstallation": [
 		"",
-		"Paste before `</head>`, with the backend URL from your Inth project:",
+		"Paste this before `</head>` and replace `YOUR_BACKEND_URL` with your c15t backend URL.",
 		"",
-		"```html\n<script\n  src=\"https://cdn.jsdelivr.net/npm/@c15t/browser/dist/c15t.js\"\n  data-backend-url=\"YOUR_INTH_BACKEND_URL\"\n  defer\n></script>\n```",
+		"```html\n<script\n  src=\"https://cdn.jsdelivr.net/npm/@c15t/browser/dist/c15t.js\"\n  data-backend-url=\"YOUR_BACKEND_URL\"\n  defer\n></script>\n```",
 		"",
 		"A URL without a version loads the newest release, so pin an exact version, such as `@c15t/browser@3.2.0`, in production. The default `c15t.js` requires a backend URL. Load `dist/c15t.local.js` for local mode or `dist/c15t.headless.js` for the runtime without any UI.",
 		"",
@@ -30,14 +30,15 @@
 		"Add the tag and reload. The banner appears when the visitor's policy asks for one",
 		"Change vendor tags to `type=\"text/plain\"` with `data-c15t-category=\"measurement\"` so they load when the resolved policy allows that category",
 		"Link to `#c15t-preferences` so visitors can reopen the preference dialog",
-		"For every attribute and method, see the [HTML docs](https://c15t.com/docs/frameworks/html/attributes-and-api)",
-		"```js\nwindow.c15t = window.c15t || [];\nc15t.push(['on', 'consent', () => {\n  if (c15t.has('measurement')) {\n    startAnalytics();\n  }\n}]);\n```"
+		"```html\n<!-- index.html -->\n<script type=\"text/plain\" data-c15t-category=\"measurement\" src=\"/analytics.js\"></script>\n<a href=\"#c15t-preferences\">Privacy settings</a>\n```",
+		"Replace `/analytics.js` with your script URL. Under an opt-in policy, reject optional cookies and reload. The Network panel should show no request for that script. Enable Analytics in **Privacy settings** and save. The script should load once.",
+		"For every attribute and method, see the [HTML docs](https://c15t.com/docs/frameworks/html/attributes-and-api)"
 	],
 	"docsLink": "https://c15t.com/docs/frameworks/html/quickstart",
 	"quickStartLink": "https://c15t.com/docs/frameworks/html/quickstart",
 	"showCLIGeneration": false,
 	"customSections": {
-		"Which Script to Load": "| File | Use it for |\n| --- | --- |\n| `c15t.js` | Production, with Inth. Set `data-backend-url` to your project's backend URL |\n| `c15t.local.js` | Local mode, for development and tests: choices stay in the browser, with local policy rules, and c15t keeps no server-side record of consent. Before 3.2.0 this file was `c15t.offline.js` |\n| `c15t.headless.js` | The runtime without UI, for your own banner. Can inline or fetch the backend's cacheable `/manifest` |\n| `c15t.iab.js` | IAB TCF 2.4. Configure `iab` with your registered CMP ID and vendor list. See the [IAB example](https://c15t.com/docs/frameworks/html/iab) |\n| `c15t.devtools.js` | A DevTools panel, with a Location tab to try policies by region |\n| `c15t.gpp.js` | IAB GPP (`__gpp`) for US state opt-outs. Also available as `mountGPP` from `@c15t/browser/gpp` |"
+		"Which Script to Load": "| File | Use it for |\n| --- | --- |\n| `c15t.js` | Production. Set `data-backend-url` to your self-hosted or Inth backend URL |\n| `c15t.local.js` | Local mode, for development and tests: choices stay in the browser, with local policy rules, and c15t keeps no server-side record of consent. Before 3.2.0 this file was `c15t.offline.js` |\n| `c15t.headless.js` | The runtime without UI, for your own banner. Can inline or fetch the backend's cacheable `/manifest` |\n| `c15t.iab.js` | IAB TCF 2.4. Configure `iab` with your registered CMP ID and vendor list. See the [IAB example](https://c15t.com/docs/frameworks/html/iab) |\n| `c15t.devtools.js` | A DevTools panel, with a Location tab to try policies by region |\n| `c15t.gpp.js` | IAB GPP (`__gpp`) for US state opt-outs. Also available as `mountGPP` from `@c15t/browser/gpp` |"
 	},
-	"showHosting": true
+	"inthGuides": "Follow the [Inth script tag guide](https://inth.com/docs/sdk/html/quickstart) for sites without a build step."
 }

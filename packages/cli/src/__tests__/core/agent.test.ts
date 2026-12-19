@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import * as controlPlane from '../../control-plane';
+import type { AgentSetupOptions } from '../../frontend/agent';
 import {
 	createAgentSetupPlan,
 	createC15tIntegrationGuidance,
@@ -73,7 +74,7 @@ describe('agent setup', () => {
 		(options) => {
 			const { prompt } = createAgentSetupPlan(options);
 			expect(prompt).toBe(`${DEFAULT_C15T_SETUP_PROMPT}\n`);
-			expect(prompt).toMatch(/^Set up c15t v3 consent management/u);
+			expect(prompt).toMatch(/^Set up or maintain c15t/u);
 			expect(prompt).toContain('## 1. Inventory the application');
 			expect(prompt).toContain('## 5. Hand back');
 			expect(prompt).toContain('Never choose offline silently.');
@@ -458,6 +459,9 @@ describe('c15t setup instructions', () => {
 		});
 		expect(instructions).toContain(`uses ${origin}, which documents`);
 		expect(instructions).toContain('`beta` npm dist-tag');
+		expect(instructions).toContain(
+			'Use online guides only if they match the installed version.'
+		);
 		expect(instructions).toContain('npm view <package>@beta version');
 		expect(instructions).toContain(
 			`${origin}/docs/frameworks/next/upgrade-v3.md`
@@ -527,10 +531,17 @@ describe('c15t setup instructions', () => {
 		}
 	});
 
-	it('keeps the migration rules that decide an upgrade', () => {
+	it('keeps an existing install unless the user requests an upgrade', () => {
 		const instructions = createC15tSetupInstructions();
-		expect(instructions).toContain('below 3.0 → Upgrade path.');
+		const [inventory] = instructions.split('## 2.');
+		expect(inventory).toContain('Keep the installed version');
+		expect(inventory).toContain('requested an upgrade');
+		expect(instructions).not.toContain('below 3.0 → Upgrade path.');
 		expect(instructions).toContain('### Upgrade path');
+		expect(instructions).toContain('compatible with the installed SDK');
+		const [existing, v3] = instructions.split('### Integrations for v3');
+		expect(existing).toContain('keep `@c15t/scripts` and its imports');
+		expect(v3).toContain('`@c15t/integrations` helper');
 		expect(instructions).toContain(
 			'Always run its codemod command exactly as the guide writes it, with every listed transform'
 		);
@@ -541,6 +552,34 @@ describe('c15t setup instructions', () => {
 			'Never install by tag or without a version.'
 		);
 	});
+
+	const setupInputs: AgentSetupOptions[] = [
+		{},
+		{ mode: 'custom' },
+		{ mode: 'offline' },
+		{ mode: 'hosted' },
+		{ backendURL: 'https://consent.example.com/another-project' },
+	];
+	it.each(setupInputs)(
+		'verifies the storage a v2 app keeps with setup inputs %j',
+		(inputs) => {
+			const { prompt } = createAgentSetupPlan(inputs);
+			const [setup, verification] = prompt.split('### Verify v2');
+			const inventory = setup?.split('## 2.')[0];
+			expect(inventory).toContain('path and any proxy target');
+			expect(inventory).toContain('stop and ask which to use before editing');
+			expect(setup).toContain('If v2 docs are missing');
+			expect(setup).toContain('Trace a choice from the browser');
+			expect(setup).toContain('report the intended destination as unverified');
+			const [v2] = verification?.split('### Verify v3') ?? [];
+			expect(v2).toContain('verify its documented opt-out call');
+			expect(v2).toContain('`endpointHandlers.setConsent`');
+			expect(v2).toContain('matching record');
+			expect(v2).toContain('browser storage');
+			expect(v2).toContain('after reload');
+			expect(v2).not.toMatch(/`(?:init|save)`/u);
+		}
+	);
 
 	it('treats a browser-side c15t package or c15t.js script tag in the target app as an existing setup', () => {
 		const instructions = createC15tSetupInstructions();
@@ -659,6 +698,11 @@ describe('c15t setup instructions', () => {
 	it('exports the integration guidance for hosts that reuse it alone', () => {
 		const guidance = createC15tIntegrationGuidance({ origin });
 		expect(guidance).toMatch(/^Work one tool at a time from the inventory\./u);
+		const [v2] = guidance.split('### Integrations for v3');
+		expect(v2).toContain(
+			"`/docs/` links in the installed package's `AGENTS.md` or `docs/` directory"
+		);
+		expect(v2).not.toContain(origin);
 		expect(guidance).toContain('| Export | Replace with |');
 		expect(guidance).toContain(`${origin}/docs/integrations/overview.md`);
 		expect(guidance).not.toMatch(/\bsteps? \d/iu);
@@ -666,6 +710,19 @@ describe('c15t setup instructions', () => {
 		expect(() =>
 			createC15tIntegrationGuidance({ origin: 'ftp://docs.example.com' })
 		).toThrow();
+	});
+
+	it('asks agents to gate v2 vendors before browser verification', () => {
+		const [beforeVerification, next] = createC15tIntegrationGuidance().split(
+			'continue with browser verification'
+		);
+		expect(beforeVerification).toContain(
+			"Follow each vendor's v2 guide to gate loading and tracking"
+		);
+		expect(beforeVerification).toContain(
+			'Remove duplicate loaders and tags that bypass consent'
+		);
+		expect(next).toContain('### Integrations for v3');
 	});
 
 	it.each([
@@ -718,6 +775,7 @@ describe('c15t setup instructions', () => {
 		expect(instructions).toContain(
 			"reaches the app's transport in custom mode"
 		);
+		expect(instructions).toContain("the transport's `save` in custom mode");
 	});
 
 	it('gives a valid version lookup for each package manager', () => {

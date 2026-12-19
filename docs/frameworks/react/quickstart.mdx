@@ -1,105 +1,95 @@
 ---
 title: Quickstart
-description: Add a consent banner, preferences dialog and consent-gated scripts to a React single-page app built with Vite, using Inth as the consent backend.
+description: Set up a c15t banner in React with Vite, connect your consent backend and verify that rejecting analytics keeps PostHog off the page.
 seoTitle: 'React cookie banner: c15t quickstart for Vite apps'
 group: frameworks
 ---
 
-## Before you start
+Add a banner to your React app and let visitors change their analytics
+choice from the footer.
 
-This guide sets up a client-rendered React app built with Vite. The browser
-loads the page and asks your consent backend for the visitor's policy, then
-shows the banner or runs the scripts the visitor allowed. The backend reads the
-visitor's location from the request, so regional policies need no extra setup.
+For [React Router or Remix](/docs/frameworks/react/rendering#react-router-remix-and-other-server-rendered-apps),
+check how the first page renders. For Next.js or TanStack Start,
+[choose the matching adapter](/docs/frameworks).
 
-- **Next.js or TanStack Start?** Use that framework's guide from the
-  [framework list](/docs/frameworks). Their adapters resolve consent on the
-  server.
-- **React Router framework mode, Remix or another server-rendered React app?**
-  This guide still works. The server renders the page without consent state and
-  the browser resolves it after hydration. Read
-  [rendering](/docs/frameworks/react/rendering#react-router-remix-and-other-server-rendered-apps)
-  for what that means for the first paint.
+- Start with a React 18 or 19 single-page app built with Vite.
+- Use the URL of your [self-hosted c15t backend](/docs/self-host/quickstart) or
+  [Inth project](https://inth.com/dashboard/sign-up?framework=react).
+  Add your site to the trusted origins. Use an opt-in policy with `measurement`.
 
-You need an [Inth project](https://inth.com/dashboard/sign-up?framework=react). In the project, set the policy
-rules for your regions, add your site's origin to the trusted origins, and copy
-the backend URL.
-[Choose your setup](/docs/concepts/choose-your-setup#set-up-the-consent-backend)
-covers local mode for development and tests.
+## Set up with an agent
 
-The guide uses `hosted()` mode. Policy, translation and vendor edits in your
-project reach visitors on their next page load, without a rebuild.
+For a new c15t installation, run this in the app directory to start Codex.
+Add `--plan` to preview the prompt without launching an agent.
 
-## Install c15t
+```sh
+npx @c15t/cli setup --codex --framework react
+```
+
+<Prompt title="Set up c15t for React with Vite" description="Or paste this task into your coding agent.">
+  1. Confirm this is a React single-page app using Vite. For server rendering or a different framework, stop and tell me. Preserve any existing c15t installation and backend URL.
+  2. For a new app, install `c15t` and `@c15t/integrations`. Read `node_modules/c15t/AGENTS.md` and follow the React quickstart. Ask for the URL if `VITE_C15T_BACKEND_URL` is missing.
+  3. Mount one provider above the router. Move PostHog into its scripts, remove the previous loader and keep a footer link to reopen settings.
+  4. Check the production build in a browser. Report the files changed and the requests before rejection, after reload and after allowing analytics.
+</Prompt>
+
+## 1. Install c15t
 
 <CommandTabs command="c15t @c15t/integrations" mode="install" />
 
-`c15t` contains the React adapter at `c15t/react` and the Vite plugin at
-`c15t/build`. `@c15t/integrations` holds the vendor loaders used below.
+Import the React components from `c15t/react`. The vendor loaders come
+from `@c15t/integrations`.
 
-## Add the Vite plugin
+## 2. Connect Vite to your backend
 
-Add `consentManifest` to `vite.config.ts`:
-
-<include src="../../shared/examples/react/vite-config.mdx" />
-
-The plugin reads `VITE_C15T_BACKEND_URL`. Set it to your project's backend URL,
-exactly as Inth shows it, including any path prefix, in `.env` or wherever you
-build:
+Set `VITE_C15T_BACKEND_URL` in `.env` and in your build environment.
+Replace the example with your full backend URL, including any path prefix.
 
 ```sh title=".env"
 VITE_C15T_BACKEND_URL=https://your-project.inth.app
 ```
 
-If your app already sets `VITE_INTH_PROJECT_URL` for other Inth SDKs, that works
-too. When both are set, `VITE_C15T_BACKEND_URL` wins.
+Vite reads the URL at build time. Rebuild after a URL change.
+`VITE_C15T_BACKEND_URL` takes precedence over `VITE_INTH_PROJECT_URL`.
 
-`consentManifest` hands the backend URL to `hosted()` through
-`c15t/generated`. No file is written into your project. Without the plugin,
-pass the URL as `hosted({ backendURL })`.
+### Add the Vite plugin
 
-The plugin also adds a small script to `index.html` that sends `/init` while
-your JavaScript downloads, so the banner shows sooner.
-[Rendering](/docs/frameworks/react/rendering#send-init-before-the-app-loads)
-covers when to turn it off.
+Register `consentManifest()` in `vite.config.ts`. The plugin starts the
+`/init` request while your app downloads.
 
-## Mount the provider
+<include src="../../shared/examples/react/vite-config.mdx" />
 
-Create `src/consent.tsx`. `ConsentProvider` creates the consent runtime and
-loads the scripts. `ConsentBanner` and `ConsentDialog` render when the policy
-asks for them, and `ConsentDialogLink` keeps preferences reachable after the
-banner closes.
+## 3. Mount the provider
+
+Create `src/consent.tsx`. Replace `phc_your_project_key` with your PostHog
+key. Add `region: 'us'` for a US project and remove any other PostHog loader.
 
 <include src="../../shared/examples/react/consent.mdx" />
 
-`hosted()` makes one `/init` request to your backend, started early by the
-script in `index.html`. The backend picks the policy from the visitor's
-location and language and returns its current version. Consent choices go to
-the same backend. Vite reads `VITE_C15T_BACKEND_URL` at build time, so set it
-before you build, not when you serve the files.
+`hosted()` reads the policy on each page load, so changes to regional rules
+apply without a rebuild. `loadMode: 'after-consent'` keeps PostHog off the
+page until the visitor allows analytics.
 
-PostHog waits for measurement permission, so your policy must include that
-category. Replace `phc_your_project_key` with your PostHog project key.
-PostHog uses its EU host; add `region: 'us'` for a US project. Remove any
-other PostHog loader from your app so PostHog loads once.
-
-`loadMode: 'after-consent'` keeps the PostHog SDK off the page until the
-visitor allows measurement. `cookieless_mode: 'never'` turns off PostHog's
-cookieless capture. See [integrations](/docs/integrations/overview) for other
-vendors.
-
-Wrap your app with it in `src/main.tsx`:
+Wrap the app in `src/main.tsx`. Keep the router inside `Consent` so
+navigation leaves the provider mounted. Match the `App` import to your entry point.
 
 <include src="../../shared/examples/react/main.mdx" />
 
-Keep `Consent` mounted for the life of the app. If you use a client-side
-router, render the router inside `Consent` so navigation does not remount the
-provider. There is no stylesheet to import: the banner and dialog render their
-own rules as `<style>` elements.
+## 4. Verify consent
+
+Run `vite build` and `vite preview`. Open a private window with DevTools
+on **Network**.
+
+1. Load the page. The banner appears after one `/init` request. Expect no requests to `posthog.com`.
+2. Click **Reject All**. Check that `POST /subjects` succeeds at your backend URL.
+3. Reload. The banner stays closed and PostHog stays blocked.
+4. Open **Privacy settings**, enable **Analytics** and save. PostHog's `array.js` loads.
+5. Disable **Analytics** and save. The page reloads without PostHog.
 
 ## Gate your own features
 
-Read a category's permission with `useConsent` inside the provider:
+Call `useConsent` inside the provider to show content when a category is
+allowed.
 
 {/* example: fragment */}
 
@@ -111,40 +101,11 @@ export function MarketingBanner() {
 }
 ```
 
-`useConsent` returns the permission right now. Under an opt-out policy it can be
-`true` before the visitor has chosen anything. Read
-[how consent works](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice)
-before you record or report choices. For iframes, use
-[`ConsentGate`](/docs/frameworks/react/components/consent-gate).
-
-## Check that it works
-
-Build and preview the production bundle with `vite build` and `vite preview`,
-then open the site in a private window with DevTools open on the Network tab.
-Test under a policy that asks for a choice, such as an EU opt-in policy.
-
-1. **Before a choice.** One `/init` request goes to your backend URL, starting
-   before your JavaScript finishes downloading, and the banner shows. There
-   are no requests to `posthog.com`.
-2. **Reject All.** The banner closes and the vendor requests stay absent.
-3. **Reload.** The banner stays closed and the vendor requests stay absent.
-4. **Privacy settings.** The footer link opens the dialog with **Analytics** (the
-   `measurement` category) and **Marketing** off. Turn on **Analytics** and
-   save. PostHog's `array.js` loads.
-5. **Turn Analytics off again.** The page reloads and PostHog does not load.
-
-If the banner never appears, check the `/init` request to your backend URL. [Troubleshooting](/docs/frameworks/react/troubleshooting)
-covers the common causes. [Verify consent](/docs/guides/verify-consent) has the
-full release checklist.
+[Permission and a recorded choice differ](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice).
+An opt-out policy can allow marketing before a click.
 
 ## Next steps
 
-- [Rendering](/docs/frameworks/react/rendering) for server-rendered React apps and
-  what the first paint contains.
-- [Scripts and embeds](/docs/frameworks/react/scripts) for more vendors, network
-  blocking and data cleanup.
-- [Customize](/docs/frameworks/react/customize) for colors, fonts, layout and copy.
-- [Components](/docs/frameworks/react/components/consent-provider) for
-  every provider option and component prop.
-- The runnable app in `examples/react` of the
-  [c15t repository](https://github.com/c15t/c15t) contains this setup.
+- [Build your own banner](/docs/frameworks/react/headless) with React hooks.
+- [Gate an iframe](/docs/frameworks/react/components/consent-gate) or [add more vendors](/docs/frameworks/react/scripts).
+- [Troubleshoot initialization](/docs/frameworks/react/troubleshooting) or [verify the integration](/docs/guides/verify-consent).

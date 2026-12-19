@@ -1,6 +1,6 @@
 {
 	"title": "@c15t/svelte: Svelte and SvelteKit cookie banner and cookie consent components",
-	"description": "Cookie banner, consent dialog, and preference center for Svelte 5 and SvelteKit. Configure location-based consent policies, such as GDPR opt-in for EU visitors. Use headless state when you want your own design.",
+	"description": "Add a cookie banner to a Svelte 5 app or render it on the server with SvelteKit.",
 	"features": [
 		"Works with Svelte 5.20 and later, and SvelteKit 2 and 3",
 		"On SvelteKit, `loadConsent` resolves the policy on the server, so the banner is in the first HTML",
@@ -12,26 +12,22 @@
 	"prerequisites": [
 		"Svelte 5.20 or later, or SvelteKit 2 or 3",
 		"Node.js 20.19 or later",
-		"An [Inth project](https://inth.com) (free sign-up). For development and tests, local mode needs no backend"
+		"Your backend URL and a policy that covers your site. Add your site to the backend's trusted origins. For browser-only tests, use [local mode](https://c15t.com/docs/concepts/modes#local)."
 	],
 	"manualInstallation": [
 		"",
 		"```bash\npnpm add c15t\n```",
 		"",
-		"Install `c15t` and import the Svelte components from `c15t/svelte`.",
-		"",
-		"To manually install, follow the [quickstart](https://c15t.com/docs/frameworks/svelte/quickstart)."
+		"Import from `c15t/svelte`. For server rendering, follow the [SvelteKit quickstart](https://c15t.com/docs/frameworks/sveltekit/quickstart)."
 	],
 	"usage": [
-		"Add `consentManifest()` from `c15t/svelte/vite` to `vite.config.ts`. It downloads your policy from `VITE_C15T_BACKEND_URL` (SvelteKit: `PUBLIC_C15T_BACKEND_URL`)",
-		"Wrap your app with `ConsentProvider` in `manifest()` mode",
-		"Add `ConsentBanner` and `ConsentDialog` near the root",
-		"In SvelteKit, render `ConsentRoot` with the state `loadConsent` from `c15t/svelte/kit` returns; see the [SvelteKit quickstart](https://c15t.com/docs/frameworks/sveltekit/quickstart)",
-		"For the full setup, see the [Svelte quickstart docs](https://c15t.com/docs/frameworks/svelte/quickstart)",
-		"```svelte\n<!-- src/App.svelte -->\n<script lang=\"ts\">\n  import {\n    ConsentBanner,\n    ConsentDialog,\n    ConsentDialogLink,\n    ConsentProvider,\n    manifest,\n  } from 'c15t/svelte';\n</script>\n\n<ConsentProvider mode={manifest()}>\n  <main>Your app goes here.</main>\n  <ConsentBanner />\n  <ConsentDialog />\n  <ConsentDialogLink>Privacy settings</ConsentDialogLink>\n</ConsentProvider>\n```"
+		"Set `VITE_C15T_BACKEND_URL` in `.env` and add `consentManifest()` from `c15t/svelte/vite` to the plugins in `vite.config.ts`.",
+		"Wrap your Svelte app in `ConsentProvider` and keep the privacy settings link mounted.",
+		"```svelte\n<!-- src/App.svelte -->\n<script lang=\"ts\">\n  import {\n    ConsentBanner,\n    ConsentDialog,\n    ConsentDialogLink,\n    ConsentProvider,\n    hosted,\n  } from 'c15t/svelte';\n</script>\n\n<ConsentProvider mode={hosted()}>\n  <main>Your app goes here.</main>\n  <ConsentBanner />\n  <ConsentDialog />\n  <ConsentDialogLink>Privacy settings</ConsentDialogLink>\n</ConsentProvider>\n```",
+		"For the full setup, see the [Svelte quickstart docs](https://c15t.com/docs/frameworks/svelte/quickstart)"
 	],
 	"docsLink": "https://c15t.com/docs/frameworks/svelte/quickstart",
 	"quickStartLink": "https://c15t.com/docs/frameworks/svelte/quickstart",
 	"showCLIGeneration": false,
-	"showHosting": true
+	"inthGuides": "Choose `@inth/svelte` for [Svelte](https://inth.com/docs/sdk/svelte/quickstart) or [SvelteKit](https://inth.com/docs/sdk/sveltekit/quickstart)."
 }

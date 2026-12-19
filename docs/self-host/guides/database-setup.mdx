@@ -1,9 +1,15 @@
 ---
 title: Backend database setup
 description: Connect a self-hosted c15t backend to PostgreSQL, MySQL, SQLite or Cloudflare D1, apply migrations, and upgrade a v2 backend database.
-seoDescription: Connect a self-hosted c15t backend to PostgreSQL, MySQL or SQLite, store timestamps in UTC, run migrations and upgrade a v2 database.
+seoDescription: Connect a self-hosted c15t backend to PostgreSQL, MySQL, SQLite or Cloudflare D1, run migrations and upgrade a v2 database.
 group: self-host
 ---
+
+Connect c15t to a SQL database and verify that it stores a visitor's choice.
+
+Before changing an existing database, back it up and keep the migration plan,
+warnings and error output. Do not delete the migration ledger or rerun a
+timestamp conversion to recover from a failed migration.
 
 ## Choose a supported connection
 
@@ -14,27 +20,24 @@ group: self-host
 | SQLite | `{ dialect: 'sqlite', filename }` | `@effect/sql-sqlite-node` |
 | Cloudflare D1 | `{ dialect: 'd1', db }` | `@effect/sql-d1` |
 
-Pin the driver to the exact version in your installed `@c15t/backend` package's
-`peerDependencies`. For example, if the PostgreSQL peer is `4.0.0`, run
-`npm install --save-exact @effect/sql-pg@4.0.0` or
-`bun add --exact @effect/sql-pg@4.0.0`.
+Pin the driver to the version in `@c15t/backend`'s `peerDependencies`.
+For PostgreSQL with a `4.0.0` peer, run `npm install --save-exact @effect/sql-pg@4.0.0`
+or `bun add --exact @effect/sql-pg@4.0.0`.
 
-Upgrading the driver alone can install a second copy of `effect`. The driver
-then can't read the database URL that the backend wrapped with `Redacted`.
-If an older CLI reports `Unable to get redacted value`, check the driver pin,
-reinstall the matching version and rerun `c15t self-host migrate --plan`.
-
-If the driver version matches but the CLI reports separate copies of `effect`,
-check your dependency tree. PostgreSQL and MySQL drivers need to share the
-backend's copy of `effect` to read the database URL. Deduplicate the package
-and rerun the plan.
-
-The v3 backend takes `database`, not the old ORM `adapter` configuration.
+Configure v3 with `database`. For a v2 ORM adapter, [follow the upgrade steps](#upgrade-a-v2-backend).
 Applications already using Effect can supply a compatible SQL client layer.
+
+### Incompatible database driver
+
+If the CLI reports `MIGRATION_DRIVER_INCOMPATIBLE`, install the exact driver
+version it lists. If the versions match, PostgreSQL or MySQL may load a
+separate copy of `effect` and fail to read the backend's database URL.
+Older CLIs report `Unable to get redacted value`. Deduplicate `effect` and
+rerun [the migration plan](#apply-and-verify-migrations).
 
 ## Keep credentials on the server
 
-```ts
+```ts title="c15t-backend.config.ts"
 import { defineConfig } from '@c15t/backend';
 
 const url = process.env.DATABASE_URL;
@@ -81,26 +84,24 @@ the Wrangler config that declares it:
 
 `wranglerConfigPath` is resolved against the CLI config's directory and
 defaults to `./wrangler.jsonc`. The CLI opens the binding through Wrangler's
-`getPlatformProxy`, so install `wrangler` as a dev dependency. Run the same
-`plan` and `apply` commands as for other databases:
+`getPlatformProxy`, so install `wrangler` as a dev dependency.
 
-```bash
-npx @c15t/cli self-host migrate --config ./c15t-backend.config.ts --plan
-npx @c15t/cli self-host migrate --config ./c15t-backend.config.ts --apply
-```
+Check the binding's `remote` flag in `wrangler.jsonc` before you run a migration.
 
-The binding's `remote` flag in `wrangler.jsonc` decides which database the CLI
-migrates. Without it, or with `"remote": false`, the CLI migrates the local
-database that `wrangler dev` uses, under `.wrangler/state/v3` next to the
-Wrangler config. With `"remote": true`, it migrates the database on Cloudflare.
-For remote migrations, sign in with `npx wrangler login` or set
-`CLOUDFLARE_API_TOKEN` in CI. Check the flag before running `--apply`.
+- If you omit `remote` or set it to `false`, the CLI uses the local database
+  under `.wrangler/state/v3` next to the Wrangler config. This is the database
+  that `wrangler dev` uses.
+- With `"remote": true`, the CLI uses the database on Cloudflare. Sign in with
+  `npx wrangler login` or set `CLOUDFLARE_API_TOKEN` in CI.
 
 To migrate the database of a
 [Wrangler environment](https://developers.cloudflare.com/workers/wrangler/environments/),
 add `environment` with its name, such as `environment: 'staging'`. The CLI then
 opens the binding declared under `env.staging`, and that binding's own `remote`
 flag applies. Without `environment`, it uses the top-level bindings.
+
+[Preview the migration](#apply-and-verify-migrations) and confirm the target
+database before you apply the plan.
 
 ### How D1 differs from the other databases
 
@@ -189,6 +190,9 @@ them, and rows saved during the repeated hour can stay an hour off. Check those
 rows against another record of the time, such as request logs, before
 deploying.
 
+Run the conversion once. A second run shifts every row again.
+If you cannot establish the original time zone, stop and check the request logs.
+
 1. Stop every backend that writes to the database, v2 and v3.
 2. Back up the database.
 3. Run the script for your database, with `Europe/Berlin` replaced by the zone
@@ -270,24 +274,28 @@ update consentRecord set
 	createdAt = convert_tz(createdAt, 'Europe/Berlin', '+00:00');
 ```
 
-Run the conversion once. A second run shifts every row again.
-
 ## Apply and verify migrations
 
+Install `@c15t/cli` in the backend project alongside the SQL driver so the
+migration can load it. Run these commands from that project.
+
 ```bash
+npm install --save-dev @c15t/cli
 npx @c15t/cli self-host migrate --config ./c15t-backend.config.ts --plan
+```
+
+Check the target database and the pending migrations. Stop on a blocked plan.
+Review warnings about schema changes, such as a missing unique index on
+`runtimePolicyDecision.dedupeKey`. The migrator reports the repair statement
+but does not run it. After reviewing the plan and backing up existing data,
+apply the migrations.
+
+```bash
 npx @c15t/cli self-host migrate --config ./c15t-backend.config.ts --apply
 ```
 
-Back up existing data first and review the plan. The plan also warns about
-schema changes made outside the migrator that the backend depends on, such as a
-`runtimePolicyDecision` table without a unique index on `dedupeKey` alone. The
-migrator does not repair these; each warning includes the statement to run.
-
-Run the app against the same
-database, schema and credentials, or the server can connect to a different,
-unmigrated database. A server that starts has not proven that writes and reads
-work; save a choice and read it back.
+Run the app with the same database, schema and credentials.
+[Save a choice and read it back](/docs/self-host/quickstart#6-check-a-saved-choice).
 
 ## Run migrations from a deployment script
 
@@ -312,21 +320,17 @@ try {
 }
 ```
 
-This script applies the reported migration immediately after planning. Run it as
-an intentional deployment step after reviewing a plan against a restored copy
-of an existing database. The CLI provides an interactive review instead.
+This script applies the plan immediately. First review the CLI plan against
+a restored copy of any existing database.
 
 `plan()` is read-only. Reports include `adoption`, `pending`, `retained`,
-`blocked`, `applied` and `drift`. `drift` lists schema problems the migrator
-found but does not fix. Adoption recognizes supported older SQL schemas before
-applying numbered migrations. A blocked report is a refusal to migrate an
-unrecognized or unsafe state, not permission to delete the ledger and retry.
-The package's `c15t_migrations` ledger tracks applied migrations.
+`blocked`, `applied` and `drift`. Stop on `blocked`. Inspect `drift` for
+schema problems the migrator leaves unresolved. The `c15t_migrations`
+ledger tracks applied migrations.
 
-MySQL DDL is not transactional, so migration steps use checkpoints rather than
-relying on rolling back the whole batch. Keep backups and inspect a failed run
-before retrying. PostgreSQL schema creation belongs to migration; the runtime
-and migration configuration must name the same schema.
+The migrator uses checkpoints because MySQL cannot roll back a whole batch
+of schema changes. Inspect failures before retrying. On PostgreSQL, migrations
+create the schema. Use the same schema name at runtime.
 
 ## Upgrade a v2 backend
 
@@ -341,5 +345,5 @@ migrating, check a consent write, a subject read and an authenticated
 external-identity lookup. `/status` and `/manifest` do not write, so they do not
 prove that persistence works.
 
-Deploy the v3 backend together with v3 clients; the
-[backend upgrade guide](/docs/self-host/upgrade-v3) explains why.
+Deploy the v3 backend together with v3 clients. See the
+[backend upgrade guide](/docs/self-host/upgrade-v3) for the release order.
