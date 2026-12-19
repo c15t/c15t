@@ -1,8 +1,14 @@
 ---
 packages:
-  '@c15t/backend': patch
-  '@c15t/core': patch
-  '@c15t/schema': patch
+  "@c15t/backend":
+    replay:
+      - exit-prerelease(npm:@c15t/backend)
+  "@c15t/core":
+    replay:
+      - exit-prerelease(npm:@c15t/core)
+  "@c15t/schema":
+    replay:
+      - exit-prerelease(npm:@c15t/schema)
 ---
 
 ### Revalidate scripts and manifests behind a CDN

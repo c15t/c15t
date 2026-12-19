@@ -1,3 +1,25 @@
+## @c15t/core@3.4.0-canary.0 (canary)
+
+### Fix consent cookies on sites under public suffixes
+
+With `crossSubdomain: true`, c15t now saves and clears consent on the broadest
+domain the browser accepts. For example, `app.example.co.uk` shares consent
+with `shop.example.co.uk`, and `my-app.vercel.app` keeps consent within that
+project.
+
+### Choose a consent SDK by who runs the backend
+
+The setup guides now point new managed apps to the Inth SDK and show how to
+self-host the c15t community edition. Existing c15t apps can keep their SDK
+and backend URL, including Inth hosting. The c15t CLI setup prompt now
+leaves v2 installs in place unless you ask for an upgrade.
+
+### Revalidate scripts and manifests behind a CDN
+
+The backend script routes and public manifest routes now return `304` when a CDN
+adds `W/` to a matching `ETag`. They also accept a matching tag in an
+`If-None-Match` list or the wildcard `*`.
+
 ## @c15t/core@3.3.0
 
 ### Fix clearing, revocation cleanup and early script mounting
