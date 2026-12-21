@@ -35,6 +35,7 @@ const createMockContext = (cwd: string) => ({
 	cwd,
 	error: { handleCancel: vi.fn(() => null) },
 	logger: { debug: vi.fn(), note: vi.fn(), success: vi.fn() },
+	projectRoot: cwd,
 });
 
 const makeTmpDir = (prefix: string) =>
@@ -105,6 +106,7 @@ describe('checkDatabaseDriver', () => {
 		await fs.writeFile(
 			path.join(backend, 'package.json'),
 			JSON.stringify({
+				dependencies: { effect: '4.0.0' },
 				exports: './dist/index.js',
 				peerDependencies: {
 					'@effect/sql-d1': '4.0.0',
@@ -169,8 +171,8 @@ describe('checkDatabaseDriver', () => {
 			expect.objectContaining({
 				code: 'MIGRATION_DRIVER_INCOMPATIBLE',
 				context: {
-					details: expect.stringContaining(
-						'@effect/sql-pg and @c15t/backend load separate copies of effect'
+					details: expect.stringMatching(
+						/@effect\/sql-pg and @c15t\/backend load separate copies of effect.*effect@4\.0\.0/u
 					),
 				},
 			})
@@ -221,20 +223,41 @@ describe('checkDatabaseDriver', () => {
 });
 
 describe('ensureBackendConfig', () => {
-	it('writes a config for the chosen engine', async () => {
-		const cwd = await makeTmpDir('c15t-pg');
-		selectResolves('postgres');
+	it.each([
+		['postgres', '@effect/sql-pg'],
+		['mysql', '@effect/sql-mysql2'],
+	])(
+		'pins the driver and shared Effect for a fresh %s project',
+		async (dialect, driver) => {
+			const cwd = await makeTmpDir('c15t-driver');
+			await fs.writeFile(path.join(cwd, 'package.json'), '{}');
+			selectResolves(dialect);
 
+			const result = await ensureBackendConfig(
+				createMockContext(cwd) as never,
+				prompts
+			);
+
+			expect(result?.path).toBe(path.join(cwd, CONFIG_FILENAME));
+			expect(result?.dependencies).toEqual([`${driver}@4.0.0`, 'effect@4.0.0']);
+			expect(await readGenerated(cwd)).toContain(`dialect: '${dialect}'`);
+		}
+	);
+
+	it('preserves an existing Effect dependency at the install root', async () => {
+		const projectRoot = await makeTmpDir('c15t-existing-effect');
+		const cwd = path.join(projectRoot, 'server');
+		await fs.mkdir(cwd);
+		await fs.writeFile(
+			path.join(projectRoot, 'package.json'),
+			JSON.stringify({ dependencies: { effect: '^4.2.1' } })
+		);
+		selectResolves('postgres');
 		const result = await ensureBackendConfig(
-			createMockContext(cwd) as never,
+			{ ...createMockContext(cwd), projectRoot } as never,
 			prompts
 		);
-
-		expect(result?.path).toBe(path.join(cwd, CONFIG_FILENAME));
-		// Drivers are optional peers, so the chosen engine decides which one is
-		// installed.
 		expect(result?.dependencies).toEqual(['@effect/sql-pg@4.0.0']);
-		expect(await readGenerated(cwd)).toContain("dialect: 'postgres'");
 	});
 
 	it('installs the matching driver for sqlite', async () => {

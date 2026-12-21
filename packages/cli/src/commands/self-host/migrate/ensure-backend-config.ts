@@ -20,6 +20,7 @@ import * as p from '@clack/prompts';
 import { satisfies, valid, validRange } from 'semver';
 import { z } from 'zod';
 
+import { dependenciesOf, readPackageJson } from '~/commands/codemods/manifest';
 import type { CliDatabaseOption } from '~/commands/self-host/migrate/resolve-d1';
 import type { CliContext } from '~/context/types';
 import { CliError } from '~/core/errors';
@@ -71,6 +72,7 @@ const DRIVERS = {
 } as const;
 
 const backendManifest = z.object({
+	dependencies: z.object({ effect: z.string().optional() }).optional(),
 	peerDependencies: z.record(z.string(), z.string()),
 });
 const driverManifest = z.object({ version: z.string() });
@@ -85,7 +87,24 @@ const resolveDriver = (dialect: keyof typeof DRIVERS, cliUrl: string) => {
 	const driver = DRIVERS[dialect];
 	const peer = manifest.data?.peerDependencies[driver];
 	const required = peer && validRange(peer) ? peer : undefined;
-	return { driver, require, required };
+	const effect = manifest.data?.dependencies?.effect;
+	const effectVersion = effect && valid(effect);
+	return { driver, effectVersion, require, required };
+};
+
+const driverDependencies = async (dialect: Dialect, projectRoot: string) => {
+	const { driver, effectVersion, required } = resolveDriver(
+		dialect,
+		import.meta.url
+	);
+	const packages = [required ? `${driver}@${required}` : driver];
+	if (dialect !== 'sqlite' && effectVersion) {
+		const declared = dependenciesOf(await readPackageJson(projectRoot));
+		if (!Object.hasOwn(declared, 'effect')) {
+			packages.push(`effect@${effectVersion}`);
+		}
+	}
+	return packages;
 };
 
 /** Check only the driver the backend will load. Custom layers own their clients. */
@@ -101,7 +120,10 @@ export const checkDatabaseDriver = (
 	) {
 		return;
 	}
-	const { driver, require, required } = resolveDriver(database.dialect, cliUrl);
+	const { driver, effectVersion, require, required } = resolveDriver(
+		database.dialect,
+		cliUrl
+	);
 	let manifestPath: string;
 	let installed: string | undefined;
 	try {
@@ -138,8 +160,11 @@ export const checkDatabaseDriver = (
 		return;
 	}
 	if (separate) {
+		const target = effectVersion
+			? `effect@${effectVersion}`
+			: 'the same version of effect';
 		throw new CliError('MIGRATION_DRIVER_INCOMPATIBLE', {
-			details: `${driver} and @c15t/backend load separate copies of effect. Align their versions and deduplicate effect, then rerun the migration plan.`,
+			details: `${driver} and @c15t/backend load separate copies of effect. Make sure your app supports ${target}, then pin it in the backend project and deduplicate effect. Rerun the migration plan.`,
 		});
 	}
 };
@@ -263,9 +288,8 @@ export const ensureBackendConfig = async function ensureBackendConfig(
 			'Environment'
 		);
 
-		const { driver, required } = resolveDriver(dialect, import.meta.url);
 		return {
-			dependencies: [required ? `${driver}@${required}` : driver],
+			dependencies: await driverDependencies(dialect, context.projectRoot),
 			path: targetPath,
 		};
 	} catch (err) {

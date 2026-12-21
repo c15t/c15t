@@ -21,8 +21,18 @@ timestamp conversion to recover from a failed migration.
 | Cloudflare D1 | `{ dialect: 'd1', db }` | `@effect/sql-d1` |
 
 Pin the driver to the version in `@c15t/backend`'s `peerDependencies`.
-For PostgreSQL with a `4.0.0` peer, run `npm install --save-exact @effect/sql-pg@4.0.0`
-or `bun add --exact @effect/sql-pg@4.0.0`.
+For PostgreSQL and MySQL, the driver and backend must also load the same
+copy of `effect` to read the database URL. In a new project, run the command
+for your database:
+
+- PostgreSQL: `npm install --save-exact @effect/sql-pg@4.0.0 effect@4.0.0`
+- MySQL: `npm install --save-exact @effect/sql-mysql2@4.0.0 effect@4.0.0`
+
+With Bun, use `bun add --exact` with the same packages. If your app already
+uses Effect, check that it supports the version in `@c15t/backend`'s
+`dependencies` before changing it. When `c15t self-host migrate` creates a
+PostgreSQL or MySQL config, it pins Effect unless your project already
+declares it.
 
 Configure v3 with `database`. For a v2 ORM adapter, [follow the upgrade steps](#upgrade-a-v2-backend).
 Applications already using Effect can supply a compatible SQL client layer.
@@ -32,8 +42,12 @@ Applications already using Effect can supply a compatible SQL client layer.
 If the CLI reports `MIGRATION_DRIVER_INCOMPATIBLE`, install the exact driver
 version it lists. If the versions match, PostgreSQL or MySQL may load a
 separate copy of `effect` and fail to read the backend's database URL.
-Older CLIs report `Unable to get redacted value`. Deduplicate `effect` and
-rerun [the migration plan](#apply-and-verify-migrations).
+Older CLIs report `Unable to get redacted value`. Run `npm ls effect` to
+check both packages. If they use different versions, pin the backend's
+version in your project first. For example, run
+`npm install --save-exact effect@4.0.0` for a backend that requires `4.0.0`.
+Run `npm dedupe` if duplicates remain, then rerun
+[the migration plan](#apply-and-verify-migrations).
 
 ## Keep credentials on the server
 
