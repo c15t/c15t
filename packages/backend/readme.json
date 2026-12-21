@@ -18,7 +18,14 @@
 		"",
 		"```bash\npnpm add @c15t/backend\npnpm add --save-exact @effect/sql-sqlite-node@4.0.0\npnpm add -D @c15t/cli\n```",
 		"",
-		"This example uses SQLite. Install the driver version listed in your backend's peer dependencies. Keep `@c15t/cli` in the same project so the migration command can find the driver."
+		"This example uses SQLite. Keep `@c15t/cli` in the same project so the migration command can find the driver.",
+		"",
+		"For PostgreSQL or MySQL, replace the SQLite driver command with one of the following. The driver and backend must load the same copy of `effect` to read the database URL.",
+		"",
+		"- PostgreSQL: `pnpm add --save-exact @effect/sql-pg@4.0.0 effect@4.0.0`",
+		"- MySQL: `pnpm add --save-exact @effect/sql-mysql2@4.0.0 effect@4.0.0`",
+		"",
+		"If your app already uses Effect, [check version compatibility](https://c15t.com/docs/self-host/guides/database-setup#incompatible-database-driver) before changing it."
 	],
 	"usage": [
 		"Create `c15t-backend.config.ts` with your database, trusted origins, and policy rules",
