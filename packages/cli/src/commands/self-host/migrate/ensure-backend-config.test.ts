@@ -18,24 +18,32 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createCliContext } from '~/context/creator';
+import type { CliContext } from '~/context/types';
+import { createCliLogger } from '~/utils/logger';
+
 import {
 	buildConfig,
 	checkDatabaseDriver,
 	CONFIG_FILENAME,
 	ensureBackendConfig,
 } from './ensure-backend-config';
-import type { Dialect } from './ensure-backend-config';
 
 const prompts = {
-	isCancel: (value: unknown) => value === Symbol.for('CANCEL'),
+	isCancel: (value: unknown) => typeof value === 'symbol',
 	select: vi.fn(),
 };
 
-const createMockContext = (cwd: string) => ({
-	cwd,
-	error: { handleCancel: vi.fn(() => null) },
-	logger: { debug: vi.fn(), note: vi.fn(), success: vi.fn() },
-	projectRoot: cwd,
+const createTestContext = async (
+	cwd: string,
+	projectRoot = cwd
+): Promise<CliContext> => ({
+	...(await createCliContext([], cwd, [], {
+		interactive: true,
+		logger: createCliLogger('error', { write: vi.fn() }),
+		telemetry: false,
+	})),
+	projectRoot,
 });
 
 const makeTmpDir = (prefix: string) =>
@@ -61,7 +69,7 @@ describe('buildConfig', () => {
 		['mysql', 'url', 'DATABASE_URL'],
 		['sqlite', 'filename', 'DATABASE_PATH'],
 	] as const)('generates %s config', (dialect, field, envVar) => {
-		const content = buildConfig(dialect as Dialect);
+		const content = buildConfig(dialect);
 
 		expect(content).toContain(`dialect: '${dialect}'`);
 		expect(content).toContain(`${field}: process.env.${envVar}`);
@@ -234,7 +242,7 @@ describe('ensureBackendConfig', () => {
 			selectResolves(dialect);
 
 			const result = await ensureBackendConfig(
-				createMockContext(cwd) as never,
+				await createTestContext(cwd),
 				prompts
 			);
 
@@ -254,7 +262,7 @@ describe('ensureBackendConfig', () => {
 		);
 		selectResolves('postgres');
 		const result = await ensureBackendConfig(
-			{ ...createMockContext(cwd), projectRoot } as never,
+			await createTestContext(cwd, projectRoot),
 			prompts
 		);
 		expect(result?.dependencies).toEqual(['@effect/sql-pg@4.0.0']);
@@ -265,7 +273,7 @@ describe('ensureBackendConfig', () => {
 		selectResolves('sqlite');
 
 		const result = await ensureBackendConfig(
-			createMockContext(cwd) as never,
+			await createTestContext(cwd),
 			prompts
 		);
 
@@ -278,7 +286,7 @@ describe('ensureBackendConfig', () => {
 		await fs.writeFile(path.join(cwd, CONFIG_FILENAME), existing, 'utf8');
 
 		const result = await ensureBackendConfig(
-			createMockContext(cwd) as never,
+			await createTestContext(cwd),
 			prompts
 		);
 
@@ -292,12 +300,11 @@ describe('ensureBackendConfig', () => {
 	it('writes nothing when cancelled', async () => {
 		const cwd = await makeTmpDir('c15t-cancel');
 		selectResolves(Symbol.for('CANCEL'));
-		const context = createMockContext(cwd);
+		const context = await createTestContext(cwd);
 
-		const result = await ensureBackendConfig(context as never, prompts);
-
-		expect(result).toBeNull();
-		expect(context.error.handleCancel).toHaveBeenCalled();
+		await expect(ensureBackendConfig(context, prompts)).rejects.toMatchObject({
+			code: 'CANCELLED',
+		});
 		await expect(readGenerated(cwd)).rejects.toThrow();
 	});
 	it('respects an explicit config path', async () => {
@@ -305,10 +312,8 @@ describe('ensureBackendConfig', () => {
 		try {
 			const target = path.join(cwd, 'custom.ts');
 			await fs.writeFile(target, 'export default {};');
-			const context = {
-				...createMockContext(cwd),
-				flags: { config: 'custom.ts', plan: true },
-			} as unknown as Parameters<typeof ensureBackendConfig>[0];
+			const context = await createTestContext(cwd);
+			context.flags = { config: 'custom.ts', plan: true };
 			expect(await ensureBackendConfig(context, prompts)).toEqual({
 				dependencies: [],
 				path: target,
@@ -321,10 +326,8 @@ describe('ensureBackendConfig', () => {
 	it('does not create configuration during a migration plan', async () => {
 		const cwd = await makeTmpDir('c15t-plan-config');
 		try {
-			const context = {
-				...createMockContext(cwd),
-				flags: { plan: true },
-			} as unknown as Parameters<typeof ensureBackendConfig>[0];
+			const context = await createTestContext(cwd);
+			context.flags = { plan: true };
 			await expect(ensureBackendConfig(context, prompts)).rejects.toThrow();
 			expect(await fs.readdir(cwd)).toEqual([]);
 			expect(prompts.select).not.toHaveBeenCalled();

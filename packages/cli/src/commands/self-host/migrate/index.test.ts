@@ -117,6 +117,10 @@ describe('migrate command', () => {
 
 	it('installs the exact driver and Effect before loading the config', async () => {
 		const packages = ['@effect/sql-pg@4.0.0', 'effect@4.0.0'];
+		const installed = vi.fn<() => void>();
+		dependencies.installDependencies.mockImplementationOnce(() =>
+			Promise.resolve().then(installed)
+		);
 		await migrate(createMockContext(), {
 			...dependencies,
 			ensureBackendConfig: () =>
@@ -128,9 +132,7 @@ describe('migrate command', () => {
 		expect(dependencies.installDependencies).toHaveBeenCalledWith(
 			expect.objectContaining({ dependenciesToAdd: packages, saveExact: true })
 		);
-		expect(dependencies.installDependencies).toHaveBeenCalledBefore(
-			dependencies.readDatabaseConfig
-		);
+		expect(installed).toHaveBeenCalledBefore(dependencies.readDatabaseConfig);
 	});
 
 	it('plans before applying', async () => {
