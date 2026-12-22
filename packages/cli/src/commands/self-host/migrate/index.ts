@@ -18,7 +18,7 @@
  * production database, and adopting a 1.x schema is not a small change.
  */
 
-import { createMigrator } from '@c15t/backend';
+import type { DatabaseOption, Migrator } from '@c15t/backend';
 
 import { installDependencies } from '~/commands/generate/options/utils/dependencies';
 import {
@@ -39,7 +39,7 @@ import { TelemetryEventName } from '~/utils/telemetry';
 interface MigrateDependencies {
 	checkDatabaseDriver: typeof checkDatabaseDriver;
 	confirmApply: typeof confirmApply;
-	createMigrator: typeof createMigrator;
+	createMigrator: (database: DatabaseOption) => Promise<Migrator>;
 	describePlan: typeof describePlan;
 	ensureBackendConfig: typeof ensureBackendConfig;
 	installDependencies: typeof installDependencies;
@@ -51,7 +51,10 @@ interface MigrateDependencies {
 const defaultMigrateDependencies: MigrateDependencies = {
 	checkDatabaseDriver,
 	confirmApply,
-	createMigrator,
+	createMigrator: async (database) => {
+		const { createMigrator } = await import('@c15t/backend');
+		return createMigrator(database);
+	},
 	describePlan,
 	ensureBackendConfig,
 	installDependencies,
@@ -111,12 +114,12 @@ export const migrate = async function migrate(
 		database,
 		configResult.path
 	);
-	let migrator: ReturnType<typeof createMigrator> | undefined;
+	let migrator: Migrator | undefined;
 
 	try {
 		// Disposed at the end: it owns the connection pool, and a CLI process
 		// holding one open does not exit.
-		migrator = dependencies.createMigrator(resolved.database);
+		migrator = await dependencies.createMigrator(resolved.database);
 		const planned = await migrator.plan();
 
 		if (planned.blocked !== undefined) {

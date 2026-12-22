@@ -25,7 +25,7 @@ const confirmApply = vi.fn();
 const dependencies = {
 	checkDatabaseDriver: vi.fn(),
 	confirmApply,
-	createMigrator: vi.fn(() => ({ apply, dispose, plan })),
+	createMigrator: vi.fn(() => Promise.resolve({ apply, dispose, plan })),
 	describePlan: vi.fn(),
 	ensureBackendConfig: vi.fn(() =>
 		Promise.resolve({
@@ -115,19 +115,24 @@ describe('migrate command', () => {
 		expect(dependencies.createMigrator).not.toHaveBeenCalled();
 	});
 
-	it('saves the exact driver version when creating a config', async () => {
-		const driver = '@effect/sql-pg@4.0.0';
+	it('installs the exact driver and Effect before loading the config', async () => {
+		const packages = ['@effect/sql-pg@4.0.0', 'effect@4.0.0'];
+		const installed = vi.fn<() => void>();
+		dependencies.installDependencies.mockImplementationOnce(() =>
+			Promise.resolve().then(installed)
+		);
 		await migrate(createMockContext(), {
 			...dependencies,
 			ensureBackendConfig: () =>
 				Promise.resolve({
-					dependencies: [driver],
+					dependencies: packages,
 					path: '/abs/c15t-backend.config.ts',
 				}),
 		});
 		expect(dependencies.installDependencies).toHaveBeenCalledWith(
-			expect.objectContaining({ dependenciesToAdd: [driver], saveExact: true })
+			expect.objectContaining({ dependenciesToAdd: packages, saveExact: true })
 		);
+		expect(installed).toHaveBeenCalledBefore(dependencies.readDatabaseConfig);
 	});
 
 	it('plans before applying', async () => {
