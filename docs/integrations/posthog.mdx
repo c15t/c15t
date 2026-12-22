@@ -1,28 +1,22 @@
 ---
 title: PostHog
-description: Load PostHog before or after measurement consent with the c15t posthog helper, choose its cookieless behavior, turn off PostHog modules you do not use, and sync consent with an SDK you already initialize.
+description: Make PostHog wait for measurement consent with c15t and stop cookieless capture when a visitor withdraws consent.
 seoTitle: PostHog analytics consent integration for c15t
-seoDescription: Load PostHog analytics only after measurement consent. Set up the c15t helper with your project API key, configure autocapture and verify recording.
+seoDescription: Make PostHog wait for measurement consent with c15t, disable cookieless capture after opt-out and verify when the browser requests array.js.
 icon: posthog
 group: integrations
 ---
 
-By default, the c15t `posthog` helper loads PostHog's `array.js` on every page,
-before the visitor chooses. While `measurement` has no consent, the helper calls
-`opt_out_capturing()`. This is also true before the visitor chooses. While
-`measurement` has consent, the helper calls `opt_in_capturing()`. The default
-`cookieless_mode: 'on_reject'` changes PostHog to cookieless capture after an
-opt-out. To wait for consent before the load, set `loadMode: 'after-consent'`.
-
-<Signpost href="https://inth.com/integrations/posthog" label="Setup guide">
-  This page is the code reference for `posthog`. To set up the cookie banner for PostHog, use the Inth guide.
-</Signpost>
+To make PostHog wait for measurement consent, use an opt-in policy and add
+`posthog({ id: 'phc_YOUR_PROJECT_TOKEN', loadMode: 'after-consent' })`
+to your c15t scripts. By default, c15t loads PostHog immediately and calls
+`opt_out_capturing()` while measurement is denied. With the default
+`cookieless_mode: 'on_reject'`, PostHog can still capture events without cookies.
 
 ## Configure PostHog
 
-Use the project token that starts with `phc_`, and the region of your PostHog
-project. This example waits for measurement permission before requesting the
-SDK, and turns off cookieless capture after a refusal.
+Use your `phc_` project token and set `region` to `'eu'` or `'us'`. This example
+also stops cookieless capture when a visitor withdraws consent.
 
 <CommandTabs command="@c15t/integrations" mode="install" />
 
@@ -70,6 +64,10 @@ framework plugin or array snippet that also does, or follow
 | `'after-consent'` | Only while measurement is allowed | Calls `opt_in_capturing` at load and `opt_out_capturing` on revocation |
 | `'disabled'` | Never | None. The helper returns an empty callback-only script |
 
+Under an [opt-out policy](/docs/concepts/policies), c15t can allow measurement
+before the visitor chooses, so even `'after-consent'` can load PostHog on the
+first page.
+
 With `'after-consent'`, a refusal can arrive while `array.js` is still
 downloading. The download keeps going after c15t removes the script, so c15t
 also clears PostHog's queued init. When `array.js` runs, it starts nothing, sends
@@ -78,13 +76,8 @@ no events and writes no cookies. If the visitor allows measurement again before
 run, PostHog starts on the next page load. With the default
 `reloadOnConsentRevoked`, the page reloads after the refusal anyway.
 
-`posthog` uses the `measurement` category. With the default
-`cookieless_mode: 'on_reject'`, PostHog keeps capturing without cookies after a
-refusal. That mode needs cookieless server hashing turned on in your PostHog
-project; see
-[PostHog's cookieless guide](https://posthog.com/tutorials/cookieless-tracking).
-Set `cookieless_mode: 'never'`, as in the example, if a refusal must stop
-capture.
+See [PostHog's cookieless guide](https://posthog.com/tutorials/cookieless-tracking)
+for the project settings that enable cookieless capture.
 
 ## Turn off features you do not use
 
@@ -244,3 +237,18 @@ and none of the modules you turned off, such as `surveys.js` or
 `dead-clicks-autocapture.js`.
 
 <include src="../shared/integrations/vendor-revocation-and-verify.mdx" />
+
+## Frequently asked questions
+
+### Does PostHog need cookie consent?
+
+That depends on your use of PostHog and the rules that apply to your site.
+If you require consent before any PostHog request, use an opt-in policy and
+`loadMode: 'after-consent'`. The helper waits for `measurement` before it
+requests `array.js`.
+
+### Why does PostHog still capture events after opt-out?
+
+The helper defaults to `cookieless_mode: 'on_reject'`. If your PostHog project
+has cookieless server hashing enabled, capture can continue without cookies.
+Set `initOptions: { cookieless_mode: 'never' }` to stop capture on opt-out.

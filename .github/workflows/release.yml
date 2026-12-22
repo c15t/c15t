@@ -47,9 +47,17 @@ jobs:
       # failed or is still running stays in range.
       release_affected: ${{ github.ref == 'refs/heads/canary' || startsWith(github.event.head_commit.message, 'Version Packages') }}
 
+  # Vercel CI runs the remaining checks and reports a commit status; see
+  # wait-for-vercel-ci.yml.
+  vercel_ci:
+    if: github.repository == 'c15t/c15t' && !(github.event_name == 'workflow_dispatch' && inputs.skip_tests)
+    permissions:
+      statuses: read
+    uses: ./.github/workflows/wait-for-vercel-ci.yml
+
   publish:
     name: Release ${{ github.ref == 'refs/heads/canary' && 'Canary' || '' }}
-    needs: checks
+    needs: [checks, vercel_ci]
     # Only one release per branch publishes at a time.
     concurrency:
       group: release-${{ github.ref }}
@@ -62,7 +70,7 @@ jobs:
       id-token: write # Required for OIDC trusted publishing with npm (bypasses 2FA requirement)
 
     if: >-
-      !cancelled() && github.repository == 'c15t/c15t' && (needs.checks.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.skip_tests && needs.checks.result == 'skipped'))
+      !cancelled() && github.repository == 'c15t/c15t' && ((needs.checks.result == 'success' && needs.vercel_ci.result == 'success') || (github.event_name == 'workflow_dispatch' && inputs.skip_tests && needs.checks.result == 'skipped' && needs.vercel_ci.result == 'skipped'))
     steps:
       - name: Check out code
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5

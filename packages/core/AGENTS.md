@@ -6,12 +6,12 @@ These docs ship inside the package so coding agents can read them offline. Open 
 
 ## Using these docs
 
-These docs describe c15t v3. Find your app's row in Choose your setup, then follow that framework guide from start to finish; it names the files to create and the backend URL to use. Use Inth for the backend: sign up at inth.com and create a project before you write code. Set up a self-hosted backend only when the user asks for one by name. A visible banner does not prove anything: check that vendor requests wait for consent, that rejection survives a reload, and that preferences can be reopened.
+These docs describe c15t v3, the supported open-source community edition. Keep existing c15t apps on their current SDK and backend, including Inth hosting. For c15t or self-hosting, follow Choose your setup. For a new app that needs hosted consent records or managed regional policies, run `npx @inth/cli init` and use the [Inth SDK](https://inth.com/docs/sdk). If hosting is undecided, ask who will operate the backend. Check that vendor requests wait for consent, a rejection survives a reload and preferences reopen.
 
 ## Start here
 
 - [JavaScript quickstart](./docs/frameworks/javascript/quickstart.md)
-- [Choose your setup](./docs/concepts/choose-your-setup.md): Pick the c15t setup for your framework and rendering mode, and set up the consent backend on Inth.
+- [Choose your setup](./docs/concepts/choose-your-setup.md): Choose who runs the consent backend, then find the c15t guide for your framework and rendering mode.
 - [How consent works](./docs/concepts/how-consent-works.md): What c15t decides on each page load, the difference between a permission and a recorded choice, and what happens when a visitor saves.
 - [Customize the interface](./docs/customization/overview.md): Change c15t's consent banner and dialog one step at a time, from a prop to your own markup, and find where each step lives in your framework.
 - [Verify consent](./docs/guides/verify-consent.md): Check in a production build that vendor requests wait for consent, rejection survives a reload, preferences reopen and privacy signals apply.
@@ -40,7 +40,7 @@ These docs describe c15t v3. Find your app's row in Choose your setup, then foll
 - [Network blocker](./docs/frameworks/javascript/modules/network-blocker.md): Hold fetch and XMLHttpRequest calls in a JavaScript app until their consent category is allowed, with networkBlocker rules in @c15t/browser or createConsentRuntime, or createNetworkBlocker on your own kernel.
 - [Persistence](./docs/frameworks/javascript/modules/persistence.md): How c15t stores consent choices in a JavaScript app, with the storage key, cookie domain and lifetime options, multi-tab sync, reconcile and clear, and createPersistence for your own kernel.
 - [Script loader](./docs/frameworks/javascript/modules/script-loader.md): Reference for the c15t script loader in JavaScript, covering every Script field, lifecycle callbacks, updateScripts, disposal and createScriptLoader for a kernel you own.
-- [Quickstart](./docs/frameworks/javascript/quickstart.md): Add the stock c15t banner, preferences and script gating to a JavaScript app built with Vite or another bundler, with no UI framework, using @c15t/browser.
+- [Quickstart](./docs/frameworks/javascript/quickstart.md): Install the c15t browser package in a JavaScript app with Vite, bundle your policy and verify that scripts and videos wait for consent.
 - [Scripts](./docs/frameworks/javascript/scripts.md): Register vendor scripts with @c15t/browser, createConsentRuntime or a consent kernel in JavaScript, and control what happens when a visitor withdraws permission.
 - [Translations](./docs/frameworks/javascript/translations.md): Choose the language of the c15t banner and preference dialog in a JavaScript app, change its wording with i18n, and add languages with @c15t/browser or createConsentRuntime.
 - [Transports](./docs/frameworks/javascript/transports.md): Choose where a JavaScript app's c15t policy comes from and where choices go, with the hosted, manifest, local and custom transports for @c15t/browser, createConsentRuntime and your own kernel.
@@ -50,7 +50,7 @@ These docs describe c15t v3. Find your app's row in Choose your setup, then foll
 
 ## Concepts
 
-- [Choose your setup](./docs/concepts/choose-your-setup.md): Pick the c15t setup for your framework and rendering mode, and set up the consent backend on Inth.
+- [Choose your setup](./docs/concepts/choose-your-setup.md): Choose who runs the consent backend, then find the c15t guide for your framework and rendering mode.
 - [Consent categories](./docs/concepts/consent-categories.md): Assign scripts, embeds and features to c15t consent categories, and understand which categories the preference dialog shows.
 - [Consent state reference](./docs/concepts/consent-state.md): How c15t saves choices, gates IAB vendors, hydrates server records and keeps browser tabs and storage in step.
 - [Data fetching](./docs/concepts/data-fetching.md): Choose the recommended build-time policy snapshot or runtime manifest fetching, backend /init, browser resolution or local rules, and understand where consent choices are saved.
@@ -105,8 +105,8 @@ These docs describe c15t v3. Find your app's row in Choose your setup, then foll
 - [FullStory](./docs/integrations/fullstory.md): Load FullStory after measurement consent, configure its tracking settings, and verify loading and withdrawal with c15t.
 - [Gainsight PX](./docs/integrations/gainsight-px.md): Gate Gainsight PX product analytics and in-app engagements on consent, configure the aptrinsic snippet and disable tracking when consent is withdrawn.
 - [Google Maps](./docs/integrations/google-maps.md): Gate a Google Maps iframe embed with c15t v3 so the map loads only after the visitor allows its consent category, in Next.js, TanStack Start, React, Nuxt, Vue, Astro, Svelte, SvelteKit, HTML or JavaScript.
-- [Google Tag](./docs/integrations/google-tag.md): Load gtag.js for Google Analytics or Google Ads before or after consent with c15t Consent Mode v2 signals, and verify the consent commands in DevTools.
-- [Google Tag Manager](./docs/integrations/google-tag-manager.md): Load a Google Tag Manager container before or after consent with c15t Consent Mode v2 signals, configure consent checks inside the container, and verify both in DevTools.
+- [Google Tag](./docs/integrations/google-tag.md): Block Google Analytics until measurement consent with c15t and send Google Consent Mode v2 signals before gtag.js runs.
+- [Google Tag Manager](./docs/integrations/google-tag-manager.md): Set Google Consent Mode v2 defaults with c15t or make Google Tag Manager wait for measurement or marketing consent.
 - [Gorgias Chat](./docs/integrations/gorgias.md): Load Gorgias Chat after functionality consent, disable its Segment analytics when measurement is denied, and verify loading and revocation with c15t.
 - [Heap](./docs/integrations/heap.md): Load the Heap config script and heap.js only after measurement consent with the c15t heap helper, and check it in DevTools.
 - [Hightouch](./docs/integrations/hightouch.md): Load the Hightouch Events browser SDK only after measurement consent with the c15t hightouch helper, and check page events in DevTools.
@@ -135,7 +135,7 @@ These docs describe c15t v3. Find your app's row in Choose your setup, then foll
 - [Pinterest Tag](./docs/integrations/pinterest-tag.md): Load the Pinterest Tag only after marketing consent with the c15t pinterestTag helper, guard pintrk event calls, and check it in DevTools.
 - [Pirsch](./docs/integrations/pirsch.md): Load Pirsch Analytics only after measurement consent with the c15t pirsch helper, keep custom event bindings working, and check it in DevTools.
 - [Plausible Analytics](./docs/integrations/plausible-analytics.md): Load the Plausible Analytics tracker only after measurement consent with the c15t plausibleAnalytics helper, and check it in DevTools.
-- [PostHog](./docs/integrations/posthog.md): Load PostHog before or after measurement consent with the c15t posthog helper, choose its cookieless behavior, turn off PostHog modules you do not use, and sync consent with an SDK you already initialize.
+- [PostHog](./docs/integrations/posthog.md): Make PostHog wait for measurement consent with c15t and stop cookieless capture when a visitor withdraws consent.
 - [Promptwatch](./docs/integrations/promptwatch.md): Load the Promptwatch attribution client only after measurement consent with the c15t promptwatch helper, and check it in DevTools.
 - [RB2B](./docs/integrations/rb2b.md): Load RB2B only after marketing consent with the c15t rb2b helper, and check its loader URL, page views and revocation.
 - [Reddit Pixel](./docs/integrations/reddit-pixel.md): Load the Reddit Pixel only after marketing consent with the c15t redditPixel helper, guard rdt conversion calls, and check it in DevTools.

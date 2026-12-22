@@ -31,6 +31,7 @@ import {
 	extractConsentRequestInputs,
 	getIpAddress,
 	INIT_PARAM_HEADERS,
+	matchesIfNoneMatch,
 	parsePolicyContractHeader,
 	POLICY_CONTRACT_HEADER,
 	POLICY_CONTRACT_VERSION,
@@ -822,7 +823,7 @@ export const createConsentRouteHandler = function createConsentRouteHandler(
 		// Downstream caches count the remaining lifetime, not a fresh TTL.
 		headers.set('age', String(getManifestAge(cached)));
 		const { etag } = cached.headers;
-		if (etag && request.headers.get('if-none-match') === etag) {
+		if (matchesIfNoneMatch(request.headers.get('if-none-match'), etag)) {
 			return new Response(null, { headers, status: 304 });
 		}
 		return new Response(JSON.stringify(cached.manifest), { headers });

@@ -202,7 +202,7 @@ describe('invalid policy configuration', () => {
 });
 
 describe('manifest cache headers', () => {
-	it('sends the cache policy as Cache-Control and CDN-Cache-Control on 200 and 304', async () => {
+	it.each(['', 'W/'])('keeps cache headers for %s"tag"', async (prefix) => {
 		const harness = await createHttpHarness(engine, {
 			manifest: { appName: 'Cache', policyRules: RULES },
 		});
@@ -217,11 +217,12 @@ describe('manifest cache headers', () => {
 			// CDN-Cache-Control keeps them visible to servers reading through it.
 			assert.strictEqual(fresh.headers.get('CDN-Cache-Control'), cacheControl);
 
-			const etag = fresh.headers.get('ETag') as string;
+			const etag = fresh.headers.get('ETag');
 			const revalidated = await harness.app.request('/manifest', {
-				headers: { 'If-None-Match': etag },
+				headers: { 'If-None-Match': `${prefix}${etag}` },
 			});
 			assert.strictEqual(revalidated.status, 304);
+			assert.isNull(revalidated.body);
 			assert.strictEqual(
 				revalidated.headers.get('Cache-Control'),
 				cacheControl

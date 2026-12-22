@@ -18,22 +18,32 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createCliContext } from '~/context/creator';
+import type { CliContext } from '~/context/types';
+import { createCliLogger } from '~/utils/logger';
+
 import {
 	buildConfig,
+	checkDatabaseDriver,
 	CONFIG_FILENAME,
 	ensureBackendConfig,
 } from './ensure-backend-config';
-import type { Dialect } from './ensure-backend-config';
 
 const prompts = {
-	isCancel: (value: unknown) => value === Symbol.for('CANCEL'),
+	isCancel: (value: unknown) => typeof value === 'symbol',
 	select: vi.fn(),
 };
 
-const createMockContext = (cwd: string) => ({
-	cwd,
-	error: { handleCancel: vi.fn(() => null) },
-	logger: { debug: vi.fn(), note: vi.fn(), success: vi.fn() },
+const createTestContext = async (
+	cwd: string,
+	projectRoot = cwd
+): Promise<CliContext> => ({
+	...(await createCliContext([], cwd, [], {
+		interactive: true,
+		logger: createCliLogger('error', { write: vi.fn() }),
+		telemetry: false,
+	})),
+	projectRoot,
 });
 
 const makeTmpDir = (prefix: string) =>
@@ -59,7 +69,7 @@ describe('buildConfig', () => {
 		['mysql', 'url', 'DATABASE_URL'],
 		['sqlite', 'filename', 'DATABASE_PATH'],
 	] as const)('generates %s config', (dialect, field, envVar) => {
-		const content = buildConfig(dialect as Dialect);
+		const content = buildConfig(dialect);
 
 		expect(content).toContain(`dialect: '${dialect}'`);
 		expect(content).toContain(`${field}: process.env.${envVar}`);
@@ -74,21 +84,188 @@ describe('buildConfig', () => {
 	});
 });
 
-describe('ensureBackendConfig', () => {
-	it('writes a config for the chosen engine', async () => {
-		const cwd = await makeTmpDir('c15t-pg');
-		selectResolves('postgres');
+describe('checkDatabaseDriver', () => {
+	const database = {
+		dialect: 'postgres',
+		url: 'postgres://localhost/test',
+	} as const;
+	let cwd: string;
+	let cli: string;
+	let backend: string;
 
+	const writeDriver = async (
+		root: string,
+		name: string,
+		version: string | null
+	) => {
+		const directory = path.join(root, 'node_modules/@effect', name);
+		await fs.mkdir(directory, { recursive: true });
+		await fs.writeFile(
+			path.join(directory, 'package.json'),
+			JSON.stringify({ version })
+		);
+	};
+
+	beforeEach(async () => {
+		cwd = await makeTmpDir('c15t-driver');
+		cli = path.join(cwd, 'cli.mjs');
+		backend = path.join(cwd, 'node_modules/@c15t/backend');
+		await fs.mkdir(path.join(backend, 'dist'), { recursive: true });
+		await fs.writeFile(
+			path.join(backend, 'package.json'),
+			JSON.stringify({
+				dependencies: { effect: '4.0.0' },
+				exports: './dist/index.js',
+				peerDependencies: {
+					'@effect/sql-d1': '4.0.0',
+					'@effect/sql-mysql2': '4.0.0',
+					'@effect/sql-pg': '4.0.0',
+				},
+			})
+		);
+		await fs.writeFile(path.join(backend, 'dist/index.js'), '');
+	});
+
+	afterEach(async () => {
+		await fs.rm(cwd, { force: true, recursive: true });
+	});
+
+	it('reports the driver resolved by the backend even if the root has the right version', async () => {
+		await writeDriver(cwd, 'sql-pg', '4.0.0');
+		await writeDriver(backend, 'sql-pg', '4.1.7');
+		expect(() => checkDatabaseDriver(database, cli)).toThrow(
+			expect.objectContaining({
+				code: 'MIGRATION_DRIVER_INCOMPATIBLE',
+				context: {
+					details:
+						'Found @effect/sql-pg@4.1.7. Install @effect/sql-pg@4.0.0 to match @c15t/backend.',
+				},
+			})
+		);
+	});
+
+	const addEffect = async (root: string) => {
+		const dir = path.join(root, 'node_modules/effect');
+		await fs.mkdir(dir, { recursive: true });
+		await fs.writeFile(
+			path.join(dir, 'package.json'),
+			JSON.stringify({
+				exports: { './Redacted': './Redacted.js' },
+				version: '4.0.0',
+			})
+		);
+		await fs.writeFile(path.join(dir, 'Redacted.js'), '');
+	};
+
+	it('accepts the pinned driver with shared Effect and ignores unused drivers', async () => {
+		await addEffect(cwd);
+		await writeDriver(cwd, 'sql-pg', '4.0.0');
+		await writeDriver(cwd, 'sql-mysql2', '4.1.7');
+		expect(() => checkDatabaseDriver(database, cli)).not.toThrow();
+		expect(() =>
+			checkDatabaseDriver(
+				{ dialect: 'mysql', url: 'mysql://localhost/test' },
+				cli
+			)
+		).toThrow('Incompatible database driver');
+	});
+
+	it('detects separate Effect copies even when both versions match', async () => {
+		await writeDriver(cwd, 'sql-pg', '4.0.0');
+		const driver = path.join(cwd, 'node_modules/@effect/sql-pg');
+		await addEffect(cwd);
+		await addEffect(driver);
+		expect(() => checkDatabaseDriver(database, cli)).toThrow(
+			expect.objectContaining({
+				code: 'MIGRATION_DRIVER_INCOMPATIBLE',
+				context: {
+					details: expect.stringMatching(
+						/@effect\/sql-pg and @c15t\/backend load separate copies of effect.*effect@4\.0\.0/u
+					),
+				},
+			})
+		);
+	});
+
+	const d1 = { binding: 'DB', dialect: 'd1' } as const;
+
+	it('reports an incompatible D1 driver for a Wrangler binding', async () => {
+		await writeDriver(cwd, 'sql-d1', '4.1.7');
+		expect(() => checkDatabaseDriver(d1, cli)).toThrow(
+			expect.objectContaining({
+				code: 'MIGRATION_DRIVER_INCOMPATIBLE',
+				context: {
+					details:
+						'Found @effect/sql-d1@4.1.7. Install @effect/sql-d1@4.0.0 to match @c15t/backend.',
+				},
+			})
+		);
+	});
+
+	it('accepts a pinned D1 driver that has its own copy of Effect', async () => {
+		await writeDriver(cwd, 'sql-d1', '4.0.0');
+		await addEffect(cwd);
+		await addEffect(path.join(cwd, 'node_modules/@effect/sql-d1'));
+		expect(() => checkDatabaseDriver(d1, cli)).not.toThrow();
+	});
+
+	it('leaves driver loading to the backend when peer metadata is absent', async () => {
+		await fs.writeFile(
+			path.join(backend, 'package.json'),
+			JSON.stringify({
+				exports: './dist/index.js',
+			})
+		);
+		await writeDriver(cwd, 'sql-pg', '4.0.0');
+		expect(() => checkDatabaseDriver(database, cli)).not.toThrow();
+	});
+
+	it('does not recommend a version change for unreadable driver metadata', async () => {
+		await writeDriver(cwd, 'sql-pg', null);
+		expect(() => checkDatabaseDriver(database, cli)).not.toThrow();
+	});
+
+	it('leaves missing driver guidance to the backend', () => {
+		expect(() => checkDatabaseDriver(database, cli)).not.toThrow();
+	});
+});
+
+describe('ensureBackendConfig', () => {
+	it.each([
+		['postgres', '@effect/sql-pg'],
+		['mysql', '@effect/sql-mysql2'],
+	])(
+		'pins the driver and shared Effect for a fresh %s project',
+		async (dialect, driver) => {
+			const cwd = await makeTmpDir('c15t-driver');
+			await fs.writeFile(path.join(cwd, 'package.json'), '{}');
+			selectResolves(dialect);
+
+			const result = await ensureBackendConfig(
+				await createTestContext(cwd),
+				prompts
+			);
+
+			expect(result?.path).toBe(path.join(cwd, CONFIG_FILENAME));
+			expect(result?.dependencies).toEqual([`${driver}@4.0.0`, 'effect@4.0.0']);
+			expect(await readGenerated(cwd)).toContain(`dialect: '${dialect}'`);
+		}
+	);
+
+	it('preserves an existing Effect dependency at the install root', async () => {
+		const projectRoot = await makeTmpDir('c15t-existing-effect');
+		const cwd = path.join(projectRoot, 'server');
+		await fs.mkdir(cwd);
+		await fs.writeFile(
+			path.join(projectRoot, 'package.json'),
+			JSON.stringify({ dependencies: { effect: '^4.2.1' } })
+		);
+		selectResolves('postgres');
 		const result = await ensureBackendConfig(
-			createMockContext(cwd) as never,
+			await createTestContext(cwd, projectRoot),
 			prompts
 		);
-
-		expect(result?.path).toBe(path.join(cwd, CONFIG_FILENAME));
-		// Drivers are optional peers, so the chosen engine decides which one is
-		// installed.
-		expect(result?.dependencies).toEqual(['@effect/sql-pg']);
-		expect(await readGenerated(cwd)).toContain("dialect: 'postgres'");
+		expect(result?.dependencies).toEqual(['@effect/sql-pg@4.0.0']);
 	});
 
 	it('installs the matching driver for sqlite', async () => {
@@ -96,11 +273,11 @@ describe('ensureBackendConfig', () => {
 		selectResolves('sqlite');
 
 		const result = await ensureBackendConfig(
-			createMockContext(cwd) as never,
+			await createTestContext(cwd),
 			prompts
 		);
 
-		expect(result?.dependencies).toEqual(['@effect/sql-sqlite-node']);
+		expect(result?.dependencies).toEqual(['@effect/sql-sqlite-node@4.0.0']);
 	});
 
 	it('leaves an existing config alone', async () => {
@@ -109,7 +286,7 @@ describe('ensureBackendConfig', () => {
 		await fs.writeFile(path.join(cwd, CONFIG_FILENAME), existing, 'utf8');
 
 		const result = await ensureBackendConfig(
-			createMockContext(cwd) as never,
+			await createTestContext(cwd),
 			prompts
 		);
 
@@ -123,12 +300,11 @@ describe('ensureBackendConfig', () => {
 	it('writes nothing when cancelled', async () => {
 		const cwd = await makeTmpDir('c15t-cancel');
 		selectResolves(Symbol.for('CANCEL'));
-		const context = createMockContext(cwd);
+		const context = await createTestContext(cwd);
 
-		const result = await ensureBackendConfig(context as never, prompts);
-
-		expect(result).toBeNull();
-		expect(context.error.handleCancel).toHaveBeenCalled();
+		await expect(ensureBackendConfig(context, prompts)).rejects.toMatchObject({
+			code: 'CANCELLED',
+		});
 		await expect(readGenerated(cwd)).rejects.toThrow();
 	});
 	it('respects an explicit config path', async () => {
@@ -136,10 +312,8 @@ describe('ensureBackendConfig', () => {
 		try {
 			const target = path.join(cwd, 'custom.ts');
 			await fs.writeFile(target, 'export default {};');
-			const context = {
-				...createMockContext(cwd),
-				flags: { config: 'custom.ts', plan: true },
-			} as unknown as Parameters<typeof ensureBackendConfig>[0];
+			const context = await createTestContext(cwd);
+			context.flags = { config: 'custom.ts', plan: true };
 			expect(await ensureBackendConfig(context, prompts)).toEqual({
 				dependencies: [],
 				path: target,
@@ -152,10 +326,8 @@ describe('ensureBackendConfig', () => {
 	it('does not create configuration during a migration plan', async () => {
 		const cwd = await makeTmpDir('c15t-plan-config');
 		try {
-			const context = {
-				...createMockContext(cwd),
-				flags: { plan: true },
-			} as unknown as Parameters<typeof ensureBackendConfig>[0];
+			const context = await createTestContext(cwd);
+			context.flags = { plan: true };
 			await expect(ensureBackendConfig(context, prompts)).rejects.toThrow();
 			expect(await fs.readdir(cwd)).toEqual([]);
 			expect(prompts.select).not.toHaveBeenCalled();

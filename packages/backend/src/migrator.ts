@@ -24,8 +24,6 @@
  */
 
 import { ManagedRuntime } from 'effect';
-import type { Layer } from 'effect';
-import type { SqlClient } from 'effect/sql';
 
 import { toLayer } from './db/connect';
 import type { DatabaseOption } from './db/connect';
@@ -55,9 +53,7 @@ export interface Migrator {
  * one.
  */
 export const createMigrator = (database: DatabaseOption): Migrator => {
-	const runtime = ManagedRuntime.make(
-		toLayer(database) as Layer.Layer<SqlClient.SqlClient, never>
-	);
+	const runtime = ManagedRuntime.make(toLayer(database));
 
 	return {
 		apply: (options) =>

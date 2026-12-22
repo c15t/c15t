@@ -102,6 +102,11 @@ The path of the route the integration injects in `manifest()` mode:
 `${routePrefix}/init` and `${routePrefix}/manifest`. A page whose consent
 changes after it loads, such as after a language change, asks it again.
 
+Astro prepends your site's `base` to the route. For example, with
+`base: '/shop'`, the default endpoints are `/shop/api/c15t/init` and
+`/shop/api/c15t/manifest`. Leave `/shop` out of `routePrefix`. If you use a
+proxy, forward both requests to the app under `/shop`.
+
 The route renders on demand, so `astro build` with `manifest()` needs a server
 adapter. `manifest({ resolve: 'browser' })` on static output prerenders only
 `${routePrefix}/manifest`. `hosted()` and `local()` inject nothing. Set

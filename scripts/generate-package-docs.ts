@@ -70,8 +70,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 		outDir: 'packages/core',
 		skill: {
 			install: '`npm install c15t`',
-			topic:
-				'the project uses the headless c15t engine, `createConsentRuntime` or custom consent UI',
+			topic: 'Build a custom consent UI or manage a headless runtime',
 			umbrella: true,
 		},
 		summary:
@@ -89,7 +88,8 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 		outDir: 'packages/react',
 		skill: {
 			install: '`npm install c15t` and import `c15t/react`',
-			topic: 'the project is a React app, such as Vite or React Router',
+			topic:
+				'Set up a consent banner and privacy settings in React or React Router',
 			umbrella: true,
 		},
 		summary:
@@ -108,7 +108,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 		skill: {
 			install: '`npm install c15t` and import `c15t/next`',
 			topic:
-				'the project is a Next.js app with the App Router, Pages Router or static export',
+				'Add consent to the Next.js App Router, Pages Router or a static export',
 			umbrella: true,
 		},
 		summary:
@@ -126,8 +126,9 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 		name: '@c15t/vue',
 		outDir: 'packages/vue',
 		skill: {
-			install: '`npm install c15t` and import `c15t/vue`',
-			topic: 'the project is a Vue or Nuxt app',
+			install:
+				'`npm install c15t` and import `c15t/vue/vue-plugin` for Vue or `c15t/vue` for Nuxt',
+			topic: 'Configure consent in a Vue app or a Nuxt module',
 			umbrella: true,
 		},
 		summary:
@@ -146,7 +147,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 		outDir: 'packages/svelte',
 		skill: {
 			install: '`npm install c15t` and import `c15t/svelte`',
-			topic: 'the project is a Svelte or SvelteKit app',
+			topic: 'Add a consent banner to Svelte or SvelteKit',
 			umbrella: true,
 		},
 		summary:
@@ -164,7 +165,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 		outDir: 'packages/astro',
 		skill: {
 			install: '`npm install c15t` and import `c15t/astro`',
-			topic: 'the project is an Astro site',
+			topic: 'Configure consent for static or server-rendered Astro sites',
 			umbrella: true,
 		},
 		summary:
@@ -182,7 +183,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 		outDir: 'packages/tanstack-start',
 		skill: {
 			install: '`npm install c15t` and import `c15t/tanstack-start`',
-			topic: 'the project is a TanStack Start app',
+			topic: 'Set up consent in TanStack Start',
 			umbrella: true,
 		},
 		summary:
@@ -203,10 +204,10 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 			install:
 				'`npm install c15t` and import the framework subpath, such as `c15t/next`',
 			topic:
-				'the project uses c15t with Next.js, React, TanStack Start, Vue, Nuxt, Astro or plain JavaScript',
+				'Install and customize cookie banners across JavaScript frameworks',
 		},
 		summary:
-			'c15t v3 framework integration and consent management. Install c15t and use its framework subpaths; adapters and add-ons absent from its exports use separate packages.',
+			'c15t v3 framework integration and consent management. The umbrella package includes the engine and framework adapters.',
 	},
 	{
 		include: [
@@ -223,8 +224,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 		outDir: 'packages/integrations',
 		skill: {
 			install: '`npm install @c15t/integrations` alongside `c15t`',
-			topic:
-				'the project loads analytics, pixels, tag managers or embeds that must wait for consent',
+			topic: 'Delay analytics, pixels, tag managers and embeds until consent',
 		},
 		summary:
 			'Consent-aware vendor integrations and Consent Mode loading contracts.',
@@ -247,8 +247,7 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 			// installs the canonical package.
 			install:
 				'`npm install @c15t/integrations` alongside `c15t`, replacing the deprecated `@c15t/scripts`',
-			topic:
-				'the project imports the deprecated `@c15t/scripts` vendor helpers, or loads analytics, pixels, tag managers or embeds that must wait for consent',
+			topic: 'Maintain legacy consent-gated vendor scripts',
 		},
 		summary:
 			'Deprecated v3 compatibility package for @c15t/integrations. Migrate before v4.',
@@ -265,9 +264,9 @@ export const PACKAGE_DOCS_CONFIGS: PackageDocsConfig[] = [
 		outDir: 'packages/browser',
 		skill: {
 			install:
-				'a `<script>` tag for `@c15t/browser` from jsDelivr, or `npm install @c15t/browser`',
+				'the `/c15t.js` script tag from your backend for HTML or `npm install @c15t/browser` for a bundled app',
 			topic:
-				'the site is plain HTML, a CMS, a page builder or a static site generator, or a bundled app without a UI framework',
+				'Add a consent banner and gate scripts on HTML, CMS or JavaScript sites',
 		},
 		summary:
 			'c15t for plain HTML sites from one script tag, and for bundled JavaScript apps with the stock UI: data attributes, the window.c15t API, customization, script and iframe gating, IAB and integrations.',
@@ -384,6 +383,14 @@ const runLeadtype = async function runLeadtype(config: PackageDocsConfig) {
 		cpSync(join(ROOT_DIR, 'docs/assets/v3'), join(docsDir, 'assets/v3'), {
 			recursive: true,
 		});
+	}
+	// Google Tag Manager guide retains its screenshots when read from an installed package.
+	if (existsSync(join(docsDir, 'integrations/google-tag-manager.md'))) {
+		cpSync(
+			join(ROOT_DIR, 'docs/assets/google-tag-manager'),
+			join(docsDir, 'assets/google-tag-manager'),
+			{ recursive: true }
+		);
 	}
 
 	const agentsPath = join(outDir, 'AGENTS.md');

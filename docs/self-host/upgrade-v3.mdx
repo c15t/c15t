@@ -1,21 +1,26 @@
 ---
 title: Upgrade from v2
-description: Upgrade a self-hosted c15t backend (@c15t/backend) and the Node.js SDK (@c15t/node-sdk) from v2 to v3. Covers the database config, the schema migration, moved backend options, policy rules and the new createC15tClient() client.
+description: Upgrade a self-hosted c15t backend and Node.js SDK from v2 to v3, review the SQL plan and preserve existing consent records.
 group: self-host
 ---
+
+Upgrade the backend and Node.js client together to keep existing consent
+records available to v3 apps. Back up the database and keep the migration
+plan, errors and warnings. Do not run the migration against production
+until you have tested it on a restored copy.
 
 <Prompt title="Upgrade this c15t backend to v3" description="Paste into Claude Code, Codex, Cursor or another coding agent at the root of the app that runs your c15t backend.">
   Upgrade this app's self-hosted c15t backend from v2 to v3.
 
-  Read https://v3.c15t.com/docs/self-host/upgrade-v3.md first and follow it in order. Do not guess v3 APIs from memory.
+  Read `https://c15t.com/docs/self-host/upgrade-v3.md` first and follow it in order.
 
-  1. Find the `@c15t/backend` config and every use of `@c15t/node-sdk`.
-  2. Install `@c15t/backend` and the SQL driver for the database, plus `@c15t/node-sdk` if the app uses it.
+  1. Find the `@c15t/backend` config and every use of `@c15t/node-sdk`. For MongoDB, stop and tell me.
+  2. Install `@c15t/backend`, `@c15t/cli` and the SQL driver in the same project, plus `@c15t/node-sdk` if the app uses it.
   3. Run `npx @c15t/cli codemods backend-config-to-v3 policy-packs-to-policy-rules node-sdk-to-v3 --dry-run --json`. Review the output, then run the same command without `--dry-run`. The codemods leave a `TODO(c15t v3)` comment wherever they need you to finish a change.
   4. Replace `adapter` with `database`, split `iab` between `manifest.iab` and `gvl`, and update the other options as the guide describes.
   5. Do not run the schema migration yourself. Tell me to back up the database, and give me the `self-host migrate --plan` and `--apply` commands to run.
   6. List the client apps that call this backend. They have to move to v3 in the same release.
-  7. Run the typecheck and build, and resolve every `TODO(c15t v3)` comment.
+  7. Run the typecheck and build, resolve every `TODO(c15t v3)` comment and report changed files and pending checks.
 </Prompt>
 
 ## Upgrade a self-hosted backend
@@ -27,22 +32,28 @@ categories stay denied and no banner appears. Upgrade the client apps with the
 [React](/docs/frameworks/react/upgrade-v3) or
 [JavaScript](/docs/frameworks/javascript/upgrade-v3) guide.
 
-1. Install `@c15t/backend` and the SQL driver for your database.
+1. Install `@c15t/backend`, `@c15t/cli` and your SQL driver in the same project.
 2. Replace `adapter` with `database` in your config. The Drizzle, Prisma,
-   TypeORM and Kysely adapters are gone; point `database` at the same SQL
-   database instead. MongoDB has no migration path.
+   TypeORM and Kysely adapters are gone. Keep the same SQL database. MongoDB has no migration path.
 3. Move `policyPacks`, `branding`, `customTranslations`, `i18n` and `appName`
    under `manifest`, and rename `policyPacks` to `policyRules`. Split `iab`
    between `manifest.iab` and `gvl`, as the table below shows.
-4. Back up the database, then plan and apply the schema migration:
+4. Review the migration plan against a restored copy of the database.
 
 ```bash
 npx @c15t/cli self-host migrate --config ./c15t-backend.config.ts --plan
+```
+
+If the plan is blocked or refers to a different schema, stop and check the
+configuration. Confirm the backup and the target database before applying
+the reviewed plan.
+
+```bash
 npx @c15t/cli self-host migrate --config ./c15t-backend.config.ts --apply
 ```
 
 The migrator recognizes the v2 schema, adopts it, and adds the v3 tables and
-columns. Apply it before the v3 backend serves traffic: v3 records policy
+columns. Apply it before the v3 backend serves traffic. v3 records policy
 decisions without the v2 `jurisdiction` label, which the migration makes
 nullable. [Database setup](/docs/self-host/guides/database-setup#upgrade-a-v2-backend)
 covers the details, and the [backend quickstart](/docs/self-host/quickstart)
@@ -61,8 +72,9 @@ A hand-written v2 pack uses `consent` and `ui` keys, which v3 rules replace
 with flat keys such as `model` and `prompt`. See
 [policy configuration](/docs/self-host/guides/policy-packs).
 
-The v3 backend stores timestamps in UTC. Convert rows that a v2 backend wrote
-in another time zone before you deploy. Database setup lists the checks.
+[Check the original time zone](/docs/self-host/guides/database-setup#convert-timestamps-written-outside-utc)
+before deploying. The v3 backend stores timestamps in UTC. Verify that you can
+read a saved v2 choice, save a new one and look up a verified identity.
 
 Other backend options and entries change too:
 
@@ -99,14 +111,14 @@ ignores it.
 
 ## Update the Node.js SDK
 
-Install `@c15t/node-sdk`. The v2 client is gone: create one with
+Install `@c15t/node-sdk`. Create a v3 client with
 `createC15tClient()` and pass the backend URL and API key yourself.
 
 <CommandTabs command="@c15t/node-sdk" mode="install" />
 
 {/* example: fragment */}
 
-```ts
+```ts title="scripts/check-consent.ts"
 import { createC15tClient } from '@c15t/node-sdk';
 
 const apiKey = process.env.C15T_API_KEY;

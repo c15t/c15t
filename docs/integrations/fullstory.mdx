@@ -9,10 +9,6 @@ group: integrations
 
 `fullStory` waits for `measurement` consent before creating vendor globals or downloading FullStory.
 
-<Signpost href="https://inth.com/integrations/fullstory" label="Setup guide">
-  This page is the code reference for `fullStory`. To set up the cookie banner for FullStory, use the Inth guide.
-</Signpost>
-
 ## Configure FullStory
 
 Copy your organization ID from FullStory setup and remove the original snippet. For regional IDs such as `o-ABC123-eu1`, c15t selects the regional FullStory host and SDK download before loading. That ID uses `eu1.fullstory.com` and `edge.eu1.fullstory.com/s/fs.js`. Legacy IDs and the `na1` region use the US defaults.

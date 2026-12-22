@@ -1,0 +1,14 @@
+{
+	"$schema": "https://turborepo.dev/schema.v2.json",
+	"extends": ["//"],
+	"tasks": {
+		// This package has no test scripts. Without these exclusions the empty
+		// tasks would pull in its build, which only test:compat can run.
+		"check-types:test": {
+			"tags": ["!ci"]
+		},
+		"test": {
+			"tags": ["!ci"]
+		}
+	}
+}

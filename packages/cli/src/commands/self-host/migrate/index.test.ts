@@ -11,9 +11,12 @@
  * - the pool is released whichever way the command exits.
  */
 
+import type { D1Database } from '@c15t/backend';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { migrate } from './index';
+import { resolveMigrationDatabase } from './resolve-d1';
+import type { CliDatabaseOption } from './resolve-d1';
 
 const plan = vi.fn();
 const apply = vi.fn();
@@ -21,8 +24,9 @@ const dispose = vi.fn(() => Promise.resolve());
 const confirmApply = vi.fn();
 
 const dependencies = {
+	checkDatabaseDriver: vi.fn(),
 	confirmApply,
-	createMigrator: vi.fn(() => ({ apply, dispose, plan })),
+	createMigrator: vi.fn(() => Promise.resolve({ apply, dispose, plan })),
 	describePlan: vi.fn(),
 	ensureBackendConfig: vi.fn(() =>
 		Promise.resolve({
@@ -33,12 +37,13 @@ const dependencies = {
 	installDependencies: vi.fn(() => Promise.resolve()),
 	isUpToDate: (report: { adoption: unknown[]; pending: unknown[] }) =>
 		report.adoption.length === 0 && report.pending.length === 0,
-	readDatabaseConfig: vi.fn(() =>
+	readDatabaseConfig: vi.fn((): Promise<CliDatabaseOption> =>
 		Promise.resolve({
 			dialect: 'postgres',
 			url: 'postgres://localhost/c15t',
 		})
 	),
+	resolveMigrationDatabase: vi.fn(resolveMigrationDatabase),
 };
 
 const DATABASE_CLASSIFICATION_KEY = 'shape';
@@ -93,6 +98,36 @@ describe('migrate command', () => {
 
 		await expect(migrate(context, dependencies)).rejects.toThrow();
 		expect(dependencies.readDatabaseConfig).not.toHaveBeenCalled();
+	});
+
+	it('stops before creating a migrator when the driver is incompatible', async () => {
+		dependencies.checkDatabaseDriver.mockImplementationOnce(() => {
+			throw new Error('Incompatible database driver');
+		});
+		await expect(migrate(createMockContext(), dependencies)).rejects.toThrow(
+			'Incompatible database driver'
+		);
+		expect(dependencies.createMigrator).not.toHaveBeenCalled();
+	});
+
+	it('installs the exact driver and Effect before loading the config', async () => {
+		const packages = ['@effect/sql-pg@4.0.0', 'effect@4.0.0'];
+		const installed = vi.fn<() => void>();
+		dependencies.installDependencies.mockImplementationOnce(() =>
+			Promise.resolve().then(installed)
+		);
+		await migrate(createMockContext(), {
+			...dependencies,
+			ensureBackendConfig: () =>
+				Promise.resolve({
+					dependencies: packages,
+					path: '/abs/c15t-backend.config.ts',
+				}),
+		});
+		expect(dependencies.installDependencies).toHaveBeenCalledWith(
+			expect.objectContaining({ dependenciesToAdd: packages, saveExact: true })
+		);
+		expect(installed).toHaveBeenCalledBefore(dependencies.readDatabaseConfig);
 	});
 
 	it('plans before applying', async () => {
@@ -193,5 +228,106 @@ describe('explicit migration modes', () => {
 		context.flags = { apply: true, plan: true };
 		await expect(migrate(context, dependencies)).rejects.toThrow();
 		expect(plan).not.toHaveBeenCalled();
+	});
+});
+
+describe('D1 migration lifecycle', () => {
+	const binding: D1Database = {
+		batch: () => Promise.resolve([]),
+		prepare: () => {
+			throw new Error('The mocked migrator should not execute SQL');
+		},
+	};
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		plan.mockResolvedValue(report());
+		apply.mockResolvedValue(report({ applied: true }));
+	});
+
+	it('resolves D1 before planning', async () => {
+		const db = {
+			binding: 'c15t_consent',
+			dialect: 'd1' as const,
+			wranglerConfigPath: './wrangler.jsonc',
+		};
+
+		dependencies.readDatabaseConfig.mockResolvedValueOnce(db);
+
+		const resolvedDb = {
+			db: binding,
+			dialect: 'd1' as const,
+		};
+
+		const disposeProxy = vi.fn(async () => {});
+
+		dependencies.resolveMigrationDatabase.mockResolvedValueOnce({
+			database: resolvedDb,
+			dispose: disposeProxy,
+		});
+
+		const context = createMockContext();
+		context.flags = { plan: true };
+
+		await expect(migrate(context, dependencies)).resolves.toMatchObject({
+			status: 'planned',
+		});
+
+		expect(dependencies.resolveMigrationDatabase).toHaveBeenCalledWith(
+			db,
+			'/abs/c15t-backend.config.ts'
+		);
+
+		expect(dependencies.createMigrator).toHaveBeenCalledWith(resolvedDb);
+
+		expect(apply).not.toHaveBeenCalled();
+		expect(dispose).toHaveBeenCalledOnce();
+		expect(disposeProxy).toHaveBeenCalledOnce();
+	});
+
+	it('releases the D1 proxy when planning fails', async () => {
+		const disposeProxy = vi.fn(async () => {});
+
+		dependencies.resolveMigrationDatabase.mockResolvedValueOnce({
+			database: {
+				db: binding,
+				dialect: 'd1',
+			},
+			dispose: disposeProxy,
+		});
+
+		plan.mockRejectedValueOnce(new Error('D1 unavailable'));
+
+		const context = createMockContext();
+		context.flags = { plan: true };
+
+		await expect(migrate(context, dependencies)).rejects.toThrow(
+			'D1 unavailable'
+		);
+
+		expect(dispose).toHaveBeenCalledOnce();
+		expect(disposeProxy).toHaveBeenCalledOnce();
+	});
+
+	it('releases D1 even if creating the migrator fails', async () => {
+		const disposeProxy = vi.fn(async () => {});
+
+		dependencies.resolveMigrationDatabase.mockResolvedValueOnce({
+			database: {
+				db: binding,
+				dialect: 'd1',
+			},
+			dispose: disposeProxy,
+		});
+
+		dependencies.createMigrator.mockImplementationOnce(() => {
+			throw new Error('runtime unavailable');
+		});
+
+		await expect(migrate(createMockContext(), dependencies)).rejects.toThrow(
+			'runtime unavailable'
+		);
+
+		expect(disposeProxy).toHaveBeenCalledOnce();
 	});
 });

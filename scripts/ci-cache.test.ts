@@ -48,11 +48,8 @@ describe('completed CI task caches', () => {
 	it('saves each job after its work with a distinct key on every retry', () => {
 		const ci = read('.github/workflows/ci.yml');
 		for (const [job, scope, lastCommand] of [
-			['repository', 'repository', 'bun turbo run build:docs'],
 			['build', 'build', 'bun scripts/ci-run.ts build'],
-			['types', 'types', 'bun scripts/ci-run.ts testTypes'],
 			['packages', 'packages', 'bun scripts/ci-run.ts tests'],
-			['backend', 'backend', 'bun turbo run test --filter=@c15t/backend'],
 			[
 				'browser',
 				`browser-\${{ matrix.integration.kind }}`,

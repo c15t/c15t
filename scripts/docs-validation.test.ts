@@ -11,6 +11,7 @@ import { expect, test } from 'vitest';
 
 import docsConfig from '../docs/docs.config';
 import umbrellaPackage from '../packages/c15t/package.json';
+import { boilerplateFrameworks } from '../packages/cli/src/generate/types';
 import scriptsPackage from '../packages/integrations/package.json';
 import {
 	BUILT_IN_INTEGRATION_KINDS,
@@ -195,6 +196,48 @@ test('installation tabs flatten to usable umbrella-package commands', async () =
 	expect(markdown).toContain("from 'c15t/react'");
 	expect(markdown).not.toContain('CommandTabs');
 	expect(markdown).not.toContain('package-install');
+});
+
+test.each(
+	fg.sync(
+		[
+			'frameworks/*/quickstart.mdx',
+			'self-host/quickstart.mdx',
+			'self-host/upgrade-v3.mdx',
+		],
+		{ cwd: docsRoot }
+	)
+)('%s keeps its agent prompt copyable in Markdown', async (file) => {
+	const { markdown } = await convertMdxToMarkdown(resolve(docsRoot, file), [
+		remarkInclude,
+		...defaultRemarkPlugins,
+	]);
+	const prompt = markdown.match(/```prompt\n(?<task>[\s\S]+?)\n```/u);
+	expect(prompt?.groups?.task).toBeTruthy();
+	expect(prompt?.groups?.task).not.toContain('](');
+	if (file.startsWith('self-host/')) {
+		return;
+	}
+	const command = markdown.match(
+		/^npx @c15t\/cli setup --codex(?: --framework (?<target>\S+))?$/mu
+	);
+	expect(command).toBeTruthy();
+	// A guide covering multiple targets can let the CLI detect the framework.
+	expect([undefined, ...boilerplateFrameworks]).toContain(
+		command?.groups?.target
+	);
+});
+
+test('Astro Markdown keeps the adapter install beside the server example', async () => {
+	const { markdown } = await convertMdxToMarkdown(
+		resolve(docsRoot, 'frameworks/astro/quickstart.mdx'),
+		[remarkInclude, ...defaultRemarkPlugins]
+	);
+	const [staticGuide, serverGuide] = markdown.split('**Server output**');
+	expect(staticGuide).toContain('mode: hosted()');
+	expect(staticGuide).not.toContain('npm install @astrojs/node');
+	expect(serverGuide).toContain('npm install @astrojs/node');
+	expect(serverGuide).toContain("import node from '@astrojs/node'");
 });
 
 test('integration navigation covers every vendor helper, both embeds and Shopify', async () => {

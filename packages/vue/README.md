@@ -18,7 +18,21 @@
 <a href="https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40c15t%2Fvue"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Made%20By-Inth-ffc803.svg?color=ffc803&labelTextColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAzOTMgNDAwIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTgyLjY2MiAwdjM2Ljg5NWgtNTkuMDMxdjgyLjczM2g1OS4wMzF2MzYuODkzSDI3LjQ4MnYtMzYuODkzaDU5LjAzVjM2Ljg5NWgtNTkuMDNWMHpNMzIxLjk0MSA4OS44NVYwaDM1LjM1NXYxNTYuNTIxaC0yNS43MTNsLTg2LjEzNy05MC4zNjR2OTAuMzY0aC0zNS4zNTVWMGgyNi4zNTV6Ii8%2BPHBhdGggZmlsbD0iIzAwMCIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzE4LjU3MSAxODUuNzE0aDc0LjI4NlY0MDBIMFYxODUuNzE0aDI3Mi44NTd2LTQ3LjE0M3ptLTI5MS4wOSAyOC45Njl2MzcuMTE4aDU4LjEzN3YxMTkuNjI4aDM2Ljg5NVYyNTEuODAxaDU4LjU4NHYtMzcuMTE4em0xODIuNjEuMjI0djE1Ni41MjJoMzYuODk0VjMxMy41OWg3My4zNDF2NTcuODM5aDM3LjExOFYyMTQuOTA3aC0zNy4xMTh2NjEuNzg4aC03My4zNDF2LTYxLjc4OHoiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D&valueColor=000000&mode=dark"><img src="https://shieldcn.dev/badge/Made%20By-Inth-ffc803.svg?color=ffc803&labelTextColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGZpbGw9Im5vbmUiIHZpZXdCb3g9IjAgMCAzOTMgNDAwIj48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTgyLjY2MiAwdjM2Ljg5NWgtNTkuMDMxdjgyLjczM2g1OS4wMzF2MzYuODkzSDI3LjQ4MnYtMzYuODkzaDU5LjAzVjM2Ljg5NWgtNTkuMDNWMHpNMzIxLjk0MSA4OS44NVYwaDM1LjM1NXYxNTYuNTIxaC0yNS43MTNsLTg2LjEzNy05MC4zNjR2OTAuMzY0aC0zNS4zNTVWMGgyNi4zNTV6Ii8%2BPHBhdGggZmlsbD0iIzAwMCIgZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNMzE4LjU3MSAxODUuNzE0aDc0LjI4NlY0MDBIMFYxODUuNzE0aDI3Mi44NTd2LTQ3LjE0M3ptLTI5MS4wOSAyOC45Njl2MzcuMTE4aDU4LjEzN3YxMTkuNjI4aDM2Ljg5NVYyNTEuODAxaDU4LjU4NHYtMzcuMTE4em0xODIuNjEuMjI0djE1Ni41MjJoMzYuODk0VjMxMy41OWg3My4zNDF2NTcuODM5aDM3LjExOFYyMTQuOTA3aC0zNy4xMTh2NjEuNzg4aC03My4zNDF2LTYxLjc4OHoiIGNsaXAtcnVsZT0iZXZlbm9kZCIvPjwvc3ZnPg%3D%3D&valueColor=000000&mode=light" alt="Made by Inth"></picture></a>
 </p>
 
-Cookie banner, consent dialog, and preference center for Vue 3 and Nuxt 3+, with consent policies you set by location, such as GDPR opt-in or CCPA opt-out. One package gives you a Vue plugin and a Nuxt module, with composables when you want your own design.
+Add a cookie banner to a Vue 3 or Nuxt app and load analytics when visitors allow it.
+
+## Who runs the consent backend?
+
+- **New managed app.** For hosted consent records or managed regional policies, use the [Inth SDK](https://inth.com/docs/sdk?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40c15t%2Fvue). Choose [`@inth/vue`](https://inth.com/docs/sdk/vue/quickstart) for Vue or [`@inth/nuxt`](https://inth.com/docs/sdk/nuxt/quickstart) for Nuxt. You control the UI. Inth stores [each choice and its policy](https://inth.com/docs/consent/guides/consent-records).
+- **Self-hosting.** Use c15t, the supported open-source community edition. [Run `@c15t/backend`](https://c15t.com/docs/self-host/quickstart) with your own database.
+- **Already using c15t?** Keep your packages and backend URL, including Inth hosting.
+
+To start a new managed app, run this in your app directory.
+
+```bash
+npx @inth/cli init
+```
+
+For c15t, follow the setup below. Use `npx @inth/cli c15t` to connect c15t to Inth hosting.
 
 c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-compliance/c15t/), including expo.dev, zed.dev, unkey.dev, mintlify.com, and sazabi.com.
 
@@ -36,7 +50,7 @@ c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-co
 
 - Vue 3.5 or later, or Nuxt 3+
 - Node.js 20.19 or later
-- An [Inth project](https://inth.com) (free sign-up). For development and tests, local mode needs no backend
+- Your backend URL and a policy that covers your site. Add your site to the backend's trusted origins. For browser-only tests, use [local mode](https://c15t.com/docs/concepts/modes#local).
 
 ## Installation
 
@@ -44,11 +58,11 @@ c15t is used by [2,100+ sites](https://www.wappalyzer.com/technologies/cookie-co
 pnpm add c15t
 ```
 
-The `c15t` package re-exports this package at `c15t/vue`, and the docs use that path. To install this package on its own, run `pnpm add @c15t/vue` and import from `@c15t/vue` instead.
+Use `c15t/vue` for Nuxt or `c15t/vue/vue-plugin` for Vue with Vite. To install the adapter alone, run `pnpm add @c15t/vue` and use `@c15t/vue` or `@c15t/vue/vue-plugin` respectively.
 
 ## Usage
 
-1. **Nuxt**: register the module and set `NUXT_PUBLIC_C15T_BACKEND_URL` to your Inth backend URL
+1. For Nuxt, set `NUXT_PUBLIC_C15T_BACKEND_URL` to your backend URL and register the module.
 
 ```ts
 // nuxt.config.ts
@@ -57,10 +71,10 @@ export default defineNuxtConfig({
 })
 ```
 
-2. Add `ConsentRoot` and a link that opens the preference dialog to `app.vue`
+2. Add `ConsentRoot` and the privacy settings link to your app root. Use `app.vue` in the default Nuxt 3 layout or `app/app.vue` in the Nuxt 4 layout.
 
 ```vue
-<!-- app/app.vue -->
+<!-- Nuxt 3: app.vue | Nuxt 4: app/app.vue -->
 <template>
   <ConsentRoot />
   <NuxtPage />
@@ -70,16 +84,8 @@ export default defineNuxtConfig({
 </template>
 ```
 
-3. **Vue with Vite**: install the plugin with `app.use(c15tVue, { mode: hosted() })` from `c15t/vue/vue-plugin`, and render `ConsentRoot` in `App.vue`
+3. For Vue with Vite, skip the Nuxt steps. Follow the [Vue plugin setup](https://c15t.com/docs/frameworks/vue/quickstart) to pass the backend URL and render `ConsentRoot`.
 4. For the full setup, see the [Nuxt quickstart](https://c15t.com/docs/frameworks/nuxt/quickstart) or the [Vue quickstart](https://c15t.com/docs/frameworks/vue/quickstart)
-
-## Run c15t on Inth
-
-c15t needs a backend to serve policies and keep consent records. [Inth](https://inth.com?utm_source=npm&utm_medium=readme&utm_campaign=oss_readme&utm_content=%40c15t%2Fvue) runs it for you. It stores every choice with its region and policy version, audits your live site and pull requests for privacy risk, and on Pro and above keeps each region's consent rules current with managed policy packs. You don't run the consent database, geo lookups, uptime, or upgrades.
-
-Sign-up is free. Run `npx @inth/cli c15t` to create a project and set up c15t, or create one by hand and copy its backend URL.
-
-For development and tests, local mode keeps choices in the browser and keeps no consent records. Don't ship it to production. Its factory is `local()`. The old name, `offline()`, still works and goes away in v4.
 
 ## Documentation
 

@@ -1,153 +1,100 @@
 ---
 title: Quickstart
-description: Add c15t to a server-rendered Nuxt app with the Nuxt module, Inth, consent-gated scripts and a preferences link.
+description: Add a c15t cookie banner to a server-rendered Nuxt app and gate PostHog and YouTube on consent.
 seoTitle: 'Nuxt cookie banner: c15t quickstart with the Nuxt module'
-seoDescription: Add a c15t cookie banner to a server-rendered Nuxt app with the Nuxt module and Inth, gate scripts and embeds on consent, and add a preferences link.
+seoDescription: Set up a c15t banner on a Nuxt server, add a footer link to reopen settings and keep analytics and embedded video off until visitors opt in.
 group: frameworks
 ---
 
-## Before you start
+Render the cookie banner on the Nuxt server and delay PostHog and YouTube
+until the visitor allows analytics.
 
-This guide is for a Nuxt app that runs a Nuxt server, built with `nuxt build`
-and deployed to Node or a serverless preset. The server resolves each
-visitor's policy, so the banner is part of the first HTML. Prerendered routes
-and routes cached with `swr`, `isr` or `cache` rules work with the same setup;
-the browser resolves the visitor on those routes after hydration. For
-`nuxt generate` on a static host, or `ssr: false`, follow
-[deploy to static hosting](/docs/frameworks/nuxt/rendering#deploy-to-static-hosting)
-instead.
-[Choose your setup](/docs/concepts/choose-your-setup) compares every option.
+For `nuxt generate`, cached routes or `ssr: false`, [choose your deployment](/docs/frameworks/nuxt/rendering).
 
-The guide uses [Inth](https://inth.com) for policies and consent records.
-[Create a project](https://inth.com/dashboard/sign-up?framework=nuxt), set its policy rules, add your site's origin to its trusted
-origins, and copy the backend URL. For development and tests, local mode
-keeps policies in your code and choices in the browser, with no consent
-records. Not recommended for production environments.
+- Start with a Nuxt app running on Node.js or a serverless preset.
+- Use the URL of your [self-hosted c15t backend](/docs/self-host/quickstart) or
+  [Inth project](https://inth.com/dashboard/sign-up?framework=nuxt).
+  Add your site to the trusted origins. Use an opt-in policy with `measurement`.
 
-The setup bundles your policy into the server at build time, the
-recommended production setup. Rebuild after changing policies, translations
-or vendors.
+## Set up with an agent
 
-## Install c15t
+For a new c15t installation, run this in the app directory to start Codex.
+Add `--plan` to preview the prompt without launching an agent.
+
+```sh
+npx @c15t/cli setup --codex --framework nuxt
+```
+
+<Prompt title="Set up c15t for Nuxt" description="Or paste this task into your coding agent.">
+  1. Confirm this Nuxt app renders per request. Stop and tell me about static or cached routes. Keep existing c15t versions and URLs.
+  2. Install `c15t` and `@c15t/integrations` for a new setup. Read the Nuxt quickstart in `node_modules/c15t/AGENTS.md`. Ask for `NUXT_PUBLIC_C15T_BACKEND_URL` if missing.
+  3. Register the Nuxt module. Put vendor functions in app config and keep `ConsentRoot` outside `NuxtPage`.
+  4. Check server HTML, rejection after reload and analytics requests after a grant. Report files changed, results and any gaps.
+</Prompt>
+
+## 1. Install c15t
 
 <CommandTabs command="c15t @c15t/integrations" mode="install" />
 
-`c15t/vue` is the Nuxt module. You do not install a separate Nuxt package.
+Use the Nuxt module from `c15t/vue`. Nuxt registers the components and
+composables for you.
 
-## Add the Nuxt module
+## 2. Add the Nuxt module
 
-Register the module in `nuxt.config.ts`:
+Add `c15t/vue` to `modules` in `nuxt.config.ts`. Keep your app's
+existing compatibility date.
 
 <include src="../../shared/examples/nuxt/nuxt-config.mdx" />
 
-Set `NUXT_PUBLIC_C15T_BACKEND_URL` to your project's backend URL, including
-any path prefix, in `.env` or wherever you build. The module reads it, so the
-config needs no `backendURL`. The policy is fixed at build time: setting
-`NUXT_PUBLIC_C15T_BACKEND_URL` on a running server moves consent saves, not
-the policy, so build again to switch projects.
+Set `NUXT_PUBLIC_C15T_BACKEND_URL` in `.env` and in the environment
+that runs `nuxt build`. Replace the example with your complete URL.
 
 ```sh title=".env"
 NUXT_PUBLIC_C15T_BACKEND_URL=https://your-project.inth.app
 ```
 
-If your app already sets `NUXT_PUBLIC_INTH_PROJECT_URL` for other Inth SDKs, that works
-too. When both are set, `NUXT_PUBLIC_C15T_BACKEND_URL` wins.
+Nuxt bundles your policy into the server. Rebuild after changing the URL,
+policies, translations or vendors. To apply policy edits on a running server,
+[fetch the manifest at runtime](/docs/frameworks/nuxt/rendering#fetch-the-manifest-at-runtime).
 
-The module's default mode, `manifest()`, fetches your project's public
-policy once, during `nuxt build` and when `nuxt dev` starts, and embeds it in
-the server bundle. It also adds one consent route to your Nuxt server,
-`/api/c15t/**`, which answers `/api/c15t/init` and `/api/c15t/manifest`. The
-server resolves each visitor from the bundled policy and the request's
-location and language headers, so rendering a page never waits on Inth. The
-browser bundle carries no policy and no resolver. Consent saves still go to
-Inth. [Data fetching](/docs/concepts/data-fetching) compares this with
-calling the backend on every request.
+## 3. Mount the consent UI
 
-<include src="../../shared/build-time-manifest-notes.mdx" />
-
-To apply policy edits without rebuilding, set
-`c15t: { mode: manifest({ source: 'runtime' }) }`, with `manifest` imported
-from `c15t/vue`. The server then fetches and caches the policy at runtime.
-[Rendering and deployment](/docs/frameworks/nuxt/rendering) covers the other
-modes.
-
-## Mount the consent UI
-
-Add `ConsentRoot` and a preferences link to `app.vue`:
+Add `ConsentRoot` and a preferences link to your app root.
+The examples use the Nuxt 4 layout. With the default Nuxt 3 layout,
+use `app.vue`, `app.config.ts` and `components/` without the `app/` prefix.
+Keep the root outside `NuxtPage` so it stays mounted during navigation.
 
 <include src="../../shared/examples/nuxt/root.mdx" />
 
-`ConsentRoot` renders the banner when the visitor's policy asks for one and
-loads the preference dialog when it opens. `ConsentDialogLink` renders a
-button that reopens preferences, labelled with the dialog's title in the
-visitor's language: Privacy Settings in English. It renders nothing until the
-policy offers preferences.
+## 4. Register PostHog
 
-The module registers these components and the consent composables, so you
-write no imports and no `app.use()`. Keep `ConsentRoot` in `app.vue`, outside
-`<NuxtPage />`, so it stays mounted across navigation. The components bring
-their own styles.
-
-## Register consent-gated scripts
-
-Remove any existing PostHog snippet so the script loads once, and add
-measurement to your Inth policy.
-
-Register PostHog in `app/app.config.ts`. It waits for measurement permission.
+Use `app/app.config.ts` for scripts and callbacks. The module serializes
+options from `nuxt.config.ts` as JSON, which drops functions.
 
 <include src="../../shared/examples/nuxt/app-config.mdx" />
 
-Replace `phc_your_project_key` with your PostHog project key. PostHog
-defaults to its EU region; set `region: 'us'` for a US project.
+Replace `phc_your_project_key` with your PostHog key. Set `region: 'us'`
+for a US project. Remove other PostHog snippets and plugins.
 
-The module merges the `c15t` key of `app.config.ts` over its options in
-`nuxt.config.ts`, then starts one script loader in the browser after
-hydration. Put options that contain functions, such as `scripts` and
-`callbacks`, in `app.config.ts`. Module options in `nuxt.config.ts`
-reach the browser as JSON, which drops functions.
+## 5. Gate a video
 
-## Gate an embed
-
-Wrap third-party iframes in `ConsentGate`. The iframe does not exist in the
-page until its category is allowed, and it is removed when the visitor
-withdraws permission.
+Create `app/components/VideoEmbed.vue` and render `<VideoEmbed />` on
+a page. The visitor can open settings from the placeholder.
 
 <include src="../../shared/examples/nuxt/embed.mdx" />
 
-Nuxt registers components in `app/components` for you. Render
-`<VideoEmbed />` in a page where the video belongs.
+## 6. Verify the setup
 
-## Verify the setup
+Run `nuxt build` and `node .output/server/index.mjs`. Open the video
+page in a private window with DevTools on **Network**.
 
-Build and start the production server with `nuxt build` and
-`node .output/server/index.mjs`. Open the site in a private window with your
-browser's DevTools on the Network tab, under a policy that asks for consent.
-
-1. Load a page and view its source. The banner markup,
-   `data-testid="consent-banner-root"`, is in the HTML. The Network tab shows
-   no requests to `posthog.com` or `youtube-nocookie.com`.
-2. Click **Reject All**, then reload. The banner stays closed and the vendor
-   requests stay absent.
-3. Click **Privacy settings**, turn on **Analytics** (the `measurement`
-   category) and save. PostHog's `array.js` loads and the video appears.
-4. Turn **Analytics** off and save. The page reloads, the video is gone and
-   PostHog does not load again.
-
-[Verify consent](/docs/guides/verify-consent) has the full release checklist.
+1. View the page source. Look for `data-testid="consent-banner-root"`. Expect no requests to `posthog.com` or `youtube-nocookie.com`.
+2. Click **Reject All**. Verify that `POST /subjects` succeeds. Reload. The banner stays closed and the video stays blocked.
+3. Open **Privacy settings**, enable **Analytics** and save. PostHog's `array.js` loads and the video appears.
+4. Disable **Analytics** and save. The page reloads without PostHog or the video.
 
 ## Next steps
 
-- [Rendering and deployment](/docs/frameworks/nuxt/rendering) covers
-  prerendered and cached routes, `nuxt generate` and `ssr: false`.
-- [Nuxt module](/docs/frameworks/nuxt/module) lists every option and where it
-  goes.
-- [Scripts](/docs/frameworks/nuxt/scripts), [embeds](/docs/frameworks/nuxt/embeds)
-  and the [network blocker](/docs/frameworks/nuxt/network-blocker) cover
-  gating and revocation.
-- [Geography headers](/docs/frameworks/nuxt/geography-headers) explains how
-  the server finds the visitor's location.
-- [Customize](/docs/frameworks/nuxt/customize) changes colors, layout and copy.
-- [Components](/docs/frameworks/nuxt/components) and
-  [composables](/docs/frameworks/nuxt/composables) list the full API.
-- [Troubleshooting](/docs/frameworks/nuxt/troubleshooting) covers common
-  failures.
+- [Configure module options](/docs/frameworks/nuxt/module) or [add more vendors](/docs/frameworks/nuxt/scripts).
+- [Check location headers](/docs/frameworks/nuxt/geography-headers) if the wrong policy applies.
+- [Verify consent](/docs/guides/verify-consent) before release.

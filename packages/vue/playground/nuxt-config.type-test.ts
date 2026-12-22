@@ -2,6 +2,7 @@
 // checks it through the playground, where Nuxt applies the module's type
 // augmentations the same way it does in an application.
 import type { BlockedRequestInfo } from '@c15t/core/modules/network-blocker';
+import type { RouteRuleConfigExtensions } from '@nuxt/schema';
 import type { NitroRouteConfig } from 'nitropack/types';
 import { expectTypeOf } from 'vitest';
 
@@ -90,6 +91,16 @@ expectTypeOf<NitroRouteConfig['c15t']>().toEqualTypeOf<
 	{ initPrefetch?: boolean } | undefined
 >();
 export const wrongRouteRule: NitroRouteConfig = {
+	// @ts-expect-error The route rule takes a boolean.
+	c15t: { initPrefetch: 'no' },
+};
+// Nuxt 5 types route rules with Nitro v3, where `nitropack` is not
+// installed, so the rule is also declared on the interface Nuxt reads
+// whichever Nitro runs the server.
+expectTypeOf<RouteRuleConfigExtensions['c15t']>().toEqualTypeOf<
+	{ initPrefetch?: boolean } | undefined
+>();
+export const wrongPortableRouteRule: RouteRuleConfigExtensions = {
 	// @ts-expect-error The route rule takes a boolean.
 	c15t: { initPrefetch: 'no' },
 };

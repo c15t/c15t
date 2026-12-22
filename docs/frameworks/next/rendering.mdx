@@ -90,8 +90,15 @@ The inline script takes `options.nonce`; see
 
 To start every `scripts` entry after hydration instead, set
 `scriptLoader: { serverStart: false }` in `c15t.config.ts` or pass
-`scriptLoader={{ serverStart: false }}` to `ConsentRoot`. `ConsentRoot` then
-renders no inline script.
+`scriptLoader={{ serverStart: false }}` to `ConsentRoot`. This removes the
+vendor startup script. A server-rendered `ConsentBanner` still emits its
+[early tap script](#taps-before-hydration).
+
+For `script-src 'self'` with the Next.js 16.5 App Router's experimental
+[`externalBrowserRuntime`](/docs/frameworks/next/content-security-policy#use-the-external-browser-runtime),
+use the browser layout or stream consent with `serverStart: false` and
+mount the banner only in the browser. Either way, the banner and allowed
+scripts wait for hydration.
 
 ## Use Cache Components
 
@@ -319,9 +326,10 @@ visitor state, so Next.js can cache it.
 1. Run `next build` and read the route table. Routes under a layout that calls
    `resolveConsent` show as dynamic, or partial with Cache Components. Static
    and ISR pages under the browser layout stay static.
-2. View the page source in a fresh session. The awaited layout and Pages Router
-   `getServerSideProps` pages contain `data-testid="consent-banner-root"`. The
-   streamed and browser layouts do not.
+2. In a fresh session that requires a choice, check the full HTML response for
+   `data-testid="consent-banner-root"`. With the stock banner, the awaited
+   layout and Pages Router `getServerSideProps` pages include it. The streamed
+   layout sends it in a later chunk. A browser-only banner omits it.
 3. In DevTools Network, confirm no vendor request runs before you choose.
    With a manifest, server-rendered pages make no `/init` request.
 4. Reject, reload, and confirm the banner stays closed and vendors stay blocked.

@@ -376,6 +376,40 @@ const publishOptions = function publishOptions(
 	publicRuntimeConfig.c15t = published;
 };
 
+/**
+ * The interfaces a route rule's configuration is typed by. Nuxt 4.6 and
+ * later read `RouteRuleConfigExtensions` whichever Nitro runs the server:
+ * Nuxt 5 types its route rules with Nitro v3, where `nitropack` is not
+ * installed. Earlier releases read Nitro v2's own interface.
+ */
+const ROUTE_RULE_INTERFACES = [
+	['@nuxt/schema', 'RouteRuleConfigExtensions'],
+	['nitropack/types', 'NitroRouteConfig'],
+] as const;
+
+/** Source of `types/c15t-route-rules.d.ts`: the `c15t` key of a route rule. */
+const renderRouteRuleTypes = function renderRouteRuleTypes(): string {
+	return [
+		...ROUTE_RULE_INTERFACES.flatMap(([id, name]) => [
+			`declare module '${id}' {`,
+			`\tinterface ${name} {`,
+			'\t\t/** c15t options for the routes this rule matches. */',
+			'\t\tc15t?: {',
+			'\t\t\t/**',
+			'\t\t\t * `false` writes no early `/init` script into the HTML of an',
+			'\t\t\t * `ssr: false` route.',
+			'\t\t\t */',
+			'\t\t\tinitPrefetch?: boolean;',
+			'\t\t};',
+			'\t}',
+			'}',
+			'',
+		]),
+		'export {};',
+		'',
+	].join('\n');
+};
+
 /** The modules the snapshot templates declare, with their documentation. */
 const SNAPSHOT_MODULES = [
 	['#c15t/manifest-snapshot', 'The server snapshot for the consent route.'],
@@ -566,24 +600,7 @@ const module: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>({
 		addTypeTemplate(
 			{
 				filename: 'types/c15t-route-rules.d.ts',
-				getContents: () =>
-					[
-						"declare module 'nitropack/types' {",
-						'\tinterface NitroRouteConfig {',
-						'\t\t/** c15t options for the routes this rule matches. */',
-						'\t\tc15t?: {',
-						'\t\t\t/**',
-						'\t\t\t * `false` writes no early `/init` script into the HTML of an',
-						'\t\t\t * `ssr: false` route.',
-						'\t\t\t */',
-						'\t\t\tinitPrefetch?: boolean;',
-						'\t\t};',
-						'\t}',
-						'}',
-						'',
-						'export {};',
-						'',
-					].join('\n'),
+				getContents: renderRouteRuleTypes,
 			},
 			{ nitro: true, node: true, nuxt: true }
 		);

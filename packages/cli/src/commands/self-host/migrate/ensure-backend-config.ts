@@ -13,10 +13,15 @@
  */
 
 import fs from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import * as p from '@clack/prompts';
+import { satisfies, valid, validRange } from 'semver';
+import { z } from 'zod';
 
+import { dependenciesOf, readPackageJson } from '~/commands/codemods/manifest';
+import type { CliDatabaseOption } from '~/commands/self-host/migrate/resolve-d1';
 import type { CliContext } from '~/context/types';
 import { CliError } from '~/core/errors';
 
@@ -56,6 +61,113 @@ export const DIALECTS = {
 } as const;
 
 export type Dialect = keyof typeof DIALECTS;
+
+// D1 connects through a Wrangler binding, so the config prompt in `DIALECTS`
+// has nothing to ask for. The backend still loads a driver for it.
+const DRIVERS = {
+	d1: '@effect/sql-d1',
+	mysql: DIALECTS.mysql.driver,
+	postgres: DIALECTS.postgres.driver,
+	sqlite: DIALECTS.sqlite.driver,
+} as const;
+
+const backendManifest = z.object({
+	dependencies: z.object({ effect: z.string().optional() }).optional(),
+	peerDependencies: z.record(z.string(), z.string()),
+});
+const driverManifest = z.object({ version: z.string() });
+
+// Resolve peers from the backend that provides createMigrator. A different
+// driver may be visible from the project root or the CLI itself.
+const resolveDriver = (dialect: keyof typeof DRIVERS, cliUrl: string) => {
+	const entry = createRequire(cliUrl).resolve('@c15t/backend');
+	const require = createRequire(entry);
+	// The backend exports dist/index.js but doesn't expose package.json.
+	const manifest = backendManifest.safeParse(require('../package.json'));
+	const driver = DRIVERS[dialect];
+	const peer = manifest.data?.peerDependencies[driver];
+	const required = peer && validRange(peer) ? peer : undefined;
+	const effect = manifest.data?.dependencies?.effect;
+	const effectVersion = effect && valid(effect);
+	return { driver, effectVersion, require, required };
+};
+
+const driverDependencies = async (dialect: Dialect, projectRoot: string) => {
+	const { driver, effectVersion, required } = resolveDriver(
+		dialect,
+		import.meta.url
+	);
+	const packages = [required ? `${driver}@${required}` : driver];
+	if (dialect !== 'sqlite' && effectVersion) {
+		const declared = dependenciesOf(await readPackageJson(projectRoot));
+		if (!Object.hasOwn(declared, 'effect')) {
+			packages.push(`effect@${effectVersion}`);
+		}
+	}
+	return packages;
+};
+
+/** Check only the driver the backend will load. Custom layers own their clients. */
+export const checkDatabaseDriver = (
+	database: CliDatabaseOption,
+	cliUrl = import.meta.url
+) => {
+	if (
+		!database ||
+		typeof database !== 'object' ||
+		!('dialect' in database) ||
+		!Object.hasOwn(DRIVERS, database.dialect)
+	) {
+		return;
+	}
+	const { driver, effectVersion, require, required } = resolveDriver(
+		database.dialect,
+		cliUrl
+	);
+	let manifestPath: string;
+	let installed: string | undefined;
+	try {
+		manifestPath = require.resolve(`${driver}/package.json`);
+		installed = driverManifest.safeParse(require(manifestPath)).data?.version;
+	} catch {
+		// Let the backend handle missing drivers and packages that hide metadata.
+		return;
+	}
+	if (
+		required &&
+		installed &&
+		valid(installed) &&
+		!satisfies(installed, required)
+	) {
+		throw new CliError('MIGRATION_DRIVER_INCOMPATIBLE', {
+			details: `Found ${driver}@${installed}. Install ${driver}@${required} to match @c15t/backend.`,
+		});
+	}
+
+	// Postgres and MySQL pass a Redacted URL across the package boundary.
+	// Each copy of Effect has its own registry, even at the same version.
+	// SQLite and D1 pass no Redacted value.
+	if (database.dialect === 'sqlite' || database.dialect === 'd1') {
+		return;
+	}
+	let separate: boolean;
+	try {
+		separate =
+			require.resolve('effect/Redacted') !==
+			createRequire(manifestPath).resolve('effect/Redacted');
+	} catch {
+		// Without both modules, let the backend report the load failure.
+		return;
+	}
+	if (separate) {
+		const target = effectVersion
+			? `effect@${effectVersion}`
+			: 'the same version of effect';
+		throw new CliError('MIGRATION_DRIVER_INCOMPATIBLE', {
+			details: `${driver} and @c15t/backend load separate copies of effect. Make sure your app supports ${target}, then pin it in the backend project and deduplicate effect. Rerun the migration plan.`,
+		});
+	}
+};
 
 interface PromptDependencies {
 	select: typeof p.select;
@@ -176,7 +288,10 @@ export const ensureBackendConfig = async function ensureBackendConfig(
 			'Environment'
 		);
 
-		return { dependencies: [DIALECTS[dialect].driver], path: targetPath };
+		return {
+			dependencies: await driverDependencies(dialect, context.projectRoot),
+			path: targetPath,
+		};
 	} catch (err) {
 		if (err instanceof Cancelled) {
 			return context.error.handleCancel('Operation cancelled.', {

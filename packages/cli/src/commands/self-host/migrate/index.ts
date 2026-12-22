@@ -18,38 +18,49 @@
  * production database, and adopting a 1.x schema is not a small change.
  */
 
-import { createMigrator } from '@c15t/backend';
+import type { DatabaseOption, Migrator } from '@c15t/backend';
 
 import { installDependencies } from '~/commands/generate/options/utils/dependencies';
-import { ensureBackendConfig } from '~/commands/self-host/migrate/ensure-backend-config';
+import {
+	checkDatabaseDriver,
+	ensureBackendConfig,
+} from '~/commands/self-host/migrate/ensure-backend-config';
 import { readDatabaseConfig } from '~/commands/self-host/migrate/read-config';
 import {
 	confirmApply,
 	describePlan,
 	isUpToDate,
 } from '~/commands/self-host/migrate/report';
+import { resolveMigrationDatabase } from '~/commands/self-host/migrate/resolve-d1';
 import type { CliContext } from '~/context/types';
 import { CliError } from '~/core/errors';
 import { TelemetryEventName } from '~/utils/telemetry';
 
 interface MigrateDependencies {
+	checkDatabaseDriver: typeof checkDatabaseDriver;
 	confirmApply: typeof confirmApply;
-	createMigrator: typeof createMigrator;
+	createMigrator: (database: DatabaseOption) => Promise<Migrator>;
 	describePlan: typeof describePlan;
 	ensureBackendConfig: typeof ensureBackendConfig;
 	installDependencies: typeof installDependencies;
 	isUpToDate: typeof isUpToDate;
 	readDatabaseConfig: typeof readDatabaseConfig;
+	resolveMigrationDatabase: typeof resolveMigrationDatabase;
 }
 
 const defaultMigrateDependencies: MigrateDependencies = {
+	checkDatabaseDriver,
 	confirmApply,
-	createMigrator,
+	createMigrator: async (database) => {
+		const { createMigrator } = await import('@c15t/backend');
+		return createMigrator(database);
+	},
 	describePlan,
 	ensureBackendConfig,
 	installDependencies,
 	isUpToDate,
 	readDatabaseConfig,
+	resolveMigrationDatabase,
 };
 
 export const migrate = async function migrate(
@@ -86,6 +97,7 @@ export const migrate = async function migrate(
 			autoInstall: true,
 			context,
 			dependenciesToAdd: configResult.dependencies,
+			saveExact: true,
 		});
 	}
 
@@ -93,12 +105,21 @@ export const migrate = async function migrate(
 		context,
 		configResult.path
 	);
+	dependencies.checkDatabaseDriver(database);
 
-	// Disposed at the end: it owns the connection pool, and a CLI process
-	// holding one open does not exit.
-	const migrator = dependencies.createMigrator(database);
+	// A D1 binding description becomes a live binding here, through a Wrangler
+	// proxy that, like the migrator's pool, must be released for the process
+	// to exit.
+	const resolved = await dependencies.resolveMigrationDatabase(
+		database,
+		configResult.path
+	);
+	let migrator: Migrator | undefined;
 
 	try {
+		// Disposed at the end: it owns the connection pool, and a CLI process
+		// holding one open does not exit.
+		migrator = await dependencies.createMigrator(resolved.database);
 		const planned = await migrator.plan();
 
 		if (planned.blocked !== undefined) {
@@ -144,6 +165,10 @@ export const migrate = async function migrate(
 		});
 		return { report: applied, status: 'applied' };
 	} finally {
-		await migrator.dispose();
+		try {
+			await migrator?.dispose();
+		} finally {
+			await resolved.dispose();
+		}
 	}
 };

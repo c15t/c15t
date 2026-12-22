@@ -16,14 +16,18 @@
  *    catches a vendor refusing to install, so a check our own stub already
  *    satisfies protects nothing and reports green forever.
  */
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 
 import {
 	loadScripts,
 	registerVendorContractCleanup,
 } from '../src/e2e-test-utils';
 import type { LiveVendorProbeConfig } from './types';
-import { liveVendorProbeConfigs } from './vendors';
+import {
+	customerIoSettingsPath,
+	getLiveVendorProbeConfig,
+	liveVendorProbeConfigs,
+} from './vendors';
 
 /** Grants every category — the stub a fully consenting visitor would see. */
 const allGranted = {
@@ -80,6 +84,35 @@ describe('vendor stub contracts', () => {
 			'elqSetSiteId',
 			'c15t-placeholder-site',
 		]);
+	});
+
+	it('uses local Customer.io settings and requires completed initialization', () => {
+		const config = getLiveVendorProbeConfig('customer-io');
+		if (!config) {
+			throw new Error('Missing Customer.io probe configuration.');
+		}
+		bootstrapOnly(config);
+		const queue: unknown = window.cioanalytics;
+		assert(Array.isArray(queue) && '_writeKey' in queue);
+		assert.isString(queue._writeKey);
+		expect(queue).toMatchObject({
+			_cdn: window.location.origin,
+			_loadOptions: { integrations: { 'Customer.io Data Pipelines': false } },
+		});
+		expect(`/v1/projects/${queue._writeKey}/settings`).toBe(
+			customerIoSettingsPath
+		);
+		expect(config.runtimeCheck?.().ok).toBe(false);
+
+		const sdk = {
+			initialize: () => undefined,
+			initialized: false,
+			page: () => undefined,
+		};
+		window.cioanalytics = sdk;
+		expect(config.runtimeCheck?.().ok).toBe(false);
+		sdk.initialized = true;
+		expect(config.runtimeCheck?.().ok).toBe(true);
 	});
 
 	it('requires the real PostHog loader to replay a snippet queue', () => {

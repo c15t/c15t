@@ -1,135 +1,89 @@
 ---
 title: Quickstart
-description: Resolve consent on the server in a TanStack Start root loader, render the banner in the first HTML, and gate vendor scripts, using Inth as the consent backend.
+description: Set up a TanStack Start cookie banner with c15t, resolve policy on the server and check that PostHog waits for analytics consent.
 seoTitle: 'TanStack Start cookie banner: c15t SSR quickstart'
 group: frameworks
 ---
 
-## Before you start
+Render the c15t banner on the TanStack Start server and keep the visitor's
+choice across client-side navigation.
 
-This guide sets up the recommended path for a TanStack Start app with server
-rendering. On each request, a server function in the root loader reads the
-visitor's consent cookie and location headers, resolves their policy from a
-build-time policy manifest, and hands the result to `ConsentRoot`. The banner is
-part of the first HTML. Most vendor helper scripts the visitor's consent allows
-start before the page hydrates; see
-[Rendering](/docs/frameworks/tanstack-start/rendering).
+For streaming, prerendering or SPA mode, [choose a rendering path](/docs/frameworks/tanstack-start/rendering).
 
-It needs a running Start server. For SPA mode, prerendered pages or a static
-host, or to stream the page before consent resolves, see
-[rendering](/docs/frameworks/tanstack-start/rendering).
+- Use React 18 or 19 and `@tanstack/react-start` 1.168.60 or later in the 1.x series.
+- Use the URL of your [self-hosted c15t backend](/docs/self-host/quickstart) or
+  [Inth project](https://inth.com/dashboard/sign-up?framework=tanstack-start).
+  Add your site to the trusted origins. Use an opt-in policy with `measurement`.
 
-You need an [Inth project](https://inth.com/dashboard/sign-up?framework=tanstack-start). In the project, set the policy
-rules for your regions, add your site's origin to the trusted origins, and copy
-the backend URL.
-[Choose your setup](/docs/concepts/choose-your-setup#set-up-the-consent-backend)
-covers local mode for development and tests.
+## Set up with an agent
 
-The setup bundles your policy into the server at build time, the
-recommended production setup. Rebuild after changing policies, translations
-or vendors.
+For a new c15t installation, run this in the app directory to start Codex.
+Add `--plan` to preview the prompt without launching an agent.
 
-The adapter works with `@tanstack/react-start` 1.168.60 or a later 1.x
-release, including TanStack Start 1.0, on React 18 or 19. Keep
-`@tanstack/react-router` at the version your Start release depends on, or the
-app loads two copies of the router. That's 1.170.41 for Start 1.168.60 and
-1.170.43 for 1.169.0, the first Start 1.0 release. Later Start releases need
-later routers.
+```sh
+npx @c15t/cli setup --codex --framework tanstack-start
+```
 
-If you're upgrading an existing app to TanStack Start 1.0, upgrade Node.js to
-22.12 or later and Vite to 8 or later first. Start 1.0 also renames
-`.inputValidator()` on `createServerFn()` and `createMiddleware()` to
-`.validator()`, so rename any calls in your app. c15t doesn't call it.
+<Prompt title="Set up c15t for TanStack Start" description="Or paste this task into your coding agent.">
+  1. Confirm that TanStack Start renders pages per request. Stop and tell me if the app uses SPA mode or prerendering. Preserve existing c15t versions and configuration.
+  2. Install `c15t` and `@c15t/integrations` in a new app. Read the TanStack Start quickstart in `node_modules/c15t/AGENTS.md`. Ask for the backend URL if missing.
+  3. Register the Vite plugin before Start, declare the server function in the app and mount one consent root. Keep vendor functions out of loader data.
+  4. Verify server HTML, the saved refusal and PostHog after a grant. Report file changes and network results.
+</Prompt>
 
-## Install c15t
+## 1. Install c15t
 
 <CommandTabs command="c15t @c15t/integrations" mode="install" />
 
-`c15t` contains the TanStack Start adapter at `c15t/tanstack-start`.
-`@c15t/integrations` holds the vendor loaders used below.
+Keep `@tanstack/react-router` at the version your Start release depends on.
+Two router versions can load separate copies of the router.
 
-## Bundle your policy at build time
+## 2. Configure Vite
 
-Add the `consentManifest` plugin to `vite.config.ts`, before `tanstackStart()`:
-
-<include src="../../shared/examples/tanstack-start/vite-config.mdx" />
-
-During `vite build`, or in `vite dev` when the server first loads it, the
-plugin downloads your project's public policy from `${backendURL}/manifest` and serves it to server code as
-`snapshot` from `c15t/generated`. In the browser bundle, `snapshot` is
-`undefined`, so the policy stays on the server. No file is written into your
-project.
-
-Set `VITE_C15T_BACKEND_URL` to your project's backend URL, exactly as Inth
-shows it, including any path prefix, in `.env` or wherever you build:
+Set `VITE_C15T_BACKEND_URL` in `.env` and your build environment.
+Replace the example with your backend URL, including any path prefix.
 
 ```sh title=".env"
 VITE_C15T_BACKEND_URL=https://your-project.inth.app
 ```
 
-If your app already sets `VITE_INTH_PROJECT_URL` for other Inth SDKs, that works
-too. When both are set, `VITE_C15T_BACKEND_URL` wins.
+### Bundle your policy at build time
 
-The example app's `.env` points at `https://example-inth.inth.app`, a demo
-project. The server function and `ConsentRoot` read the URL from the plugin,
-so the app code never repeats it. If you pass `backendURL` to the plugin
-instead, the plugin sets the variable to that URL. Vite writes its value into
-the server and browser builds, so setting it when you start a built app has
-no effect.
+Register `consentManifest()` before `tanstackStart()` in `vite.config.ts`.
 
-<include src="../../shared/build-time-manifest-notes.mdx" />
+<include src="../../shared/examples/tanstack-start/vite-config.mdx" />
 
-<include src="../../shared/vite-build-manifest.mdx" />
+The policy stays on the server. Rebuild after changing policies, translations
+or vendors. See [manifest download errors](/docs/concepts/modes#what-happens-when-the-download-fails).
 
-To apply policy edits without rebuilding, pass
-`createConsentStateHandler({ mode: manifest({ source: 'runtime' }) })`, with
-`manifest` from `c15t/tanstack-start`. The server function then fetches and
-caches the policy at runtime; see
-[runtime fetching](/docs/frameworks/tanstack-start/rendering#await-consent-in-the-loader).
+## 3. Add the banner and privacy settings
 
-## Resolve consent in the root route
+### Resolve consent in the root route
 
-Replace or merge `src/routes/__root.tsx`:
+Declare `createServerFn()` in your own app so Start can compile the server
+code. Await the result in the root loader and pass it to `ConsentRoot`.
 
 <include src="../../shared/examples/tanstack-start/root.mdx" />
 
-What each part does:
+Keep `scripts` in the route module. The loader can only return serializable
+data. Replace `phc_your_project_key` with your PostHog key, add
+`region: 'us'` for a US project and remove any other PostHog loader.
 
-- **`getConsentState`** runs on the server. `createConsentStateHandler()`
-  takes no options here: it uses `manifest()`, the default mode, and reads the
-  backend URL and the snapshot from `consentManifest()`. It reads
-  the `c15t` cookie and the location headers your host or CDN adds, such as
-  `cf-ipcountry` or `x-vercel-ip-country`, then resolves this visitor's policy
-  from the bundled snapshot, so the render never waits on Inth.
-  [Geography headers](/docs/frameworks/tanstack-start/geography-headers) lists
-  the headers it reads. Declare the `createServerFn()` call in your own module,
-  as shown. Start's compiler finds server code by that call site and removes
-  it from the browser build. The browser build's `c15t/generated` exports
-  `snapshot: undefined`, so the policy never ships to the browser. A server
-  function built inside a package does not work. In the browser build,
-  `@c15t/tanstack-start/server` carries only `consentLoaderOptions`; its other
-  helpers throw if browser code calls them.
-- **The loader** awaits the result. `consentLoaderOptions` stops the loader
-  from running again on client-side navigation, since the visitor's consent
-  state does not change between routes.
-- **`ConsentRoot`** creates the consent runtime from that state, so the server
-  HTML and the first browser render match. The state carries the backend URL,
-  the mode and the route prefix, so `ConsentRoot` needs only `state`. The
-  browser sends its requests, including consent saves, straight to the
-  backend URL the server function used, so saves reach the project the
-  snapshot came from.
-- **`scripts`** stays in this module. A server function can only return
-  serializable data, and vendor loaders contain functions. PostHog waits for
-  measurement permission, so your policy must include that category. Replace
-  `phc_your_project_key` with your PostHog project key; PostHog uses its EU
-  host, so add `region: 'us'` for a US project. Remove any other PostHog
-  loader from your app so PostHog loads once.
-- **No stylesheet** is linked. `ConsentBanner` renders its rules into the
-  server HTML, and `ConsentDialog` adds its own when it opens.
+## 4. Verify consent
+
+Run `vite build` and start your production server. For a local test
+without [country headers](/docs/frameworks/tanstack-start/geography-headers),
+pass `{ country: 'DE' }` to `createConsentStateHandler`. Remove the override
+after the test.
+
+1. Open a private window. Look for `data-testid="consent-banner-root"` in the page source and no PostHog traffic in **Network**.
+2. Click **Reject All**. Check that `POST /subjects` succeeds. Reload. The page source no longer contains the banner.
+3. Open **Privacy settings**, enable **Analytics** and save. PostHog's `array.js` loads.
+4. Turn it off and save. The page reloads without PostHog.
 
 ## Gate your own features
 
-Read a category's permission with `useConsent` from `c15t/tanstack-start`:
+Read the current permission inside `ConsentRoot`.
 
 {/* example: fragment */}
 
@@ -141,44 +95,9 @@ export function MarketingBanner() {
 }
 ```
 
-`useConsent` returns the permission right now. Under an opt-out policy it can be
-`true` before the visitor has chosen anything. Read
-[how consent works](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice)
-before you record or report choices. For iframes, use `ConsentGate`; see
-[scripts and embeds](/docs/frameworks/tanstack-start/scripts).
-
-## Check that it works
-
-Build the app with `vite build`, start the production server, and open the site
-in a private window with DevTools open on the Network tab. Test under a policy
-that asks for a choice, such as an EU opt-in policy. Your host must send a
-country header; locally, add `country: 'DE'` to the `createConsentStateHandler`
-options for the test only.
-
-1. **Server HTML.** View the page source. It contains an element with
-   `data-testid="consent-banner-root"`.
-2. **Before a choice.** There are no requests to `posthog.com`.
-3. **Reject All.** The banner closes and the vendor requests stay absent.
-4. **Reload and view source again.** The HTML no longer contains the banner,
-   because the server read the stored rejection from the `c15t` cookie.
-5. **Privacy settings.** The footer link opens the dialog with **Analytics** (the
-   `measurement` category) and **Marketing** off. Turn on **Analytics** and
-   save. PostHog's `array.js` loads.
-6. **Turn Analytics off again.** The page reloads and PostHog does not load.
-
-[Troubleshooting](/docs/frameworks/tanstack-start/troubleshooting) covers the
-common failures. [Verify consent](/docs/guides/verify-consent) has the full
-release checklist.
+An opt-out policy can grant permission [before a visitor chooses](/docs/concepts/how-consent-works#a-permission-is-not-a-recorded-choice).
 
 ## Next steps
 
-- [Rendering](/docs/frameworks/tanstack-start/rendering) for streaming, SPA mode,
-  prerendering and a same-origin consent route.
-- [Scripts and embeds](/docs/frameworks/tanstack-start/scripts) for more vendors,
-  iframes and network blocking.
-- [Customize](/docs/frameworks/tanstack-start/customize) for colors, fonts, layout
-  and copy.
-- [Components](/docs/frameworks/tanstack-start/components) and
-  [hooks](/docs/frameworks/tanstack-start/hooks).
-- The runnable app in `examples/tanstack-start` of the
-  [c15t repository](https://github.com/c15t/c15t) contains this setup.
+- [Gate iframes and other scripts](/docs/frameworks/tanstack-start/scripts).
+- [Troubleshoot server rendering](/docs/frameworks/tanstack-start/troubleshooting) or [verify your setup](/docs/guides/verify-consent).

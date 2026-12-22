@@ -51,8 +51,9 @@ export interface StorageConfig {
 	 * @default false
 	 *
 	 * @remarks
-	 * When true, cookies will automatically work across all subdomains
-	 * (e.g., app.example.com, www.example.com, dashboard.example.com)
+	 * Uses a temporary cookie to find the broadest domain the browser accepts,
+	 * such as `.example.co.uk` for `app.example.co.uk`. To skip this check,
+	 * leave this off and set `defaultDomain` explicitly.
 	 */
 	crossSubdomain?: boolean;
 

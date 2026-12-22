@@ -27,19 +27,12 @@ const PHASE_ORDER: LiveProbePhase[] = [
  * ```
  */
 export const buildMonitorIssueTitle = function buildMonitorIssueTitle(
-	vendor: string
+	vendor: string,
+	contract?: string
 ): string {
-	return `${MONITOR_ISSUE_TITLE_PREFIX} ${vendor} live script contract failed`;
+	const subject = contract ? `${vendor} (${contract})` : vendor;
+	return `${MONITOR_ISSUE_TITLE_PREFIX} ${subject} live script contract failed`;
 };
-
-const escapeRegExp = function escapeRegExp(value: string): string {
-	return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-};
-
-const MONITOR_ISSUE_TITLE_PATTERN = new RegExp(
-	`^${escapeRegExp(MONITOR_ISSUE_TITLE_PREFIX)} (\\S+) live script contract failed$`,
-	'u'
-);
 
 const SIGNATURE_MARKER_PATTERN =
 	/<!-- c15t-monitor-signature: (?<capture1>[a-z, ]*) -->/u;
@@ -66,20 +59,6 @@ const sanitizeInline = function sanitizeInline(value: string): string {
 	}
 
 	return `${flattened.slice(0, 300)}…`;
-};
-
-/**
- * Extracts the vendor id from a monitor issue title.
- *
- * @returns The vendor id, or `undefined` when the title is not a monitor
- * issue title.
- */
-export const vendorFromMonitorIssueTitle = function vendorFromMonitorIssueTitle(
-	title: string
-): string | undefined {
-	const match = MONITOR_ISSUE_TITLE_PATTERN.exec(title.trim());
-
-	return match?.[1];
 };
 
 /**
@@ -237,9 +216,12 @@ export const buildMonitorRecoveryComment = function buildMonitorRecoveryComment(
 	result: LiveVendorResult,
 	report: LiveVendorReport
 ): string {
+	const contract = result.contract
+		? ` (${sanitizeInline(result.contract)})`
+		: '';
 	const runLine = report.runUrl ? ` in ${report.runUrl}` : '';
 
-	return `\`${result.vendor}\` passed the live vendor probes again${runLine}. Closing this monitor issue automatically.`;
+	return `\`${result.vendor}\`${contract} passed the live vendor probes again${runLine}. Closing this monitor issue automatically.`;
 };
 
 /**
@@ -292,12 +274,13 @@ export const planMonitorIssueActions = function planMonitorIssueActions(
 	report: LiveVendorReport,
 	existingIssues: ExistingMonitorIssue[]
 ): MonitorIssuePlan {
-	const openIssueByVendor = new Map<string, ExistingMonitorIssue>();
-
+	// A replacement probe cannot establish that the previous one recovered.
+	// Match the full title so old and new contracts can coexist for one vendor.
+	const openIssueByTitle = new Map<string, ExistingMonitorIssue>();
 	for (const issue of existingIssues) {
-		const vendor = vendorFromMonitorIssueTitle(issue.title);
-		if (vendor && !openIssueByVendor.has(vendor)) {
-			openIssueByVendor.set(vendor, issue);
+		const title = issue.title.trim();
+		if (!openIssueByTitle.has(title)) {
+			openIssueByTitle.set(title, issue);
 		}
 	}
 
@@ -308,7 +291,8 @@ export const planMonitorIssueActions = function planMonitorIssueActions(
 			continue;
 		}
 
-		const openIssue = openIssueByVendor.get(result.vendor);
+		const title = buildMonitorIssueTitle(result.vendor, result.contract);
+		const openIssue = openIssueByTitle.get(title);
 
 		if (!result.ok) {
 			const body = buildMonitorIssueBody(result, report);
@@ -327,7 +311,7 @@ export const planMonitorIssueActions = function planMonitorIssueActions(
 			} else {
 				plan.create.push({
 					body,
-					title: buildMonitorIssueTitle(result.vendor),
+					title,
 					vendor: result.vendor,
 				});
 			}

@@ -7,6 +7,7 @@
  * default configuration options.
  */
 
+import { readCookieValueFromHeader } from './read-cookie-value-from-header';
 import type { CookieOptions, StorageConfig } from './types';
 
 /**
@@ -32,45 +33,53 @@ export const getDefaultCookieOptions = function getDefaultCookieOptions(
 };
 
 /**
- * The cookie domain {@link getRootDomain} picks for a hostname: the hostname
- * itself for `localhost` and IP addresses, else the last two labels with a
- * leading dot. A server uses it to set a cookie the browser would set.
- *
- * @param hostname - A hostname without a port.
- * @returns Root domain, e.g. `.example.com` for `app.example.com`.
+ * The host and every parent domain of it with at least two labels,
+ * as cookie domains: `a.app.example.com`, `app.example.com`, `example.com`.
+ * None for `localhost` or an IP address, which take host-only cookies.
  *
  * @internal
  */
-export const rootDomainOf = function rootDomainOf(hostname: string): string {
-	// Handle localhost and IP addresses
-	if (hostname === 'localhost' || /^\d+\.\d+\.\d+\.\d+$/u.test(hostname)) {
-		return hostname;
+export const cookieDomainsOf = function cookieDomainsOf(
+	host: string
+): string[] {
+	if (!host.includes('.') || /^[\d.]+$/u.test(host) || host.includes(':')) {
+		return [];
 	}
+	const labels = host.split('.');
+	return labels.slice(0, -1).map((_, index) => labels.slice(index).join('.'));
+};
 
-	// Split hostname and get last two parts (e.g., example.com)
-	const parts = hostname.split('.');
+const probedDomains = new Map<string, string>();
 
-	// Handle edge cases (e.g., co.uk, com.au)
-	// For simplicity, just use last two parts
-	if (parts.length >= 2) {
-		return `.${parts.slice(-2).join('.')}`;
+/**
+ * Browsers reject cookies on public suffixes such as co.uk and github.io.
+ * Try the broadest domain first and remove the probe even if reading throws.
+ */
+const acceptsCookie = function acceptsCookie(domain: string): boolean {
+	const name = `c15t-domain-probe-${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+	const scope = `path=/; domain=${domain}; SameSite=Lax`;
+	document.cookie = `${name}=1; max-age=10; ${scope}`;
+	try {
+		return readCookieValueFromHeader(document.cookie, name) === '1';
+	} finally {
+		document.cookie = `${name}=; max-age=0; ${scope}`;
 	}
-
-	return hostname;
 };
 
 /**
- * Gets the root domain for cross-subdomain cookies.
+ * Finds the broadest domain the browser accepts for a shared cookie.
  *
- * @returns Root domain with leading dot (e.g., '.example.com')
+ * @returns A domain such as `.example.co.uk` for `app.example.co.uk`,
+ * the hostname for localhost and IP addresses, or an empty string outside
+ * the browser.
  *
  * @remarks
- * Use this helper to enable consent sharing across all subdomains.
- * For example, if you want consent on app.example.com to apply to www.example.com.
+ * The first lookup sets and removes a temporary cookie. Successful lookups
+ * are cached for the page. If cookies are unavailable, the helper falls back
+ * to the last two labels and retries on the next call.
  *
  * @example
  * ```typescript
- * // Enable cross-subdomain consent
  * createPersistence({ kernel, storageConfig: { defaultDomain: getRootDomain() } });
  * ```
  *
@@ -80,5 +89,24 @@ export const getRootDomain = function getRootDomain(): string {
 	if (typeof window === 'undefined') {
 		return '';
 	}
-	return rootDomainOf(window.location.hostname);
+	const hostname = window.location.hostname.replace(/\.$/u, '');
+	const known = probedDomains.get(hostname);
+	if (known !== undefined) {
+		return known;
+	}
+	const domains = cookieDomainsOf(hostname).reverse();
+	if (typeof document !== 'undefined') {
+		try {
+			for (const candidate of domains) {
+				const domain = `.${candidate}`;
+				if (acceptsCookie(domain)) {
+					probedDomains.set(hostname, domain);
+					return domain;
+				}
+			}
+		} catch {
+			// Browser storage may be blocked until the visitor grants access.
+		}
+	}
+	return domains[0] ? `.${domains[0]}` : hostname;
 };

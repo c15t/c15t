@@ -119,7 +119,7 @@ describe('ConsentRoot: script loader before hydration', () => {
 		expect(loads.created).toBe(0);
 	});
 
-	test('the provider mounts the module the root loaded', async () => {
+	test('a client mount keeps the inline script inert and starts the loader', async () => {
 		const container = document.createElement('div');
 		document.body.append(container);
 		root = createRoot(container);
@@ -134,5 +134,7 @@ describe('ConsentRoot: script loader before hydration', () => {
 		);
 		// One mount from the module the root's import already loaded.
 		await vi.waitFor(() => expect(loads.created).toBe(1));
+		// React warns if createRoot renders an executable script, even empty.
+		expect(container.querySelector('script')?.type).toBe('text/plain');
 	});
 });

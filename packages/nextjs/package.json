@@ -1,7 +1,7 @@
 {
 	"name": "@c15t/nextjs",
 	"version": "3.3.0",
-	"description": "Next.js cookie consent banner and consent management platform for c15t. Server-rendered for the App Router and Pages Router, with a consent dialog and preference center.",
+	"description": "Add a Next.js cookie banner with the c15t community edition, or use @inth/nextjs for new apps that need hosted consent records.",
 	"keywords": [
 		"app-router",
 		"banner",
@@ -162,6 +162,7 @@
 		"prebuild": "genversion --esm --semi src/version.ts",
 		"prepack": "bun run build:docs && bun ../../scripts/verify-package-artifacts.ts",
 		"test": "bun prebuild && vitest run --passWithNoTests",
+		"test:chromium": "bun prebuild && bun ../../scripts/run-in-playwright-image.ts vitest run --passWithNoTests",
 		"test:watch": "bun prebuild && vitest --passWithNoTests"
 	},
 	"dependencies": {

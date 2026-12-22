@@ -37,6 +37,29 @@ handler. A production build needs `DATABASE_URL`, or set
 C15T_NUXT_FUTURE=1 bun run --cwd internals/fixtures/nuxt-vapor build
 ```
 
+## Nuxt 5
+
+`future.compatibilityVersion: 5` still runs Nitro v2. To build on Nuxt 5
+itself, which runs Nitro v3, switch the fixture's dependencies for one run and
+restore them afterwards. Commit or set aside your own changes to `bun.lock`
+and this fixture's `package.json` first, because the restore step discards
+them. The journeys need the Chromium that
+[`internals/fixtures/acceptance`](../acceptance/README.md) installs.
+
+```bash
+cd internals/fixtures/nuxt-vapor
+bun add "nuxt@^5.0.0-0" nitro@latest --minimum-release-age=0
+cd ../../..
+bun turbo run build --filter="@c15t/fixture-nuxt-vapor^..."
+EXAMPLE_TARGET=nuxt-vapor bun run --cwd internals/fixtures/acceptance test
+git checkout bun.lock internals/fixtures/nuxt-vapor/package.json
+bun install
+```
+
+`.github/workflows/nuxt-compat.yml` runs these steps every night. The lockfile
+stays on Nuxt 4 because `bunfig.toml` holds back package versions newer than
+three days, and a prerelease is often newer than that.
+
 ## Tests
 
 The `nuxt-vapor` and `nuxt-vapor-future` targets in `internals/fixtures/acceptance` run the

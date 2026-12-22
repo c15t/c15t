@@ -5,6 +5,7 @@
  * Registered by `createApp` unless `script.enabled` is `false`.
  */
 
+import { matchesIfNoneMatch } from '@c15t/schema/types';
 import { describeRoute } from 'hono-openapi';
 
 import type { RouteContext } from '../context';
@@ -78,7 +79,7 @@ export const register = function register({
 			c.header('ETag', result.etag);
 			c.header('Content-Type', 'text/javascript; charset=utf-8');
 			c.header('X-Content-Type-Options', 'nosniff');
-			if (c.req.header('If-None-Match') === result.etag) {
+			if (matchesIfNoneMatch(c.req.header('If-None-Match'), result.etag)) {
 				return c.body(null, 304);
 			}
 			return c.body(result.body);

@@ -21,7 +21,7 @@ import {
 } from '@c15t/schema';
 import type { ConsentItem } from '@c15t/schema';
 import { getIpAddress } from '@c15t/schema/geo';
-import { Effect } from 'effect';
+import { Effect, Option } from 'effect';
 import { SqlClient } from 'effect/sql';
 import { describeRoute } from 'hono-openapi';
 import * as v from 'valibot';
@@ -38,6 +38,7 @@ import {
 	listByExternalId,
 } from '../../repository/subject';
 import type { ConsentRow } from '../../repository/subject';
+import { D1Binding } from '../../sql/d1';
 import { validateRequestAuth } from '../auth';
 import { prepareSubmission } from '../consent-submission';
 import type { AppOptions, RouteContext } from '../context';
@@ -519,22 +520,45 @@ export const register = function register({
 					// transaction, so a link that fails creates no subject; the
 					// subject row is locked for the rest of it, so concurrent links
 					// of one subject run one after another.
-					const sql = yield* SqlClient.SqlClient;
-					const linked = yield* sql.withTransaction(
-						Effect.gen(function* createAndLink() {
-							if (v.is(subjectIdSchema, subjectId)) {
-								yield* findOrCreateForUpdate({ subjectId });
-							}
-							return yield* linkExternalId({
-								externalId: input.externalId,
-								identityProvider,
-								ipAddress: getIpAddress(c.req.raw.headers, options.ipAddress),
-								subjectId,
-								userAgent: c.req.header('user-agent') ?? null,
-								verifiedBy: identity.verified ? identity.by : null,
-							});
-						})
-					);
+					const linkInput = {
+						externalId: input.externalId,
+						identityProvider,
+						ipAddress: getIpAddress(c.req.raw.headers, options.ipAddress),
+						subjectId,
+						userAgent: c.req.header('user-agent') ?? null,
+						verifiedBy: identity.verified ? identity.by : null,
+					};
+
+					const d1 = yield* Effect.serviceOption(D1Binding);
+
+					let linked:
+						| {
+								externalId: string;
+								id: string;
+								identityProvider: string;
+						  }
+						| undefined;
+
+					if (Option.isSome(d1)) {
+						// D1: optional creation, link and audit run in one batch.
+						linked = yield* linkExternalId({
+							...linkInput,
+							createIfMissing: v.is(subjectIdSchema, subjectId),
+						});
+					} else {
+						// PostgreSQL, MySQL and SQLite keep the interactive transaction.
+						const sql = yield* SqlClient.SqlClient;
+
+						linked = yield* sql.withTransaction(
+							Effect.gen(function* createAndLink() {
+								if (v.is(subjectIdSchema, subjectId)) {
+									yield* findOrCreateForUpdate({ subjectId });
+								}
+
+								return yield* linkExternalId(linkInput);
+							})
+						);
+					}
 
 					if (linked === undefined) {
 						return yield* new NotFoundError({

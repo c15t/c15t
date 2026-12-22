@@ -1,0 +1,11 @@
+{
+	"$schema": "https://turborepo.dev/schema.v2.json",
+	"extends": ["//"],
+	"tasks": {
+		// The policy driver tests import @c15t/integrations source, which
+		// resolves #inline-start from that package's build output.
+		"test": {
+			"dependsOn": ["$TURBO_EXTENDS$", "@c15t/integrations#build"]
+		}
+	}
+}

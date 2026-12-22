@@ -18,6 +18,7 @@ interface InstallDependenciesOptions {
 	dependenciesToAdd: string[];
 	handleCancel?: (value: unknown) => boolean;
 	autoInstall?: boolean;
+	saveExact?: boolean;
 }
 
 export const installDependencies = async function installDependencies({
@@ -25,6 +26,7 @@ export const installDependencies = async function installDependencies({
 	dependenciesToAdd,
 	handleCancel,
 	autoInstall = false,
+	saveExact = false,
 }: InstallDependenciesOptions) {
 	const { telemetry, logger } = context;
 	const s = context.flags.json
@@ -68,7 +70,9 @@ export const installDependencies = async function installDependencies({
 		await addAndInstallDependenciesViaPM(
 			context.projectRoot,
 			dependenciesToAdd,
-			context.packageManager.name
+			context.packageManager.name,
+			undefined,
+			saveExact
 		);
 		s.stop(
 			`✅ Dependencies installed: ${dependenciesToAdd.map((d) => color.cyan(d)).join(', ')}`
@@ -94,7 +98,8 @@ export const installDependencies = async function installDependencies({
 		});
 		const pmCommand = getManualInstallCommand(
 			dependenciesToAdd,
-			context.packageManager.name
+			context.packageManager.name,
+			saveExact
 		);
 		logger.info(
 			`Please try running '${pmCommand}' manually in ${color.cyan(path.relative(context.cwd, context.projectRoot))}.`

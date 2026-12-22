@@ -30,7 +30,10 @@
 
 // oxlint-disable-next-line max-classes-per-file -- Preserve declaration order, interface shape, and public compatibility.
 import { Effect, Layer, Redacted } from 'effect';
-import type { SqlClient } from 'effect/sql';
+import { SqlClient } from 'effect/sql';
+
+import { D1Binding } from '../sql/d1';
+import type { D1Database } from '../sql/d1';
 
 /** A database this backend can connect to, described rather than constructed. */
 export type DatabaseConfig =
@@ -67,6 +70,11 @@ export type DatabaseConfig =
 			readonly dialect: 'sqlite';
 			/** A path, or `':memory:'`. */
 			readonly filename: string;
+	  }
+	| {
+			readonly dialect: 'd1';
+			/** Cloudflare D1 binding. */
+			readonly db: D1Database;
 	  };
 
 /**
@@ -122,34 +130,40 @@ export class DriverNotInstalledError extends Error {
 	}
 }
 
-const driver = {
-	mysql: '@effect/sql-mysql2',
-	postgres: '@effect/sql-pg',
-	sqlite: '@effect/sql-sqlite-node',
-} as const;
+// Turbopack treats a literal import as optional only inside a try block.
+// Keep the specifiers visible so bundlers can still trace the installed driver.
+// Effect.promise defers each import until the runtime builds the chosen layer.
+const postgresDriver = Effect.promise(async () => {
+	try {
+		return await import('@effect/sql-pg');
+	} catch {
+		throw new DriverNotInstalledError('postgres', '@effect/sql-pg');
+	}
+});
 
-/**
- * Imports a driver, turning "not installed" into an actionable message.
- *
- * Exported for its test: the failure only happens when an optional peer is
- * absent, and all three are present in this repo, so the only way to exercise
- * it is to hand it an importer that fails. Not part of the public API.
- *
- * @internal
- */
-export const loadDriver = <A>(
-	dialect: DatabaseConfig['dialect'],
-	importer: () => Promise<A>
-): Effect.Effect<A> =>
-	Effect.tryPromise({
-		catch: () => new DriverNotInstalledError(dialect, driver[dialect]),
-		try: importer,
-	}).pipe(
-		// A missing driver is a configuration error the operator must fix, not a
-		// condition the backend can recover from, so it is a defect rather than
-		// a typed failure every caller would have to thread through.
-		Effect.orDie
-	);
+const d1Driver = Effect.promise(async () => {
+	try {
+		return await import('@effect/sql-d1');
+	} catch {
+		throw new DriverNotInstalledError('d1', '@effect/sql-d1');
+	}
+});
+
+const mysqlDriver = Effect.promise(async () => {
+	try {
+		return await import('@effect/sql-mysql2');
+	} catch {
+		throw new DriverNotInstalledError('mysql', '@effect/sql-mysql2');
+	}
+});
+
+const sqliteDriver = Effect.promise(async () => {
+	try {
+		return await import('@effect/sql-sqlite-node');
+	} catch {
+		throw new DriverNotInstalledError('sqlite', '@effect/sql-sqlite-node');
+	}
+});
 
 /**
  * Appends a Postgres startup option to a connection URL.
@@ -242,10 +256,30 @@ const fromConfig = (
 	// connect" at layer-construction time.
 ): Layer.Layer<SqlClient.SqlClient, unknown> => {
 	switch (config.dialect) {
+		case 'd1':
+			return Layer.unwrap(
+				Effect.map(d1Driver, ({ D1Client }) => {
+					const sqlLayer = Layer.effect(
+						SqlClient.SqlClient,
+						D1Client.D1Client
+					).pipe(
+						Layer.provide(
+							D1Client.layer({
+								// The driver is typed against Cloudflare's whole binding but
+								// calls only what `D1Database` declares. Naming Cloudflare's
+								// type here would put an optional package in our public types.
+								db: config.db as Parameters<typeof D1Client.layer>[0]['db'],
+							})
+						)
+					);
+
+					return Layer.merge(sqlLayer, Layer.succeed(D1Binding, config.db));
+				})
+			);
 		case 'postgres':
 			return Layer.unwrap(
 				Effect.map(
-					loadDriver('postgres', () => import('@effect/sql-pg')),
+					postgresDriver,
 					// Redacted because the URL carries credentials, and Effect keeps
 					// them out of logs and error messages by construction.
 					({ PgClient }) =>
@@ -258,18 +292,14 @@ const fromConfig = (
 			);
 		case 'mysql':
 			return Layer.unwrap(
-				Effect.map(
-					loadDriver('mysql', () => import('@effect/sql-mysql2')),
-					({ MysqlClient }) =>
-						MysqlClient.layer({ url: Redacted.make(withMysqlUtc(config.url)) })
+				Effect.map(mysqlDriver, ({ MysqlClient }) =>
+					MysqlClient.layer({ url: Redacted.make(withMysqlUtc(config.url)) })
 				)
 			);
 		case 'sqlite':
 			return Layer.unwrap(
-				Effect.map(
-					loadDriver('sqlite', () => import('@effect/sql-sqlite-node')),
-					({ SqliteClient }) =>
-						SqliteClient.layer({ filename: config.filename })
+				Effect.map(sqliteDriver, ({ SqliteClient }) =>
+					SqliteClient.layer({ filename: config.filename })
 				)
 			);
 		default:

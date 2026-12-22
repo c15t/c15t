@@ -38,7 +38,7 @@ env:
 
 jobs:
   repository:
-    name: Repository and docs
+    name: Select checks
     permissions:
       contents: read
       actions: read
@@ -47,7 +47,6 @@ jobs:
     outputs:
       build: ${{ steps.plan.outputs.build }}
       packageChecks: ${{ steps.plan.outputs.packageChecks }}
-      backend: ${{ steps.plan.outputs.backend }}
       integrations: ${{ steps.plan.outputs.integrations }}
       testBrowsers: ${{ steps.plan.outputs.testBrowsers }}
       bundle: ${{ steps.plan.outputs.bundle }}
@@ -79,19 +78,6 @@ jobs:
           path: ci-plan.json
           retention-days: 1
           if-no-files-found: error
-      - name: Lint
-        run: bun oxlint . --format=github
-      - name: Check formatting
-        run: bun run fmt:check
-      - name: Test repository tooling and docs contracts
-        run: bun run test:scripts
-      - name: Generate package documentation
-        if: steps.plan.outputs.docs == 'true'
-        run: bun turbo run build:docs
-      - uses: ./.github/actions/save-turbo-cache
-        if: github.event_name != 'pull_request'
-        with:
-          scope: repository
 
   build:
     name: Build packages once
@@ -123,40 +109,6 @@ jobs:
         with:
           scope: build
 
-  # Types do not depend on Node, so they run once, beside the test legs rather
-  # than ahead of the Node 24 tests.
-  types:
-    name: Package types
-    permissions:
-      contents: read
-      id-token: write
-    needs: [repository, build]
-    if: ${{ !cancelled() && needs.repository.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') && needs.repository.outputs.packageChecks == 'true' }}
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'depot-ubuntu-24.04-4' }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          node-version: '24'
-          built: ${{ needs.build.result == 'success' }}
-          cache-scope: types
-      - name: Read selected checks
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: ci-plan
-      - name: Check types
-        run: bun scripts/ci-run.ts types
-      - name: Check test types
-        if: ${{ !cancelled() }}
-        run: bun scripts/ci-run.ts testTypes
-      - uses: ./.github/actions/save-turbo-cache
-        if: ${{ success() && github.event_name != 'pull_request' }}
-        with:
-          scope: types
-
   packages:
     name: Package behavior (Node ${{ matrix.node }})
     permissions:
@@ -167,13 +119,14 @@ jobs:
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'depot-ubuntu-24.04-4' }}
     timeout-minutes: 40
     # Tests run on each supported Node major, since runtime APIs such as
-    # undici's Request differ between them. Coverage and the cache save do not
-    # depend on Node and run once. `C15T_CI_NODE` reaches test hashes through
-    # `transit`, so one leg's cached results never pass another.
+    # undici's Request differ between them. Vercel CI runs them on Node 26, so
+    # these legs cover 22 and 24. Coverage and the cache save do not depend on
+    # Node and run once. `C15T_CI_NODE` reaches test hashes through `transit`,
+    # so one leg's cached results never pass another.
     strategy:
       fail-fast: false
       matrix:
-        node: ['22', '24', '26']
+        node: ['22', '24']
     env:
       C15T_CI_NODE: ${{ matrix.node }}
     steps:
@@ -214,60 +167,6 @@ jobs:
         if: ${{ success() && github.event_name != 'pull_request' && matrix.node == '24' }}
         with:
           scope: packages
-
-  backend:
-    name: Database behavior and migrations
-    permissions:
-      contents: read
-      id-token: write
-    needs: [repository, build]
-    if: needs.repository.outputs.backend == 'true'
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'depot-ubuntu-24.04-4' }}
-    timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:16@sha256:33f923b05f64ca54ac4401c01126a6b92afe839a0aa0a52bc5aeb5cc958e5f20
-        env:
-          POSTGRES_PASSWORD: c15t
-          POSTGRES_DB: c15t
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 10
-      mysql:
-        image: mysql:8@sha256:b3b90af2a6552ae30c266fdb7d5dd55f3afb72404bb78d37fe8a23eb857fd3fb
-        env:
-          MYSQL_ROOT_PASSWORD: c15t
-          MYSQL_DATABASE: c15t
-        ports: ['3306:3306']
-        options: >-
-          --health-cmd "mysqladmin ping -uroot -pc15t --silent" --health-interval 10s --health-timeout 5s --health-retries 15
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          built: 'true'
-          cache-scope: backend
-      - name: Test every supported database
-        env:
-          C15T_TEST_PG_URL: postgres://postgres:c15t@127.0.0.1:5432/c15t
-          C15T_TEST_MYSQL_URL: mysql://root:c15t@127.0.0.1:3306/c15t
-        run: bun turbo run test --filter=@c15t/backend
-      - name: Summarize coverage
-        if: ${{ !cancelled() }}
-        run: bun scripts/coverage-summary.ts --require packages/backend
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: ${{ !cancelled() }}
-        with:
-          name: backend-test-reports
-          path: packages/backend/coverage/
-          retention-days: 7
-      - uses: ./.github/actions/save-turbo-cache
-        if: github.event_name != 'pull_request'
-        with:
-          scope: backend
 
   browser:
     permissions:
@@ -344,17 +243,7 @@ jobs:
   complete:
     name: CI complete
     if: always()
-    needs:
-      [
-        repository,
-        build,
-        types,
-        packages,
-        backend,
-        browser,
-        bundle,
-        performance,
-      ]
+    needs: [repository, build, packages, browser, bundle, performance]
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || 'depot-ubuntu-24.04-4' }}
     steps:
       - name: Check selected jobs

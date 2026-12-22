@@ -7,7 +7,6 @@ import {
 	failedPhases,
 	planMonitorIssueActions,
 	signatureFromIssueBody,
-	vendorFromMonitorIssueTitle,
 } from './report';
 import type { LiveVendorReport, LiveVendorResult } from './types';
 
@@ -41,20 +40,12 @@ const makeReport = function makeReport(
 };
 
 describe('monitor issue titles', () => {
-	it('round-trips vendor ids through the issue title', () => {
+	it('preserves existing titles for unnamed contracts', () => {
 		const title = buildMonitorIssueTitle('microsoft-clarity');
 
 		expect(title).toBe(
 			'[vendor-script-monitor] microsoft-clarity live script contract failed'
 		);
-		expect(vendorFromMonitorIssueTitle(title)).toBe('microsoft-clarity');
-	});
-
-	it('rejects unrelated issue titles', () => {
-		expect(vendorFromMonitorIssueTitle('Fix the docs')).toBeUndefined();
-		expect(
-			vendorFromMonitorIssueTitle('[vendor-script-monitor] something else')
-		).toBeUndefined();
 	});
 });
 
@@ -227,6 +218,36 @@ describe('planMonitorIssueActions', () => {
 		vendor: 'posthog',
 	});
 	const passing = makeResult({ vendor: 'microsoft-clarity' });
+
+	it('keeps standalone SDK results separate from a regional snippet failure', () => {
+		const snippet = {
+			number: 1,
+			title: buildMonitorIssueTitle('customer-io'),
+		};
+		const sdk = makeResult({
+			contract: 'standalone SDK',
+			label: 'Customer.io',
+			packageSubpath: 'customer-io',
+			vendor: 'customer-io',
+		});
+		const green = makeReport([sdk]);
+		expect(planMonitorIssueActions(green, [snippet]).close).toEqual([]);
+
+		const red = makeReport([
+			{ ...sdk, ok: false, phases: { runtime: { ok: false } } },
+		]);
+		const plan = planMonitorIssueActions(red, [snippet]);
+		expect(plan.update).toEqual([]);
+		expect(plan.create).toHaveLength(1);
+		const title =
+			'[vendor-script-monitor] customer-io (standalone SDK) live script contract failed';
+		expect(plan.create[0]?.title).toBe(title);
+		const issues = [snippet, { number: 2, title }];
+		expect(planMonitorIssueActions(red, issues).update[0]?.issueNumber).toBe(2);
+		expect(planMonitorIssueActions(green, issues).close).toMatchObject([
+			{ issueNumber: 2, vendor: 'customer-io' },
+		]);
+	});
 
 	it('creates an issue for a failing vendor without an open issue', () => {
 		const plan = planMonitorIssueActions(makeReport([failing]), []);

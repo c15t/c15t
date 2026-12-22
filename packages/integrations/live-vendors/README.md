@@ -66,12 +66,16 @@ disappearing.
 
 ## GitHub issue lifecycle
 
-`manage-issues.ts` reconciles the report with GitHub after every scheduled
-run: one deduped issue per failing vendor (titled
-`[vendor-script-monitor] <vendor> live script contract failed`), a follow-up
-comment while it keeps failing, and an automatic close once the vendor passes
-again. Focused runs only touch the vendors they probed. The dedupe/planning
-logic is pure and unit-tested in `report.test.ts`.
+`manage-issues.ts` matches each result to an open issue by its full title.
+The default is `[vendor-script-monitor] <vendor> live script contract failed`.
+If a probe changes what a pass proves, give it a distinct `contract` name.
+For example, `customer-io (standalone SDK)` cannot update or close an issue
+about the old `customer-io` regional snippet. Maintainers can retire the
+old issue separately.
+
+The monitor updates an issue when the failing phases change and closes it
+when the same check passes. Focused runs only touch the checks they ran.
+Tests in `report.test.ts` cover these decisions.
 
 ## Files
 
@@ -85,6 +89,11 @@ logic is pure and unit-tested in `report.test.ts`.
 
 ## Known limitations
 
+- Customer.io's regional snippet requires an active JavaScript source. The
+  monitor has no test source, so it loads the published standalone SDK from
+  jsDelivr and serves project settings locally with no destinations. A pass
+  means the SDK replaced the queue and initialized after consent. It says
+  nothing about a particular write key, regional snippet or event delivery.
 - `loader-only` vendors that declare neither `runtimeCheck` nor a nonempty
   `runtimeReplacedGlobals` list get bootstrap, consent, and endpoint-reachability
   coverage without runtime validation. Upgrading them to `full` needs real

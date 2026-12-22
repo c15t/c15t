@@ -1210,6 +1210,29 @@ describe('astro:config:setup', () => {
 		});
 	});
 
+	it.each(['/shop', '/shop/'])(
+		'applies base %s once to the consent route',
+		async (base) => {
+			const { calls } = await runSetup(
+				{
+					backendURL: 'https://consent.example.com',
+					mode: manifestMode({ snapshot: INLINE_MANIFEST }),
+					routePrefix: '/consent',
+				},
+				{ base }
+			);
+			expect(calls.injectRoute).toHaveBeenCalledWith(
+				expect.objectContaining({ pattern: '/consent/[...path]' })
+			);
+			const plugin = calls.updateConfig.mock.calls[0]?.[0].vite.plugins[0];
+			for (const ssr of [true, false]) {
+				expect(plugin.load('\0virtual:c15t/options', { ssr })).toContain(
+					'"routePrefix":"/shop/consent"'
+				);
+			}
+		}
+	);
+
 	it('prerenders the route for browser resolution on a site with no adapter', async () => {
 		const options: C15tAstroOptions = {
 			backendURL: 'https://consent.example.com',

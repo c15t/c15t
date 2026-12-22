@@ -140,6 +140,15 @@
 		"@types/semver": "7.7.1",
 		"prettier": "^3.9.4",
 		"solid-js": "^1.9.14",
-		"typescript": "7.0.2"
+		"typescript": "7.0.2",
+		"wrangler": "4.158.0"
+	},
+	"peerDependencies": {
+		"wrangler": "^4.158.0"
+	},
+	"peerDependenciesMeta": {
+		"wrangler": {
+			"optional": true
+		}
 	}
 }

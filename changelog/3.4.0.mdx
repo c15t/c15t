@@ -1,0 +1,107 @@
+---
+title: "v3.4.0 - Cloudflare D1 support and fixes for consent cookies"
+version: "3.4.0"
+date: 2026-12-22
+description: "Run the c15t backend on Cloudflare Workers with D1, share consent across subdomains like app.example.co.uk and fix SQL driver mismatches."
+seoTitle: "c15t 3.4.0: Cloudflare D1 and subdomain cookie fixes"
+group: changelog
+tags:
+  - release
+  - stable
+  - backend
+  - cli
+  - core
+  - browser
+  - nextjs
+  - tanstack-start
+  - astro
+  - vue
+type: release
+breaking: false
+draft: false
+authors: [KayleeWilliams]
+---
+
+You can now run the c15t backend on Cloudflare Workers and store consent
+records in D1. If you already use c15t, you can keep your SDK and backend
+URL, including an Inth-hosted URL.
+
+## Use Cloudflare D1
+
+Install `@effect/sql-d1` and pass your [Worker's D1 binding](/docs/self-host/guides/edge-deployment#run-the-backend-on-cloudflare-workers-with-d1)
+to `c15tInstance` as `database: { dialect: 'd1', db: env.CONSENT_DB }`.
+The CLI runs outside the Worker. Install `wrangler` and `@c15t/cli` as dev
+dependencies and give the CLI the [binding name and Wrangler config](/docs/self-host/guides/database-setup#use-cloudflare-d1)
+in `c15t-backend.config.ts`.
+
+Check the binding's `remote` flag before you preview the migration. By
+default, the CLI uses the same local database as `wrangler dev`. With
+`"remote": true`, it connects to the database on Cloudflare.
+
+```sh
+npx @c15t/cli self-host migrate --config ./c15t-backend.config.ts --plan
+```
+
+On a new, empty database, the plan starts with `Database shape: Empty`.
+Check the target and [review the plan before applying it](/docs/self-host/guides/database-setup#apply-and-verify-migrations).
+
+D1 has no interactive transactions. When c15t links an external ID to a
+visitor, it writes the link and its audit record in one D1 batch so both
+writes succeed or both roll back.
+
+On existing D1 databases, migration 7 stops if it needs to rebuild the
+decision table and finds a trigger on `consent`. This protects the links
+between consent records and policy decisions. New databases skip the rebuild.
+
+## Share consent across subdomains
+
+With [`crossSubdomain: true`](/docs/frameworks/javascript/modules/persistence#name-domain-and-lifetime),
+c15t now saves and clears the consent cookie on the broadest domain the
+browser accepts. For example, `app.example.co.uk` and `shop.example.co.uk`
+share a choice on `.example.co.uk`. Visitors to `my-app.vercel.app` keep
+their choice within that project and its subdomains.
+
+The first lookup sets and immediately removes a temporary cookie. Sharing
+remains off by default.
+
+## Migrate PostgreSQL and MySQL databases
+
+When `c15t self-host migrate` creates a PostgreSQL or MySQL config, it now
+pins the driver and `effect` to the versions the backend expects. This fixes
+a first-run failure where two copies of Effect prevented the driver from
+reading the database URL. The CLI leaves existing configs and declared
+Effect dependencies alone.
+
+If you see [`Incompatible database driver`](/docs/self-host/guides/database-setup#incompatible-database-driver),
+check the driver version the CLI reports. If the versions match, run
+`npm ls effect` to check whether the backend and driver load separate copies.
+
+## Framework and caching fixes
+
+- Next.js Turbopack can bundle `@c15t/backend` with only your database's
+  driver installed. If you added `@c15t/backend` to `serverExternalPackages`
+  to work around missing driver errors, you can remove it.
+- In Next.js and TanStack Start, `ConsentRoot` no longer triggers React's
+  script warning on client-only renders, including Next.js `notFound()`
+  pages. Eligible scripts still start before hydration on server-rendered pages.
+- In Astro's `manifest()` mode, consent requests respect the site's `base`.
+  Astro resolves consent on the server by default. On a site under `/shop`,
+  the browser uses `/shop/api/c15t/init` to reinitialize consent and
+  `/shop/api/c15t/manifest` when you opt into browser resolution.
+- `nuxt typecheck` now accepts the route rule `c15t: { initPrefetch: false }`
+  on Nuxt 4.6 and the Nuxt 5 alpha.
+- Script and public manifest routes now return `304 Not Modified` when a CDN
+  adds `W/` to a matching ETag. They also accept a matching tag in an
+  `If-None-Match` list or the wildcard `*`.
+
+## Packages
+
+Update the packages you use together. The CLI setup prompt now leaves v2
+installs in place unless you ask for an upgrade.
+
+| Version | Packages |
+| --- | --- |
+| 3.4.0 | `c15t`, `@c15t/backend`, `@c15t/cli`, `@c15t/core`, `@c15t/dev-tools`, `@c15t/iab`, `@c15t/integrations`, `@c15t/nextjs`, `@c15t/node-sdk`, `@c15t/react`, `@c15t/tanstack-start` |
+| 3.3.1 | `@c15t/astro`, `@c15t/browser`, `@c15t/svelte`, `@c15t/vue` |
+| 3.2.1 | `@c15t/schema`, `@c15t/ui` |
+| 3.1.4 | `@c15t/scripts` |

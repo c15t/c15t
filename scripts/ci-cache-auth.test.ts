@@ -99,6 +99,16 @@ describe('CI remote cache authentication', () => {
 			steps?: { uses?: string }[];
 			uses?: string;
 		}
+		// A job needs OIDC when it runs the setup action, or calls a workflow
+		// with a job that does.
+		const usesOidc = (job: WorkflowJob): boolean =>
+			Boolean(
+				job.steps?.some((step) => step.uses === './.github/actions/setup')
+			) ||
+			(job.uses?.startsWith('./.github/workflows/') === true &&
+				Object.values<WorkflowJob>(read(job.uses.slice(2)).jobs).some(
+					usesOidc
+				));
 		for (const name of [
 			'ci',
 			'release',
@@ -109,11 +119,8 @@ describe('CI remote cache authentication', () => {
 			const workflow = read(`.github/workflows/${name}.yml`);
 			expect(workflow.permissions, name).not.toHaveProperty('id-token');
 			for (const [id, job] of Object.entries<WorkflowJob>(workflow.jobs)) {
-				const usesOidc =
-					job.steps?.some((step) => step.uses === './.github/actions/setup') ||
-					job.uses?.startsWith('./.github/workflows/');
 				expect(job.permissions?.['id-token'], `${name}.${id}`).toBe(
-					usesOidc ? 'write' : undefined
+					usesOidc(job) ? 'write' : undefined
 				);
 			}
 		}

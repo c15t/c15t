@@ -72,6 +72,7 @@ export type {
 	RuntimePolicyDecision,
 	Subject,
 } from './domain';
+export { matchesIfNoneMatch } from './shared/if-none-match';
 export {
 	isLegalDocumentType,
 	LEGAL_DOCUMENT_TYPE_PREFIXES,

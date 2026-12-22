@@ -6,22 +6,31 @@ seoDescription: Build your own cookie consent banner or embed gate in React with
 group: frameworks
 ---
 
+Build a banner with your own React components and let c15t supply the
+actions required by each visitor's policy.
+
+For a new app with hosted records or managed regional policies, see the
+[custom banner with `@inth/react`](https://inth.com/docs/sdk/react/headless#minimal-example).
+Existing c15t apps can keep their backend, including Inth hosting.
+
 ## When to go headless
 
-<import src="../../shared/react/headless.mdx#when-to-go-headless" />
-
-Check for a policy before rendering your own surfaces. `useModel()` from
-`c15t/react` returns `null` while no rule has resolved and `'none'` under a
-rule that owes no consent UI, and the pre-built surfaces render nothing in that
-state.
+Use [props and slots](/docs/frameworks/react/customize) to change the stock
+banner. Choose headless hooks if you need different markup. Render the
+actions and preference controls the hook returns so a change in regional
+policy also updates the buttons.
 
 ## Minimal example
 
-The headless hooks read the runtime from the nearest `ConsentProvider` from
-`c15t/react`. Render this component inside that provider in place of the stock
-banner, and keep the dialog and persistent preferences control.
+Replace the stock banner inside your [`ConsentProvider`](/docs/frameworks/react/quickstart).
+Keep the dialog and preferences link. The `banner.isVisible` check hides
+the banner until a policy requires it.
 
 <include src="../../shared/examples/react/headless-banner.mdx" />
+
+In a private window under an opt-in policy, click **Reject All**. Check
+that `POST /subjects` succeeds. Reload and reopen preferences. Optional
+categories should still be off.
 
 <import src="../../shared/react/headless.mdx#banner-api" />
 

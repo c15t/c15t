@@ -16,3 +16,10 @@ jobs:
       actions: read
       id-token: write
     uses: ./.github/workflows/ci.yml
+
+  # Vercel CI runs repository checks, types, database and browser-mode tests,
+  # which ci.yml no longer runs. Its status covers this commit's whole tree.
+  vercel_ci:
+    permissions:
+      statuses: read
+    uses: ./.github/workflows/wait-for-vercel-ci.yml

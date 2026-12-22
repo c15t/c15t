@@ -53,6 +53,26 @@ describe('v3 dependency installation', () => {
 						)
 						.join(' ')
 				);
+
+				const driver = ['@effect/sql-pg@4.0.0'];
+				await runPackageManagerInstall(
+					directory,
+					driver,
+					manager,
+					undefined,
+					true
+				);
+				const args = (await readFile(join(directory, 'installer-args'), 'utf8'))
+					.trim()
+					.split('\n');
+				expect(args).toEqual([
+					manager === 'npm' ? 'install' : 'add',
+					'-E',
+					...driver,
+				]);
+				expect(getManualInstallCommand(driver, manager, true)).toBe(
+					[manager, ...args].join(' ')
+				);
 			} finally {
 				if (originalPath === undefined) {
 					delete process.env.PATH;

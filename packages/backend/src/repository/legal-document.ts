@@ -12,13 +12,14 @@
  */
 
 import { hashSha256Hex } from '@c15t/schema';
-import { Data, Effect } from 'effect';
+import { Data, Effect, Option } from 'effect';
 import { SqlClient } from 'effect/sql';
 import type { SqlError } from 'effect/sql';
 
 import { currentTenantId, tenantScope } from '../db/tenant';
 import type { Tenant } from '../db/tenant';
 import { encodeTenantRow, encoder, toBoolean, toDate } from '../db/values';
+import { D1Binding, d1Try } from '../sql/d1';
 
 export interface LegalDocumentRelease {
 	readonly type: string;
@@ -101,6 +102,120 @@ export const syncCurrent = Effect.fn('legalDocument.syncCurrent')(
 		);
 
 		const scope = yield* tenantScope();
+		const d1 = yield* Effect.serviceOption(D1Binding);
+
+		if (Option.isSome(d1)) {
+			const db = d1.value;
+			const ownerTenantId = tenantId ?? null;
+			const effectiveDate = release.effectiveDate.getTime();
+			const now = Date.now();
+
+			// Keep the existing domain error for a stored release that disagrees.
+			const rejectConflict = Effect.gen(function* rejectConflict() {
+				const [found] = yield* sql<{
+					version: string;
+					effectiveDate: unknown;
+				}>`
+					select ${sql('version')}, ${sql('effectiveDate')}
+					from ${sql('consentPolicy')}
+					where ${sql('id')} = ${id} and ${scope}
+				`;
+
+				if (
+					found &&
+					(found.version !== release.version ||
+						toDate(found.effectiveDate).getTime() !==
+							release.effectiveDate.getTime())
+				) {
+					return yield* new LegalDocumentConflictError({
+						message: 'Release metadata conflicts with existing consent policy',
+					});
+				}
+			});
+
+			yield* rejectConflict;
+
+			// Insert the requested release, or reactivate the identical one.
+			const activate = db
+				.prepare(`
+				INSERT INTO "consentPolicy" (
+					"id", "type", "version", "hash",
+					"effectiveDate", "isActive", "createdAt", "tenantId"
+				)
+				VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+				ON CONFLICT ("id") DO UPDATE SET
+					"isActive" = 1
+			`)
+				.bind(
+					id,
+					release.type,
+					release.version,
+					release.hash,
+					effectiveDate,
+					now,
+					ownerTenantId
+				);
+
+			// Deactivate every other release of this type, for this tenant only.
+			const deactivateOthers = db
+				.prepare(`
+				UPDATE "consentPolicy"
+				SET "isActive" = 0
+				WHERE "type" = ?
+					AND "tenantId" IS ?
+					AND "id" <> ?
+					AND "isActive" = 1
+			`)
+				.bind(release.type, ownerTenantId, id);
+
+			// A concurrent sync can create a conflicting id after the read, and a
+			// trigger can silently ignore either write. Check both the metadata
+			// and the single active release before the batch commits. Invalid
+			// JSON aborts the batch without firing another write trigger.
+			const guard = db
+				.prepare(`
+				SELECT json('c15t: active policy mismatch')
+				WHERE NOT EXISTS (
+					SELECT 1 FROM "consentPolicy"
+					WHERE "id" = ? AND "tenantId" IS ? AND "type" = ?
+						AND "version" = ? AND "hash" = ? AND "effectiveDate" = ?
+						AND "isActive" = 1
+				) OR EXISTS (
+					SELECT 1 FROM "consentPolicy"
+					WHERE "type" = ? AND "tenantId" IS ? AND "id" <> ?
+						AND "isActive" = 1
+				)
+			`)
+				.bind(
+					id,
+					ownerTenantId,
+					release.type,
+					release.version,
+					release.hash,
+					effectiveDate,
+					release.type,
+					ownerTenantId,
+					id
+				);
+
+			yield* d1Try('legalDocument.syncCurrent', () =>
+				db.batch([activate, deactivateOthers, guard])
+			).pipe(
+				// The guard may be what failed. Any other error stays as it was.
+				Effect.catchTag('SqlError', (error) =>
+					Effect.andThen(rejectConflict, Effect.fail(error))
+				)
+			);
+
+			return {
+				effectiveDate: release.effectiveDate,
+				hash: release.hash,
+				id,
+				isActive: true,
+				type: release.type,
+				version: release.version,
+			};
+		}
 
 		return yield* sql.withTransaction(
 			// oxlint-disable-next-line no-shadow -- Preserve established bindings and assignment semantics.
@@ -118,7 +233,7 @@ export const syncCurrent = Effect.fn('legalDocument.syncCurrent')(
 				}>`select * from ${sql('consentPolicy')} where ${sql('id')} = ${id} and ${scope}`;
 
 				// oxlint-disable-next-line prefer-destructuring -- Preserve declaration order, interface shape, and public compatibility.
-				const found = existing[0];
+				const [found] = existing;
 
 				if (found) {
 					// Same content hash must mean same metadata, or the caller has

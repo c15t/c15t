@@ -126,15 +126,31 @@ When adding or changing user-facing package behavior:
 
 ## CI on pull requests
 
-`ci.yml` selects checks from changed files and the workspace dependency graph.
-Docs-only PRs run lint, formatting, repository tests and docs generation.
+Vercel CI runs on every push. It runs the Turborepo tasks tagged `ci` in
+`turbo.json` for affected packages, plus the builds they depend on: repository
+lint, formatting, tooling tests and docs generation (root `//#` tasks), package
+types, package tests on Node 26, Vitest browser mode (`test:chromium`, inside
+the Playwright image) and the backend database tests (`test:databases`, with
+Postgres and MySQL in Docker). It reports a `Vercel CI` commit status, and
+`release.yml` waits for it before publishing. Each task gets only its own
+dependencies' outputs, so a test that imports another package's source must
+depend on that package's build in `turbo.json`. Tag a new task with `ci` only
+when it needs no secrets. `vercel.json` pins the Bun release that installs
+dependencies; tasks run with the Bun 1 release on the Vercel CI image. Debug
+runs with `vercel ci inspect`, `vercel ci logs --failed` and `vercel ci rerun`
+(`--scope inth`). See [.github/CI.md](.github/CI.md) for task sizing and
+images.
+
+`ci.yml` keeps what Vercel CI cannot run: package tests on Node 22 and 24,
+browser groups, and bundle and runtime comparisons. It selects checks from
+changed files and the workspace dependency graph.
 Runtime changes select affected packages and their dependents; lockfile, root
 configuration and unknown inputs select the full graph. Package code builds
 once and downstream jobs restore its outputs and Turbo cache from `ci-build`.
 Docs generation is a separate `build:docs` task. Root `build` and release
 commands include both tasks.
 
-Package tests, test-type checks, database tests and browser integration groups
+Package tests and browser integration groups
 report through Actions summaries and artifacts. Coverage reports show changed
 instrumented lines and branches. Bundle and runtime comparisons fail on
 missing measurements. These workflows do not post PR comments. Superseded PR
@@ -158,11 +174,13 @@ Jobs save their completed Turbo tasks under separate cache scopes after their wo
 pushes, nightly, and manually. Scheduled runs explicitly check out `canary` and
 activate once the workflow is on the default branch. `validation.yml` runs full
 CI nightly. `next-compat.yml` separately probes Next canary releases as advisory
-checks. Runtime benchmarks use one runner per package, except core-benchmarks,
-which splits across three, measuring base and head in alternating rounds on each
-runner. Routine PR comparisons use four quick-profile jobs; full validation uses
-ten jobs including browser performance. Historical v2 improvement
-comparisons remain an explicit release-profile benchmark command.
+checks, and `nuxt-compat.yml` switches the `nuxt-vapor` fixture to the Nuxt 5
+prerelease (Nitro v3) for one run of the acceptance journeys. Runtime
+benchmarks use one runner per package, except core-benchmarks, which splits
+across three, measuring base and head in alternating rounds on each runner.
+Routine PR comparisons use four quick-profile jobs; full validation uses ten
+jobs including browser performance. Historical v2 improvement comparisons
+remain an explicit release-profile benchmark command.
 
 `autofix.ci` runs `bun fmt` and `bun fmt:docs` and pushes formatting fixes.
 Pull before adding commits after it runs. PR Preview publishes package previews

@@ -1,7 +1,7 @@
 {
 	"name": "@c15t/react",
 	"version": "3.3.0",
-	"description": "React cookie consent banner and React consent dialog for c15t, plus a React cookie banner, preference center and headless hooks.",
+	"description": "Add a React cookie banner with the c15t community edition, or use @inth/react for new apps that need hosted consent records.",
 	"keywords": [
 		"cmp",
 		"consent",
@@ -244,6 +244,7 @@
 		"prebuild": "genversion --esm --semi src/version.ts",
 		"prepack": "bun run build:docs && bun ../../scripts/verify-package-artifacts.ts",
 		"test": "bun prebuild && vitest run",
+		"test:chromium": "bun prebuild && bun ../../scripts/run-in-playwright-image.ts vitest run",
 		"test:watch": "bun prebuild && vitest"
 	},
 	"dependencies": {

@@ -102,7 +102,7 @@ describe('release validation', () => {
 						group: `release-\${{ github.ref }}`,
 						queue: 'max',
 					},
-					needs: 'checks',
+					needs: ['checks', 'vercel_ci'],
 					// The tip check runs inside the release group, right before
 					// Tegami, so a newer push that lands while this job waits stops it.
 					steps: expect.arrayContaining([
@@ -139,7 +139,7 @@ describe('release validation', () => {
 
 	it('requires an explicit manual opt-in to bypass release CI', () => {
 		expect(readWorkflow('release')).toMatchObject({
-			jobs: { publish: { needs: 'checks' } },
+			jobs: { publish: { needs: ['checks', 'vercel_ci'] } },
 			on: {
 				workflow_dispatch: {
 					inputs: { skip_tests: { default: false, type: 'boolean' } },
@@ -158,35 +158,49 @@ describe('release validation', () => {
 		'gates $eventName publication with skip_tests=$skipTests',
 		({ eventName, skipTests }) => {
 			const workflow = readWorkflow('release') as {
-				jobs: { checks: { if: string }; publish: { if: string } };
+				jobs: {
+					checks: { if: string };
+					publish: { if: string };
+					vercel_ci: { if: string };
+				};
 			};
 			const bypass = eventName === 'workflow_dispatch' && skipTests === true;
+			const results = ['success', 'skipped', 'failure', 'cancelled'];
 			// These conditions use the same boolean syntax in Actions and JavaScript.
 			// A status function prevents Actions from implicitly requiring success()
-			// when the checks job was intentionally skipped.
+			// when the checks jobs were intentionally skipped.
 			expect(workflow.jobs.publish.if).toContain('!cancelled()');
 			for (const repository of ['c15t/c15t', 'fork/c15t']) {
 				const github = { event_name: eventName, repository };
 				const inputs = { skip_tests: skipTests };
-				expect(
-					runInNewContext(workflow.jobs.checks.if, { github, inputs })
-				).toBe(repository === 'c15t/c15t' && !bypass);
-				for (const result of ['success', 'skipped', 'failure', 'cancelled']) {
-					for (const cancelled of [false, true]) {
-						expect(
-							Boolean(
-								runInNewContext(workflow.jobs.publish.if, {
-									cancelled: () => cancelled,
-									github,
-									inputs,
-									needs: { checks: { result } },
-								})
-							)
-						).toBe(
-							!cancelled &&
-								repository === 'c15t/c15t' &&
-								(result === 'success' || (bypass && result === 'skipped'))
-						);
+				for (const job of ['checks', 'vercel_ci'] as const) {
+					expect(
+						runInNewContext(workflow.jobs[job].if, { github, inputs }),
+						job
+					).toBe(repository === 'c15t/c15t' && !bypass);
+				}
+				for (const checks of results) {
+					for (const vercel of results) {
+						for (const cancelled of [false, true]) {
+							expect(
+								Boolean(
+									runInNewContext(workflow.jobs.publish.if, {
+										cancelled: () => cancelled,
+										github,
+										inputs,
+										needs: {
+											checks: { result: checks },
+											vercel_ci: { result: vercel },
+										},
+									})
+								)
+							).toBe(
+								!cancelled &&
+									repository === 'c15t/c15t' &&
+									((checks === 'success' && vercel === 'success') ||
+										(bypass && checks === 'skipped' && vercel === 'skipped'))
+							);
+						}
 					}
 				}
 			}
@@ -197,7 +211,7 @@ describe('release validation', () => {
 		expect(readWorkflow('release')).toMatchObject({
 			jobs: {
 				checks: { with: { skip_performance: true } },
-				publish: { needs: 'checks' },
+				publish: { needs: ['checks', 'vercel_ci'] },
 			},
 		});
 		expect(readWorkflow('validation')).not.toHaveProperty(
@@ -209,9 +223,7 @@ describe('release validation', () => {
 					needs: [
 						'repository',
 						'build',
-						'types',
 						'packages',
-						'backend',
 						'browser',
 						'bundle',
 						'performance',
@@ -292,6 +304,22 @@ describe('release validation', () => {
 		);
 	});
 
+	it('waits for Vercel CI in releases and full validation', () => {
+		for (const name of ['release', 'validation']) {
+			expect(readWorkflow(name), name).toMatchObject({
+				jobs: {
+					vercel_ci: {
+						permissions: { statuses: 'read' },
+						uses: './.github/workflows/wait-for-vercel-ci.yml',
+					},
+				},
+			});
+		}
+		expect(readWorkflow('wait-for-vercel-ci')).toMatchObject({
+			on: { workflow_call: null },
+		});
+	});
+
 	it('runs full canary comparisons separately on push, nightly, and manually', () => {
 		expect(readWorkflow('benchmark-regression')).toMatchObject({
 			jobs: {
@@ -363,15 +391,7 @@ describe('release validation', () => {
 		});
 	});
 
-	it.each([
-		'repository',
-		'build',
-		'types',
-		'packages',
-		'backend',
-		'browser',
-		'bundle',
-	])(
+	it.each(['repository', 'build', 'packages', 'browser', 'bundle'])(
 		'blocks failed or cancelled %s checks when release benchmarks are skipped',
 		(job) => {
 			const script = execFileSync(

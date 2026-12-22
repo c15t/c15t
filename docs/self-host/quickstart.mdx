@@ -1,35 +1,47 @@
 ---
 title: Self-host the backend
-description: Run the c15t consent backend yourself with @c15t/backend, create its database schema with the CLI, mount it in Next.js, TanStack Start, Nuxt, SvelteKit or another server, and point your app at it.
+description: Run the c15t consent backend in a Next.js app, migrate a SQLite database and check that it records a visitor’s refusal and later changes.
 group: self-host
 ---
 
-## Before you start
+Run `@c15t/backend` on your own server and store consent records in SQLite.
 
-[Inth](https://inth.com) runs this backend for you. Self-host when you need to
-operate the service and its database yourself. You then own provisioning,
-migrations, backups, policy configuration, signing secrets, availability and
-upgrades.
+- Use a Next.js App Router project with a Node.js server and persistent
+  storage, or [choose another server](#use-another-server).
+- Start with an empty database. For existing records, [review database
+  migrations](/docs/self-host/guides/database-setup#apply-and-verify-migrations)
+  and back up the database first.
 
-Your c15t app talks to a self-hosted backend exactly as it talks to Inth, through
-hosted mode. Only the backend URL changes.
+You manage the database, backups, policy rules and upgrades. You don't need
+an Inth account.
 
-## Install the backend
+## Set up with an agent
 
-<CommandTabs command="@c15t/backend" mode="install" />
+<Prompt title="Self-host c15t with SQLite" description="Paste this into your coding agent in the app directory.">
+  1. Check for a Next.js App Router server with persistent storage. If the app uses a static export, already has a consent backend or points to an existing database, stop and tell me.
+  2. Follow `https://c15t.com/docs/self-host/quickstart.md`. Install `@c15t/backend`, its SQLite driver and `@c15t/cli` together. Configure a new local database and mount the handler at `/api/c15t`.
+  3. Preview the migration with `--plan`. Show me the database path and plan before applying it. Stop on errors or existing tables.
+  4. Check the status endpoint, save a refusal and confirm it survives a reload. Report changed files, observed requests and anything unverified.
+</Prompt>
 
-Also install the driver for your database. The backend declares each driver as
-an optional peer dependency pinned to one version; install that version.
+## 1. Install the backend and CLI
 
-| Database | Driver |
-| --- | --- |
-| PostgreSQL | `@effect/sql-pg` |
-| MySQL | `@effect/sql-mysql2` |
-| SQLite | `@effect/sql-sqlite-node` |
+Install the CLI in the backend project so it can find the driver.
 
-## Configure it
+```bash
+npm install @c15t/backend
+npm install --save-exact @effect/sql-sqlite-node@4.0.0
+npm install --save-dev @c15t/cli
+```
 
-Create `c15t-backend.config.ts` in the app that will serve the backend:
+For [PostgreSQL or MySQL](/docs/self-host/guides/database-setup), install
+the matching driver and `effect` together instead of the SQLite driver. For
+[Cloudflare D1](/docs/self-host/guides/database-setup#use-cloudflare-d1),
+install `@effect/sql-d1` and configure a Worker binding.
+
+## 2. Configure SQLite and trusted origins
+
+Create this file at the app root.
 
 ```ts title="c15t-backend.config.ts"
 import { defineConfig, policyRulePresets } from '@c15t/backend';
@@ -41,112 +53,88 @@ export default defineConfig({
 });
 ```
 
-This is a local development configuration. `trustedOrigins` lists the sites
-whose browsers may call the backend and record consent; add your production
-host before you deploy, or its consent saves are refused. Keep the SQLite file on persistent storage, because a temporary
-filesystem loses consent history. [Database setup](/docs/self-host/guides/database-setup)
-covers PostgreSQL and MySQL, and [policy configuration](/docs/self-host/guides/policy-packs)
-covers rules for other regions.
+Keep `consent.db` on persistent storage. Add your site's hostname to
+`trustedOrigins` before deployment so the backend accepts consent saves.
+[Choose policy rules](/docs/self-host/guides/policy-packs) for the regions you serve.
 
-## Create the database schema
+## 3. Create the database schema
 
-Run the migration with the same configuration the server uses:
+Preview the migration from the app root.
 
 ```bash
 npx @c15t/cli self-host migrate --config ./c15t-backend.config.ts --plan
+```
+
+Confirm the filename and `Database shape: Empty`. If you see existing
+tables or an error, save the output and stop. Do not apply the plan.
+
+```bash
 npx @c15t/cli self-host migrate --config ./c15t-backend.config.ts --apply
 ```
 
-Review the plan before you apply it, and back up an existing database first.
+Look for `Migration completed.` before starting the server.
 
-## Mount the request handler
-
-`c15tInstance(options).handler` takes a web `Request` and returns a `Response`.
-Mount it on a catch-all route and route `GET`, `POST`, `PUT`, `PATCH` and
-`OPTIONS` to it. `PUT` publishes legal-document releases; a route that exports
-only `POST` leaves the manifest, `/init` and subject reads unreachable.
-
-Create one instance per server process and reuse it, so requests share its
-database connection pool. Set `basePath` to the path prefix of the requests the
-handler receives, so `/api/c15t/init` routes to `/init`.
+## 4. Mount the handler
 
 ### Next.js App Router
 
+Create a catch-all route. Reuse one connection pool per server process.
+
 <include src="../shared/examples/self-host/nextjs-route.mdx" />
 
-This route needs a Node.js server. A Next.js static export cannot run it; deploy
-the backend separately and give the app its absolute URL.
+Next.js 16.5 with Turbopack can bundle the API with one SQL driver.
+To serve the HTML script tag, add `serverExternalPackages: ['@c15t/backend']`
+to `next.config.ts` so Node can find the script files. Rebuild and check
+that `/api/c15t/c15t.js` returns HTTP 200.
 
-[`examples/self-host`](https://github.com/c15t/c15t/tree/v3/examples/self-host)
-runs this route with an in-process PGlite database in development and
-PostgreSQL from `DATABASE_URL` when deployed. Its banner calls the backend at
-the same-origin path `/api/c15t`.
+A static export needs a separate backend server. Use the absolute URL
+of that server, including its `basePath`.
 
-### TanStack Start
+### Use another server
 
-The TanStack Start example mounts the backend at `/api/self-host` as a server
-route. Its `getInstance()` creates one `c15tInstance()` on first use and reuses
-it:
+Forward the `Request` to `handler` and return the `Response` with its
+headers intact. These routes use `/api/self-host`. Use the same database
+configuration for the server and the migration.
 
-<include src="../shared/examples/tanstack-start/self-host-route.mdx" />
+#### TanStack Start
 
-### Nuxt
+[Mount a server route](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/tanstack-start/src/routes/api/self-host/%24.ts) that forwards the request to the backend.
 
-The Nuxt example mounts the backend at `/api/self-host` as a Nitro catch-all
-route, converting the h3 event with `toWebRequest()`:
+#### Nuxt
 
-<include src="../shared/examples/nuxt/self-host-route.mdx" />
+[Pass `event.req` to the handler](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/nuxt/server/api/self-host/%5B...all%5D.ts).
+In Nuxt 4.6 and later, including the Nuxt 5 alpha, import
+`defineEventHandler` from `nuxt/server`. On earlier versions, omit the
+import and pass `toWebRequest(event)` from `h3` to the handler.
 
-### SvelteKit
+#### SvelteKit
 
-The SvelteKit example creates its `c15tInstance()` as `backend` in
-`src/lib/server/c15t-backend.ts`. The route at `/api/self-host` imports that
-module dynamically on the first request and forwards each request to it:
+[Create the backend](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/sveltekit/src/lib/server/c15t-backend.ts)
+and [import it dynamically](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/sveltekit/src/routes/api/self-host/%5B...all%5D/%2Bserver.ts)
+to avoid `Invalid export` on SvelteKit 3.
 
-<include src="../shared/examples/sveltekit/self-host-route.mdx" />
+## 5. Connect your app
 
-Keep the import dynamic on SvelteKit 3. A static import lets the build place
-modules the backend shares with its lazily loaded chunks in the route's own
-chunk, and SvelteKit then fails the build with `Invalid export` for the route.
+Use your backend URL, such as `https://app.example.com/api/c15t`, in the
+[framework quickstart](/docs/frameworks). The `hosted()` mode works with
+a self-hosted backend. Keep the database configuration on the server.
 
-### Another server
+## 6. Check a saved choice
 
-Pass the incoming web `Request` to `handler` and return its `Response`
-unchanged, keeping status, body and headers such as CORS and cache headers. If
-your framework has its own request type, convert it with the framework's web
-request adapter. If a parent router already strips the prefix, leave `basePath`
-unset rather than stripping it twice.
+1. Start the server. Request `/api/c15t/status` and expect HTTP 200.
+   Check that `/api/c15t/manifest` lists your policy.
+2. Open the app in a private window from a trusted origin. [Test a visitor
+   in Germany](/docs/guides/verify-consent#check-each-location) for the European opt-in preset.
+3. Click **Reject All**. In DevTools, check that `POST /api/c15t/subjects`
+   succeeds and that the `consent` table contains a row with
+   `consentAction` set to `reject_all`.
+4. Reload and open **Privacy settings**. Optional categories stay off.
 
-Tests and one-off scripts should call `instance.dispose()` when they finish to
-close the connection pool. A long-running server does not need to.
+## Clean up
 
-## Point your app at the backend
+Stop the server before deleting a disposable test database. Keep real consent records.
 
-Follow your [framework quickstart](/docs/frameworks) and use your backend's URL,
-such as `https://app.example.com/api/c15t`, where it asks for the Inth URL.
-Server-side resolution needs an absolute URL. The browser only needs the HTTP
-endpoint; keep the config file and database credentials on the server.
+## Next steps
 
-The frontend does not have to run the backend. A static site or an edge-rendered
-app can call a backend deployed elsewhere, as long as its origin is in
-`trustedOrigins`.
-
-## Check the deployment
-
-1. Request `/status` and `/manifest` through the public mount point, for example
-   `curl -i https://app.example.com/api/c15t/status`. `/status` returns `200`
-   once the database answers and the schema exists. The manifest lists your
-   policy rules.
-2. Load the app from a trusted origin in a private window. The banner appears
-   for a visitor your policy asks to choose.
-3. Accept, then check DevTools Network for a `POST` to `/subjects` that returns
-   a success status.
-4. Reload. The banner stays closed and your choice is still applied.
-5. For a cross-origin deployment, check that `/init` goes out without an
-   `OPTIONS` preflight and the consent save's `OPTIONS` preflight succeeds. An
-   `/init` preflight means something added a custom request header, such as
-   the hosted transport's `headers` option.
-
-Neither `/status` nor `/manifest` writes to the database, so only steps 3 and 4
-prove that consent writes and reads work. Continue with [configuration](/docs/self-host/api/configuration)
-and [HTTP endpoints](/docs/self-host/api/endpoints).
+- [Configure your backend](/docs/self-host/api/configuration) for production.
+- [Inspect the HTTP endpoints](/docs/self-host/api/endpoints) or [run the Next.js example](https://github.com/c15t/c15t/tree/main/examples/self-host).

@@ -1,44 +1,37 @@
 ---
 title: Frameworks
-description: c15t setup guides for Next.js, TanStack Start, React, Nuxt, Vue, Astro, Svelte, SvelteKit, plain HTML and JavaScript.
+description: Find the c15t install command and import path for your framework or use a script tag on a plain HTML site.
 seoTitle: c15t cookie consent setup for every web framework
 seoDescription: Pick the c15t setup guide for Next.js, TanStack Start, React, Nuxt, Vue, Astro, Svelte, SvelteKit, HTML or JavaScript, and install the right package.
 group: frameworks
 ---
 
+Use these guides to add a banner with the c15t community edition or maintain
+an existing c15t app, including one hosted by Inth.
+
+For a new app, [choose who runs the backend](/docs/concepts/choose-your-setup)
+first. For hosted records or managed regional policies, start with the
+[Inth SDK](https://inth.com/docs/sdk).
+
 ## Pick your framework
 
-| Framework | Package | Guide |
+| Quickstart | Install | Import or load |
 | --- | --- | --- |
-| Next.js | `c15t` (`c15t/next`) | [Next.js quickstart](/docs/frameworks/next/quickstart) |
-| TanStack Start | `c15t` (`c15t/tanstack-start`) | [TanStack Start quickstart](/docs/frameworks/tanstack-start/quickstart) |
-| React | `c15t` (`c15t/react`) | [React quickstart](/docs/frameworks/react/quickstart) |
-| Nuxt | `c15t` (`c15t/vue` Nuxt module) | [Nuxt quickstart](/docs/frameworks/nuxt/quickstart) |
-| Vue | `c15t` (`c15t/vue/vue-plugin`) | [Vue quickstart](/docs/frameworks/vue/quickstart) |
-| Astro | `c15t` (`c15t/astro`) | [Astro quickstart](/docs/frameworks/astro/quickstart) |
-| Svelte | `c15t/svelte` | [Svelte quickstart](/docs/frameworks/svelte/quickstart) |
-| SvelteKit | `c15t/svelte` | [SvelteKit quickstart](/docs/frameworks/sveltekit/quickstart) |
-| HTML, a CMS, a page builder or a static site generator | `@c15t/browser` from a script tag | [HTML quickstart](/docs/frameworks/html/quickstart) |
-| JavaScript with a bundler, or your own UI | `@c15t/browser`, or `c15t` (`c15t/runtime`) | [JavaScript quickstart](/docs/frameworks/javascript/quickstart) |
+| [Next.js](/docs/frameworks/next/quickstart) | `c15t` | `c15t/next` |
+| [TanStack Start](/docs/frameworks/tanstack-start/quickstart) | `c15t` | `c15t/tanstack-start` |
+| [React](/docs/frameworks/react/quickstart) | `c15t` | `c15t/react` |
+| [Nuxt](/docs/frameworks/nuxt/quickstart) | `c15t` | `c15t/vue` |
+| [Vue](/docs/frameworks/vue/quickstart) | `c15t` | `c15t/vue/vue-plugin` |
+| [Astro](/docs/frameworks/astro/quickstart) | `c15t` | `c15t/astro` |
+| [Svelte](/docs/frameworks/svelte/quickstart) | `c15t` | `c15t/svelte` |
+| [SvelteKit](/docs/frameworks/sveltekit/quickstart) | `c15t` | `c15t/svelte` |
+| [HTML or CMS](/docs/frameworks/html/quickstart) | No install | `c15t.js` script tag |
+| [JavaScript with Vite](/docs/frameworks/javascript/quickstart) | `@c15t/browser` and `c15t` | `@c15t/browser` and `c15t/build` |
 
-Not sure which setup your rendering mode needs? [Choose your setup](/docs/concepts/choose-your-setup)
-maps each app shape, such as a Next.js static export or a prerendered SvelteKit
-site, to a guide.
-
-## Install the right package
-
-Most frameworks use one package, `c15t`, and import the framework entry point:
-`c15t/next`, `c15t/react`, `c15t/vue` (the Nuxt module), `c15t/vue/vue-plugin`
-(plain Vue), `c15t/astro`, `c15t/tanstack-start` or `c15t/svelte`.
-You do not need `@c15t/nextjs` or `@c15t/react` as well; `c15t` depends on
-them.
-
-HTML pages and the
-stock UI in JavaScript use `@c15t/browser`. Vendor script helpers are a separate
-install, `@c15t/integrations`, in every framework.
+The `c15t` package includes the framework adapters. Install
+`@c15t/integrations` separately for vendor helpers.
 
 ## After the quickstart
 
-A banner on screen does not mean analytics wait for consent. Move existing
-scripts into c15t, replace embeds that load on their own, and keep a link to
-reopen preferences. Then [verify the integration](/docs/guides/verify-consent).
+- [Add consent-aware scripts](/docs/integrations/overview) for your vendors.
+- [Verify consent](/docs/guides/verify-consent) to check when scripts and embeds load.
