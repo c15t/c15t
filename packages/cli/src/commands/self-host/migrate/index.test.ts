@@ -11,10 +11,11 @@
  * - the pool is released whichever way the command exits.
  */
 
-import type { DatabaseOption } from '@c15t/backend';
+import type { D1Database } from '@c15t/backend';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { migrate } from './index';
+import { resolveMigrationDatabase } from './resolve-d1';
 import type { CliDatabaseOption } from './resolve-d1';
 
 const plan = vi.fn();
@@ -42,13 +43,7 @@ const dependencies = {
 			url: 'postgres://localhost/c15t',
 		})
 	),
-
-	resolveMigrationDatabase: vi.fn((database: CliDatabaseOption) =>
-		Promise.resolve({
-			database: database as DatabaseOption,
-			dispose: () => Promise.resolve(),
-		})
-	),
+	resolveMigrationDatabase: vi.fn(resolveMigrationDatabase),
 };
 
 const DATABASE_CLASSIFICATION_KEY = 'shape';
@@ -237,6 +232,13 @@ describe('explicit migration modes', () => {
 });
 
 describe('D1 migration lifecycle', () => {
+	const binding: D1Database = {
+		batch: () => Promise.resolve([]),
+		prepare: () => {
+			throw new Error('The mocked migrator should not execute SQL');
+		},
+	};
+
 	beforeEach(() => {
 		vi.clearAllMocks();
 		plan.mockResolvedValue(report());
@@ -253,7 +255,7 @@ describe('D1 migration lifecycle', () => {
 		dependencies.readDatabaseConfig.mockResolvedValueOnce(db);
 
 		const resolvedDb = {
-			db: {} as never,
+			db: binding,
 			dialect: 'd1' as const,
 		};
 
@@ -288,7 +290,7 @@ describe('D1 migration lifecycle', () => {
 
 		dependencies.resolveMigrationDatabase.mockResolvedValueOnce({
 			database: {
-				db: {} as never,
+				db: binding,
 				dialect: 'd1',
 			},
 			dispose: disposeProxy,
@@ -312,7 +314,7 @@ describe('D1 migration lifecycle', () => {
 
 		dependencies.resolveMigrationDatabase.mockResolvedValueOnce({
 			database: {
-				db: {} as never,
+				db: binding,
 				dialect: 'd1',
 			},
 			dispose: disposeProxy,

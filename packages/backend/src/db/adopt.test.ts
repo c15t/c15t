@@ -617,7 +617,10 @@ for (const engine of ENGINES) {
 const sqlite = ENGINES.find((engine) => engine.name === 'sqlite');
 
 describe('adopt: SQLite table inspection', () => {
-	(sqlite ? it.effect : it.effect.skip)(
+	if (!sqlite) {
+		return;
+	}
+	it.effect(
 		'skips reserved tables by exact prefix, not by like wildcard',
 		() =>
 			Effect.gen(function* gen() {
@@ -642,7 +645,7 @@ describe('adopt: SQLite table inspection', () => {
 				const adoption = yield* plan;
 				assert.strictEqual(adoption.classification._tag, 'Empty');
 				assert.isUndefined(adoption.blocked);
-			}).pipe(Effect.provide((sqlite as NonNullable<typeof sqlite>).layer)),
+			}).pipe(Effect.provide(sqlite.layer)),
 		{ timeout: 60_000 }
 	);
 });
