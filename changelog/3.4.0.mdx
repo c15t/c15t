@@ -49,6 +49,10 @@ D1 has no interactive transactions. When c15t links an external ID to a
 visitor, it writes the link and its audit record in one D1 batch so both
 writes succeed or both roll back.
 
+On existing D1 databases, migration 7 stops if it needs to rebuild the
+decision table and finds a trigger on `consent`. This protects the links
+between consent records and policy decisions. New databases skip the rebuild.
+
 ## Share consent across subdomains
 
 With [`crossSubdomain: true`](/docs/frameworks/javascript/modules/persistence#name-domain-and-lifetime),
@@ -81,8 +85,9 @@ check the driver version the CLI reports. If the versions match, run
   script warning on client-only renders, including Next.js `notFound()`
   pages. Eligible scripts still start before hydration on server-rendered pages.
 - In Astro's `manifest()` mode, consent requests respect the site's `base`.
-  A site under `/shop` now requests `/shop/api/c15t/init` and
-  `/shop/api/c15t/manifest` by default.
+  Astro resolves consent on the server by default. On a site under `/shop`,
+  the browser uses `/shop/api/c15t/init` to reinitialize consent and
+  `/shop/api/c15t/manifest` when you opt into browser resolution.
 - `nuxt typecheck` now accepts the route rule `c15t: { initPrefetch: false }`
   on Nuxt 4.6 and the Nuxt 5 alpha.
 - Script and public manifest routes now return `304 Not Modified` when a CDN

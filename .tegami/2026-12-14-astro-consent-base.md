@@ -6,5 +6,6 @@ packages:
 ### Respect Astro's base path on consent routes
 
 In `manifest()` mode, the browser and middleware now use the site's `base`
-for the injected consent API. For example, a site under `/shop` requests
-`/shop/api/c15t/init` and `/shop/api/c15t/manifest` by default.
+for the injected consent API. Astro resolves consent on the server by default.
+On a site under `/shop`, the browser uses `/shop/api/c15t/init` to reinitialize
+consent and `/shop/api/c15t/manifest` when you opt into browser resolution.

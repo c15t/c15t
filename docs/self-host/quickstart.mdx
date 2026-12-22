@@ -96,11 +96,22 @@ Forward the `Request` to `handler` and return the `Response` with its
 headers intact. These routes use `/api/self-host`. Use the same database
 configuration for the server and the migration.
 
-| Framework | Example |
-| --- | --- |
-| TanStack Start | [Mount a server route](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/tanstack-start/src/routes/api/self-host/%24.ts) |
-| Nuxt | [Pass `event.req` to the handler](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/nuxt/server/api/self-host/%5B...all%5D.ts). In Nuxt 4.6 and later, including the Nuxt 5 alpha, import `defineEventHandler` from `nuxt/server`. On earlier versions, omit the import and pass `toWebRequest(event)` from `h3` to the handler. |
-| SvelteKit | [Create the backend](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/sveltekit/src/lib/server/c15t-backend.ts) and [import it dynamically](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/sveltekit/src/routes/api/self-host/%5B...all%5D/%2Bserver.ts) to avoid `Invalid export` on SvelteKit 3 |
+#### TanStack Start
+
+[Mount a server route](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/tanstack-start/src/routes/api/self-host/%24.ts) that forwards the request to the backend.
+
+#### Nuxt
+
+[Pass `event.req` to the handler](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/nuxt/server/api/self-host/%5B...all%5D.ts).
+In Nuxt 4.6 and later, including the Nuxt 5 alpha, import
+`defineEventHandler` from `nuxt/server`. On earlier versions, omit the
+import and pass `toWebRequest(event)` from `h3` to the handler.
+
+#### SvelteKit
+
+[Create the backend](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/sveltekit/src/lib/server/c15t-backend.ts)
+and [import it dynamically](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/sveltekit/src/routes/api/self-host/%5B...all%5D/%2Bserver.ts)
+to avoid `Invalid export` on SvelteKit 3.
 
 ## 5. Connect your app
 
