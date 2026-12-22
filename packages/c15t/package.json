@@ -1,6 +1,6 @@
 {
 	"name": "c15t",
-	"version": "3.3.0",
+	"version": "3.4.0",
 	"description": "Use the c15t community edition for open-source cookie banners and self-host with @c15t/backend, or choose the Inth SDK for new managed apps.",
 	"keywords": [
 		"cmp",

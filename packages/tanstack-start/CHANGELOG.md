@@ -1,3 +1,18 @@
+## @c15t/tanstack-start@3.4.0
+
+### Fix the React script warning on client-rendered pages
+
+`ConsentRoot` no longer triggers React's script warning when a page renders
+entirely in the browser, including Next.js `notFound()` pages. On server-rendered
+pages, eligible scripts still start before hydration.
+
+### Choose a consent SDK by who runs the backend
+
+The setup guides now point new managed apps to the Inth SDK and show how to
+self-host the c15t community edition. Existing c15t apps can keep their SDK
+and backend URL, including Inth hosting. The c15t CLI setup prompt now
+leaves v2 installs in place unless you ask for an upgrade.
+
 ## @c15t/tanstack-start@3.3.0
 
 ### Add an optional close button to the preference dialog
