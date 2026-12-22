@@ -1,262 +1,210 @@
 c15t:release:
-  - branch: main
-    id: npm:@c15t/browser
-    version: 3.3.0
-  - branch: main
-    id: npm:@c15t/schema
-    version: 3.2.0
-  - branch: main
-    id: npm:@c15t/vue
-    version: 3.3.0
-  - branch: main
-    id: npm:@c15t/svelte
-    version: 3.3.0
-  - branch: main
-    id: npm:@c15t/iab
-    version: 3.3.0
-  - branch: main
-    id: npm:@c15t/dev-tools
-    version: 3.3.0
-  - branch: main
-    id: npm:c15t
-    version: 3.3.0
-  - branch: main
-    id: npm:@c15t/ui
-    version: 3.2.0
-  - branch: main
-    id: npm:@c15t/integrations
-    version: 3.3.0
-  - branch: main
-    id: npm:@c15t/nextjs
-    version: 3.3.0
-  - branch: main
-    id: npm:@c15t/core
-    version: 3.3.0
-  - branch: main
-    id: npm:@c15t/tanstack-start
-    version: 3.3.0
-  - branch: main
-    id: npm:@c15t/scripts
-    version: 3.1.3
-  - branch: main
+  - branch: canary
     id: npm:@c15t/astro
-    version: 3.3.0
-  - branch: main
-    id: npm:@c15t/react
-    version: 3.3.0
-  - branch: main
-    id: npm:@c15t/node-sdk
-    version: 3.3.0
-  - branch: main
-    id: npm:@c15t/cli
-    version: 3.3.0
-  - branch: main
+    version: 3.3.1-canary.0
+  - branch: canary
+    id: npm:@c15t/dev-tools
+    version: 3.4.0-canary.0
+  - branch: canary
+    id: npm:@c15t/schema
+    version: 3.2.1-canary.0
+  - branch: canary
     id: npm:@c15t/backend
-    version: 3.3.0
+    version: 3.4.0-canary.0
+  - branch: canary
+    id: npm:@c15t/scripts
+    version: 3.1.4-canary.0
+  - branch: canary
+    id: npm:@c15t/tanstack-start
+    version: 3.4.0-canary.0
+  - branch: canary
+    id: npm:@c15t/node-sdk
+    version: 3.4.0-canary.0
+  - branch: canary
+    id: npm:@c15t/cli
+    version: 3.4.0-canary.0
+  - branch: canary
+    id: npm:@c15t/svelte
+    version: 3.3.1-canary.0
+  - branch: canary
+    id: npm:@c15t/core
+    version: 3.4.0-canary.0
+  - branch: canary
+    id: npm:@c15t/browser
+    version: 3.3.1-canary.0
+  - branch: canary
+    id: npm:@c15t/react
+    version: 3.4.0-canary.0
+  - branch: canary
+    id: npm:@c15t/ui
+    version: 3.2.1-canary.0
+  - branch: canary
+    id: npm:@c15t/nextjs
+    version: 3.4.0-canary.0
+  - branch: canary
+    id: npm:@c15t/iab
+    version: 3.4.0-canary.0
+  - branch: canary
+    id: npm:c15t
+    version: 3.4.0-canary.0
+  - branch: canary
+    id: npm:@c15t/integrations
+    version: 3.4.0-canary.0
+  - branch: canary
+    id: npm:@c15t/vue
+    version: 3.3.1-canary.0
 core:changelogs:
-  - content: "---\npackages:\n  c15t:\n    type: minor\n  \"@c15t/react\":\n    type: minor\n  \"@c15t/nextjs\":\n    type: minor\n  \"@c15t/tanstack-start\":\n    type: minor\n  \"@c15t/vue\":\n    type: minor\n  \"@c15t/svelte\":\n    type: minor\n  \"@c15t/browser\":\n    type: minor\n  \"@c15t/ui\":\n    type: minor\n  \"@c15t/schema\":\n    type: minor\n---\n\n### Add an optional close button to the preference dialog\n\nThe stock preference dialog can now show a close button in its header, like\nthe IAB dialog. It closes the dialog without saving, the same as Escape: the\nbanner comes back if the policy still owes a choice. On touch screens it is\nthe only way out besides a consent choice, since the backdrop does not close\nthe dialog.\n\nIt is off by default, so existing dialogs look the same.\n\n- React, Next.js and TanStack Start: `<ConsentDialog showCloseButton />`. In a\n  composed dialog, `<ConsentDialog.Header showCloseButton>` renders it after the\n  header's children.\n- Vue and Nuxt: `dialogShowCloseButton: true` in the plugin options.\n- Svelte and SvelteKit: `<ConsentDialog showCloseButton />`.\n- Script tag: `ui: { dialog: { showCloseButton: true } }`.\n\nThe button is labelled with the `common.close` translation and has\n`data-testid=\"consent-dialog-close\"`. Style it with the `dialog.closeButton`\ncomponent slot or the `consentDialogCloseButton` theme slot.\n"
-    filename: 2026-11-02-consent-dialog-close-button.md
+  - content: "---\npackages:\n  \"@c15t/astro\":\n    type: patch\n---\n\n### Respect Astro's base path on consent routes\n\nIn `manifest()` mode, the browser and middleware now use the site's `base`\nfor the injected consent API. For example, a site under `/shop` requests\n`/shop/api/c15t/init` and `/shop/api/c15t/manifest` by default.\n"
+    filename: 2026-12-14-astro-consent-base.md
     v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/browser\":\n    type: patch\n  \"@c15t/core\":\n    type: patch\n---\n\n### Hide the \"Secured by\" tag when branding is `none`\n\nA backend that sets `branding: 'none'` now hides the \"Secured by\" tag in every\nstock UI, including the IAB banner. `KernelBranding` gains `'none'`.\n"
-    filename: 2026-11-20-branding-none-hides-tag.md
+  - content: "---\npackages:\n  c15t:\n    type: patch\n  \"@c15t/astro\":\n    type: patch\n  \"@c15t/backend\":\n    type: patch\n  \"@c15t/browser\":\n    type: patch\n  \"@c15t/cli\":\n    type: patch\n  \"@c15t/core\":\n    type: patch\n  \"@c15t/integrations\":\n    type: patch\n  \"@c15t/nextjs\":\n    type: patch\n  \"@c15t/react\":\n    type: patch\n  \"@c15t/scripts\":\n    type: patch\n  \"@c15t/svelte\":\n    type: patch\n  \"@c15t/tanstack-start\":\n    type: patch\n  \"@c15t/vue\":\n    type: patch\n---\n\n### Choose a consent SDK by who runs the backend\n\nThe setup guides now point new managed apps to the Inth SDK and show how to\nself-host the c15t community edition. Existing c15t apps can keep their SDK\nand backend URL, including Inth hosting. The c15t CLI setup prompt now\nleaves v2 installs in place unless you ask for an upgrade.\n"
+    filename: 2026-12-16-choose-consent-sdk.md
     v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/iab\":\n    type: patch\n  \"@c15t/browser\":\n    type: patch\n  \"@c15t/react\":\n    type: patch\n  \"@c15t/svelte\":\n    type: patch\n  \"@c15t/vue\":\n    type: patch\n  \"@c15t/dev-tools\":\n    type: patch\n  \"@c15t/schema\":\n    type: patch\n---\n\n### Fix IAB TCF signals and vendor disclosures\n\n- Restricting two vendors no longer restricts the vendors between them.\n- Purposes that allow consent only (1, 3, 4, 5 and 6) no longer get a\n  legitimate interest signal from a custom vendor.\n- Legitimate interest switches show what Save records.\n- Vendor links render only for absolute `http` and `https` URLs.\n- Vendor disclosures show the standard TCF Features text.\n"
-    filename: 2026-11-20-iab-signals-and-vendor-list.md
+  - content: "---\npackages:\n  \"@c15t/backend\":\n    type: patch\n  \"@c15t/core\":\n    type: patch\n  \"@c15t/schema\":\n    type: patch\n---\n\n### Revalidate scripts and manifests behind a CDN\n\nThe backend script routes and public manifest routes now return `304` when a CDN\nadds `W/` to a matching `ETag`. They also accept a matching tag in an\n`If-None-Match` list or the wildcard `*`.\n"
+    filename: 2026-12-14-weak-etag-revalidation.md
     v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/browser\":\n    type: patch\n  \"@c15t/core\":\n    type: patch\n  \"@c15t/dev-tools\":\n    type: patch\n  \"@c15t/vue\":\n    type: patch\n---\n\n### Preference switches match what is in effect\n\n- A category that Global Privacy Control denies starts off when the visitor has\n  no saved choice, and saving records it as denied.\n- Vue and the script-tag UI show the restriction notice on a saved grant.\n- Categories start on under a `none` policy.\n"
-    filename: 2026-11-20-preference-toggles-match-effect.md
+  - content: "---\npackages:\n  \"@c15t/backend\":\n    type: patch\n---\n\n### Build self-hosted Next.js routes with one database driver\n\nTurbopack can now bundle `@c15t/backend` when you install only the driver\nfor your database. You can remove `@c15t/backend` from `serverExternalPackages`\nif you added it to work around missing driver errors.\n"
+    filename: 2026-12-14-next-optional-database-drivers.md
     v: 0.0.0
-  - content: "---\npackages:\n  c15t:\n    type: minor\n  \"@c15t/core\":\n    type: minor\n  \"@c15t/browser\":\n    type: minor\n  \"@c15t/nextjs\":\n    type: minor\n  \"@c15t/tanstack-start\":\n    type: minor\n  \"@c15t/astro\":\n    type: minor\n  \"@c15t/svelte\":\n    type: minor\n  \"@c15t/vue\":\n    type: minor\n---\n\n### Stop storing `c15t-sid` before a choice\n\nc15t no longer writes the `c15t-sid` cookie or localStorage key on first load.\nThe subject ID is stored with the visitor's first saved record, and a leftover\n`c15t-sid` is removed on start. `identify()` before the first save is sent\nwith that save.\n\n`resolveRequestSubject()` is deprecated, returns `null` without a saved\nconsent record cookie, and no longer returns a cookie to set. Each adapter's\n`subjectCookie` option (along with the cookie-writing `storage` and\n`trustForwardedHeaders` middleware options) does nothing. v4 removes them.\n\nIf your cookie policy lists `c15t-sid`, remove it.\n"
-    filename: 2026-11-20-no-subject-id-before-choice.md
+  - content: "---\npackages:\n  \"@c15t/backend\":\n    type: minor\n  \"@c15t/cli\":\n    type: minor\n---\n\n### Add Cloudflare D1 support\n\n`@c15t/backend` accepts `database: { dialect: 'd1', db }`, where `db` is a\nWorker's D1 binding, and runs on Cloudflare Workers with the optional\n`@effect/sql-d1` driver. D1 has no interactive transactions, so writes that\nother databases commit together, such as an identity link and its audit row,\nrun as one D1 batch. Schema adoption skips D1's reserved `_cf_*` tables.\n\n`c15t self-host migrate` migrates a D1 database described by\n`{ dialect: 'd1', binding, wranglerConfigPath }`. It opens the binding through\nWrangler, an optional peer dependency, and follows the binding's `remote` flag\nto choose the local or the Cloudflare database.\n\nSchema adoption on SQLite now excludes internal tables by exact name prefix, so\nit no longer skips application tables whose names match `_cf_` as a `like`\npattern.\n"
+    filename: 2026-11-09-cloudflare-d1.md
     v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/browser\":\n    type: patch\n---\n\n### The \"Secured by\" tag shows the inth logo\n\nWith `inth` or `consent` branding, the banner and dialog tags from\n`@c15t/browser` showed the plain word \"inth\" where the other packages show\nthe inth logo. The tags now render the logo, sized and colored like the c15t\nmark.\n"
-    filename: 2026-11-25-browser-inth-tag-logo.md
+  - content: "---\npackages:\n  c15t:\n    type: patch\n  \"@c15t/nextjs\":\n    type: patch\n  \"@c15t/tanstack-start\":\n    type: patch\n---\n\n### Fix the React script warning on client-rendered pages\n\n`ConsentRoot` no longer triggers React's script warning when a page renders\nentirely in the browser, including Next.js `notFound()` pages. On server-rendered\npages, eligible scripts still start before hydration.\n"
+    filename: 2026-12-16-client-script-placeholder.md
     v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/ui\":\n    type: patch\n  \"@c15t/browser\":\n    type: patch\n  \"@c15t/react\":\n    type: patch\n  \"@c15t/svelte\":\n    type: patch\n  \"@c15t/vue\":\n    type: patch\n---\n\n### Fix Escape with stacked dialogs, legal links and phone padding\n\n- Escape closes only the top dialog across preference and IAB dialogs.\n- The preference dialog close button reserves header space without relying on CSS `:has()`.\n- Vue leaves out a legal link that has no URL instead of linking to `#`.\n- Legal links that open in a new tab get `rel=\"noopener noreferrer\"` by\n  default.\n- The banner and preferences dialog use even padding on phones.\n"
-    filename: 2026-11-20-dialog-escape-legal-links-and-phone-padding.md
+  - content: "---\npackages:\n  \"@c15t/cli\":\n    type: patch\n---\n\n### Share Effect with PostgreSQL and MySQL drivers\n\nWhen `c15t self-host migrate` creates a PostgreSQL or MySQL config, it pins\n`effect` to the backend's version alongside the driver. This prevents npm\nfrom installing separate copies that stop migrations from reading the database\nURL. The CLI leaves existing Effect dependencies and configs unchanged.\n"
+    filename: 2026-12-21-shared-database-effect.md
     v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/browser\":\n    type: patch\n  \"@c15t/core\":\n    type: patch\n  \"@c15t/react\":\n    type: patch\n  \"@c15t/svelte\":\n    type: patch\n  \"@c15t/vue\":\n    type: patch\n  c15t:\n    type: patch\n---\n\n### Fix the IAB banner and dialog\n\n- The script-tag UI shows a registered vendor's data categories.\n- The script-tag IAB banner shows the partner count once.\n- In Vue, the partners link opens the dialog on the vendor list.\n- A failed IAB save is reported once. `saveIABConsentSurface` resolves\n  `{ ok: false }` instead of rejecting.\n- Vue records no IAB choice when no CMP is mounted.\n"
-    filename: 2026-11-20-iab-dialog-fixes.md
+  - content: "---\npackages:\n  \"@c15t/cli\":\n    type: patch\n---\n\n### Report incompatible database drivers before migration\n\n`c15t self-host migrate` now shows the installed driver version and the version\n`@c15t/backend` requires. It also detects when PostgreSQL or MySQL drivers\nload a separate copy of `effect`. New backend setups save the exact driver\nversion in `package.json`.\n"
+    filename: 2026-12-14-cli-database-driver.md
     v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/core\":\n    type: patch\n  \"@c15t/react\":\n    type: patch\n  \"@c15t/schema\":\n    type: patch\n---\n\n### Fix the vendor list fallback, prefetch detection and option warnings\n\n- A cached Global Vendor List is served when a refresh fails, and a failed\n  fetch is retried after 60 seconds.\n- Prefetch requests are detected from more headers and forwarded by hosted SSR\n  renders and same-origin consent proxies, so they no longer count as visits\n  in session reports.\n- Changing any read-once provider option after mount warns in development.\n"
-    filename: 2026-11-20-vendor-list-cache-and-reporting.md
+  - content: "---\npackages:\n  \"@c15t/core\":\n    type: patch\n  \"@c15t/browser\":\n    type: patch\n---\n\n### Fix consent cookies on sites under public suffixes\n\nWith `crossSubdomain: true`, c15t now saves and clears consent on the broadest\ndomain the browser accepts. For example, `app.example.co.uk` shares consent\nwith `shop.example.co.uk`, and `my-app.vercel.app` keeps consent within that\nproject.\n"
+    filename: 2026-12-14-cross-subdomain-cookies.md
     v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/ui\":\n    type: patch\n  \"@c15t/react\":\n    type: patch\n  \"@c15t/vue\":\n    type: patch\n  \"@c15t/svelte\":\n    type: patch\n  \"@c15t/astro\":\n    type: patch\n---\n\n### Prevent partially parsed consent banners from shifting\n\nKeep styled React, Vue/Nuxt, Svelte and Astro consent banners hidden until\ntheir serialized contents finish parsing in browsers that support CSS\n`:has()`. Vue/Nuxt, Svelte and Astro IAB banners now do the same, as React's\nalready did. Completed banners appear without waiting for hydration.\n\nBanner roots now end with a hidden `[data-c15t-stream-end]` element.\nSelectors such as `:last-child` and Tailwind `last:` on the root's children\nmatch that marker. Target the content's part, class or test ID instead.\n"
-    filename: 2026-10-21-streamed-consent-banner-layout.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/vue\":\n    type: minor\n---\n\n### Support Nuxt 5 nightly server builds\n\nThe Nuxt module now registers portable `nuxt/server` handlers and Nitro 3\nplugin variants, while keeping the existing Nitro 2 files for Nuxt 4. The\ndefault server-rendered manifest route, DevTools tab and early `/init` script\nnow work with Nuxt 5 nightly builds without Nuxt's Nitro 2 compatibility layer.\n"
-    filename: 2026-10-12-nuxt-5-server-variants.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/svelte\":\n    type: patch\n---\n\n### Fix Svelte `ConsentGate` and `ConsentDialogTrigger`\n\n- `ConsentGate` shows the blocked message with no button when a strict policy\n  leaves its category out. It also registers its category so preferences list\n  it, which can ask a returning visitor about that category again.\n- `ConsentDialogTrigger` answers Enter and Space after a drag.\n- `ConsentDialogTrigger` shows the same brand mark as the branding tag.\n"
-    filename: 2026-11-20-svelte-gate-and-trigger.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/integrations\":\n    type: minor\n  \"@c15t/cli\":\n    type: patch\n  \"@c15t/scripts\":\n    type: patch\n---\n\n### Add Notra web analytics integration\n\n`notraAnalytics` from `@c15t/integrations/notra-analytics` loads Notra's\n`notra.js` after `measurement` consent. It loads the builds that\n`@usenotra/sdk` 2.0.0 pins, with subresource integrity, and takes the same\n`errors`, `hash` and `endpoint` settings as the SDK's `<NotraAnalytics />`.\n`notra.js` has no stop call, so keep the default page reload when consent is\nwithdrawn, and add the network blocker rule from the docs to stop its last\nreport as the page unloads. The CLI can add it during setup.\n"
-    filename: 2026-11-10-notra-analytics.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/integrations\":\n    type: minor\n  \"@c15t/cli\":\n    type: patch\n  \"@c15t/scripts\":\n    type: patch\n---\n\n### Add Capless analytics integration\n\n`caplessAnalytics` from `@c15t/integrations/capless-analytics` loads Capless\nanalytics and session replay after `measurement` consent. Capless cannot stop a\nrunning replay, so keep the default page reload when consent is withdrawn. The\nCLI can add it during setup.\n"
-    filename: 2026-11-06-capless-analytics.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/core\":\n    type: patch\n---\n\n### Fix clearing, revocation cleanup and early script mounting\n\n- `clear()` also removes the `addtl_consent` cookie and localStorage entry.\n- A server-rendered page drops a choice that another tab cleared and adopts\n  any subject saved after that clear.\n- Revocation cleanup keeps the tab journey ID and `addtl_consent`.\n- A `target: 'body'` script mounted before `<body>` exists goes to `<head>`\n  instead of throwing.\n"
-    filename: 2026-11-20-core-clear-and-storage.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/cli\":\n    type: patch\n---\n\n### Update zod and postcss in the CLI\n\n`@c15t/cli` now depends on zod 4.6.7 and postcss 8.5.33, which fix published\nsecurity advisories in the versions it pinned before.\n"
-    filename: 2026-11-25-cli-dependency-security.md
+  - content: "---\npackages:\n  \"@c15t/vue\":\n    type: patch\n---\n\n### Type the `c15t` route rule on Nuxt 5\n\nOn the Nuxt 5 alpha, `nuxt typecheck` rejected the route rule\n`c15t: { initPrefetch: false }` with `'c15t' does not exist in type`. The Nuxt\nmodule declared the rule on a Nitro v2 type that Nuxt 5 does not install. It\nnow also declares it on the route rule type that Nuxt 4.6 and Nuxt 5 read, so\nthe rule type-checks on both.\n"
+    filename: 2026-12-17-nuxt-5-route-rule-types.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - 2026-11-02-consent-dialog-close-button.md
-      - 2026-11-20-branding-none-hides-tag.md
-      - 2026-11-20-iab-signals-and-vendor-list.md
-      - 2026-11-20-preference-toggles-match-effect.md
-      - 2026-11-20-no-subject-id-before-choice.md
-      - 2026-11-25-browser-inth-tag-logo.md
-      - 2026-11-20-dialog-escape-legal-links-and-phone-padding.md
-      - 2026-11-20-iab-dialog-fixes.md
-    id: npm:@c15t/browser
+      - 2026-12-14-astro-consent-base.md
+      - 2026-12-16-choose-consent-sdk.md
+    id: npm:@c15t/astro
+    updated: true
+  - id: npm:@c15t/dev-tools
     updated: true
   - changelogIds:
-      - 2026-11-02-consent-dialog-close-button.md
-      - 2026-11-20-iab-signals-and-vendor-list.md
-      - 2026-11-20-vendor-list-cache-and-reporting.md
+      - 2026-12-14-weak-etag-revalidation.md
     id: npm:@c15t/schema
     updated: true
-  - id: npm:@c15t/logger
-    updated: false
   - changelogIds:
-      - 2026-10-21-streamed-consent-banner-layout.md
-      - 2026-11-02-consent-dialog-close-button.md
-      - 2026-11-20-iab-signals-and-vendor-list.md
-      - 2026-11-20-preference-toggles-match-effect.md
-      - 2026-11-20-no-subject-id-before-choice.md
-      - 2026-11-20-dialog-escape-legal-links-and-phone-padding.md
-      - 2026-11-20-iab-dialog-fixes.md
-      - 2026-10-12-nuxt-5-server-variants.md
-    id: npm:@c15t/vue
+      - 2026-12-14-next-optional-database-drivers.md
+      - 2026-11-09-cloudflare-d1.md
+      - 2026-12-16-choose-consent-sdk.md
+      - 2026-12-14-weak-etag-revalidation.md
+    id: npm:@c15t/backend
     updated: true
   - changelogIds:
-      - 2026-11-20-svelte-gate-and-trigger.md
-      - 2026-10-21-streamed-consent-banner-layout.md
-      - 2026-11-02-consent-dialog-close-button.md
-      - 2026-11-20-iab-signals-and-vendor-list.md
-      - 2026-11-20-no-subject-id-before-choice.md
-      - 2026-11-20-dialog-escape-legal-links-and-phone-padding.md
-      - 2026-11-20-iab-dialog-fixes.md
-    id: npm:@c15t/svelte
-    updated: true
-  - changelogIds:
-      - 2026-11-20-iab-signals-and-vendor-list.md
-    id: npm:@c15t/iab
-    updated: true
-  - changelogIds:
-      - 2026-11-20-iab-signals-and-vendor-list.md
-      - 2026-11-20-preference-toggles-match-effect.md
-    id: npm:@c15t/dev-tools
-    updated: true
-  - id: npm:@c15t/translations
-    updated: false
-  - changelogIds:
-      - 2026-11-02-consent-dialog-close-button.md
-      - 2026-11-20-no-subject-id-before-choice.md
-      - 2026-11-20-iab-dialog-fixes.md
-    id: npm:c15t
-    updated: true
-  - changelogIds:
-      - 2026-10-21-streamed-consent-banner-layout.md
-      - 2026-11-02-consent-dialog-close-button.md
-      - 2026-11-20-dialog-escape-legal-links-and-phone-padding.md
-    id: npm:@c15t/ui
-    updated: true
-  - changelogIds:
-      - 2026-11-10-notra-analytics.md
-      - 2026-11-06-capless-analytics.md
-    id: npm:@c15t/integrations
-    updated: true
-  - changelogIds:
-      - 2026-11-02-consent-dialog-close-button.md
-      - 2026-11-20-no-subject-id-before-choice.md
-    id: npm:@c15t/nextjs
-    updated: true
-  - changelogIds:
-      - 2026-11-20-core-clear-and-storage.md
-      - 2026-11-20-branding-none-hides-tag.md
-      - 2026-11-20-vendor-list-cache-and-reporting.md
-      - 2026-11-20-preference-toggles-match-effect.md
-      - 2026-11-20-no-subject-id-before-choice.md
-      - 2026-11-20-iab-dialog-fixes.md
-    id: npm:@c15t/core
-    updated: true
-  - changelogIds:
-      - 2026-11-02-consent-dialog-close-button.md
-      - 2026-11-20-no-subject-id-before-choice.md
-    id: npm:@c15t/tanstack-start
-    updated: true
-  - changelogIds:
-      - 2026-11-10-notra-analytics.md
-      - 2026-11-06-capless-analytics.md
+      - 2026-12-16-choose-consent-sdk.md
     id: npm:@c15t/scripts
     updated: true
   - changelogIds:
-      - 2026-10-21-streamed-consent-banner-layout.md
-      - 2026-11-20-no-subject-id-before-choice.md
-    id: npm:@c15t/astro
-    updated: true
-  - changelogIds:
-      - 2026-10-21-streamed-consent-banner-layout.md
-      - 2026-11-02-consent-dialog-close-button.md
-      - 2026-11-20-iab-signals-and-vendor-list.md
-      - 2026-11-20-vendor-list-cache-and-reporting.md
-      - 2026-11-20-dialog-escape-legal-links-and-phone-padding.md
-      - 2026-11-20-iab-dialog-fixes.md
-    id: npm:@c15t/react
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-choose-consent-sdk.md
+    id: npm:@c15t/tanstack-start
     updated: true
   - id: npm:@c15t/node-sdk
     updated: true
   - changelogIds:
-      - 2026-11-10-notra-analytics.md
-      - 2026-11-25-cli-dependency-security.md
-      - 2026-11-06-capless-analytics.md
+      - 2026-12-21-shared-database-effect.md
+      - 2026-12-14-cli-database-driver.md
+      - 2026-11-09-cloudflare-d1.md
+      - 2026-12-16-choose-consent-sdk.md
     id: npm:@c15t/cli
     updated: true
-  - id: npm:@c15t/backend
-    updated: true
-npm:packages:
-  - distTag: latest
-    id: npm:@c15t/browser
-  - distTag: latest
-    id: npm:@c15t/schema
-  - distTag: latest
-    id: npm:@c15t/logger
-  - distTag: latest
-    id: npm:@c15t/vue
-  - distTag: latest
+  - changelogIds:
+      - 2026-12-16-choose-consent-sdk.md
     id: npm:@c15t/svelte
-  - distTag: latest
-    id: npm:@c15t/iab
-  - distTag: latest
-    id: npm:@c15t/dev-tools
-  - distTag: latest
-    id: npm:@c15t/translations
-  - distTag: latest
-    id: npm:c15t
-  - distTag: latest
-    id: npm:@c15t/ui
-  - distTag: latest
-    id: npm:@c15t/integrations
-  - distTag: latest
-    id: npm:@c15t/nextjs
-  - distTag: latest
+    updated: true
+  - id: npm:@c15t/translations
+    updated: false
+  - changelogIds:
+      - 2026-12-14-cross-subdomain-cookies.md
+      - 2026-12-16-choose-consent-sdk.md
+      - 2026-12-14-weak-etag-revalidation.md
     id: npm:@c15t/core
-  - distTag: latest
-    id: npm:@c15t/tanstack-start
-  - distTag: latest
-    id: npm:@c15t/scripts
-  - distTag: latest
-    id: npm:@c15t/astro
-  - distTag: latest
+    updated: true
+  - changelogIds:
+      - 2026-12-14-cross-subdomain-cookies.md
+      - 2026-12-16-choose-consent-sdk.md
+    id: npm:@c15t/browser
+    updated: true
+  - changelogIds:
+      - 2026-12-16-choose-consent-sdk.md
     id: npm:@c15t/react
-  - distTag: latest
-    id: npm:@c15t/node-sdk
-  - distTag: latest
-    id: npm:@c15t/cli
-  - distTag: latest
+    updated: true
+  - id: npm:@c15t/ui
+    updated: true
+  - changelogIds:
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-choose-consent-sdk.md
+    id: npm:@c15t/nextjs
+    updated: true
+  - id: npm:@c15t/iab
+    updated: true
+  - changelogIds:
+      - 2026-12-16-client-script-placeholder.md
+      - 2026-12-16-choose-consent-sdk.md
+    id: npm:c15t
+    updated: true
+  - changelogIds:
+      - 2026-12-16-choose-consent-sdk.md
+    id: npm:@c15t/integrations
+    updated: true
+  - changelogIds:
+      - 2026-12-17-nuxt-5-route-rule-types.md
+      - 2026-12-16-choose-consent-sdk.md
+    id: npm:@c15t/vue
+    updated: true
+  - id: npm:@c15t/logger
+    updated: false
+npm:packages:
+  - distTag: canary
+    id: npm:@c15t/astro
+  - distTag: canary
+    id: npm:@c15t/dev-tools
+  - distTag: canary
+    id: npm:@c15t/schema
+  - distTag: canary
     id: npm:@c15t/backend
+  - distTag: canary
+    id: npm:@c15t/scripts
+  - distTag: canary
+    id: npm:@c15t/tanstack-start
+  - distTag: canary
+    id: npm:@c15t/node-sdk
+  - distTag: canary
+    id: npm:@c15t/cli
+  - distTag: canary
+    id: npm:@c15t/svelte
+  - distTag: canary
+    id: npm:@c15t/translations
+  - distTag: canary
+    id: npm:@c15t/core
+  - distTag: canary
+    id: npm:@c15t/browser
+  - distTag: canary
+    id: npm:@c15t/react
+  - distTag: canary
+    id: npm:@c15t/ui
+  - distTag: canary
+    id: npm:@c15t/nextjs
+  - distTag: canary
+    id: npm:@c15t/iab
+  - distTag: canary
+    id: npm:c15t
+  - distTag: canary
+    id: npm:@c15t/integrations
+  - distTag: canary
+    id: npm:@c15t/vue
+  - distTag: canary
+    id: npm:@c15t/logger

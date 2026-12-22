@@ -1,3 +1,18 @@
+## @c15t/astro@3.3.1-canary.0 (canary)
+
+### Respect Astro's base path on consent routes
+
+In `manifest()` mode, the browser and middleware now use the site's `base`
+for the injected consent API. For example, a site under `/shop` requests
+`/shop/api/c15t/init` and `/shop/api/c15t/manifest` by default.
+
+### Choose a consent SDK by who runs the backend
+
+The setup guides now point new managed apps to the Inth SDK and show how to
+self-host the c15t community edition. Existing c15t apps can keep their SDK
+and backend URL, including Inth hosting. The c15t CLI setup prompt now
+leaves v2 installs in place unless you ask for an upgrade.
+
 ## @c15t/astro@3.3.0
 
 ### Prevent partially parsed consent banners from shifting

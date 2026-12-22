@@ -1,3 +1,12 @@
+## @c15t/svelte@3.3.1-canary.0 (canary)
+
+### Choose a consent SDK by who runs the backend
+
+The setup guides now point new managed apps to the Inth SDK and show how to
+self-host the c15t community edition. Existing c15t apps can keep their SDK
+and backend URL, including Inth hosting. The c15t CLI setup prompt now
+leaves v2 installs in place unless you ask for an upgrade.
+
 ## @c15t/svelte@3.3.0
 
 ### Fix Svelte `ConsentGate` and `ConsentDialogTrigger`
