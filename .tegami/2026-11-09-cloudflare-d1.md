@@ -1,7 +1,11 @@
 ---
 packages:
-  '@c15t/backend': minor
-  '@c15t/cli': minor
+  "@c15t/backend":
+    replay:
+      - exit-prerelease(npm:@c15t/backend)
+  "@c15t/cli":
+    replay:
+      - exit-prerelease(npm:@c15t/cli)
 ---
 
 ### Add Cloudflare D1 support

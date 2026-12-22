@@ -1,7 +1,11 @@
 ---
 packages:
-  '@c15t/core': patch
-  '@c15t/browser': patch
+  "@c15t/core":
+    replay:
+      - exit-prerelease(npm:@c15t/core)
+  "@c15t/browser":
+    replay:
+      - exit-prerelease(npm:@c15t/browser)
 ---
 
 ### Fix consent cookies on sites under public suffixes
