@@ -34,6 +34,7 @@ import { translations as mt } from './mt';
 import { translations as nb } from './nb';
 import { translations as nl } from './nl';
 import { translations as nn } from './nn';
+import { translations as or } from './or';
 import { translations as pa } from './pa';
 import { translations as pl } from './pl';
 import { translations as pt } from './pt';
@@ -102,6 +103,7 @@ const baseTranslations = {
 	nb,
 	nl,
 	nn,
+	or,
 	pa,
 	pl,
 	pt,

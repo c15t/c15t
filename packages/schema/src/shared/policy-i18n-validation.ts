@@ -42,6 +42,7 @@ const SUPPORTED_BASE_LANGUAGES = new Set([
 	'nb',
 	'nl',
 	'nn',
+	'or',
 	'pa',
 	'pl',
 	'pt',
