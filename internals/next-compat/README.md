@@ -48,7 +48,15 @@ The Cache Components cell also starts `next dev` in `tests/dev-prerender.test.ts
 bun install
 bun turbo run test:compat --filter=@c15t/next-compat-16-app        # one cell, builds deps first
 bun turbo run test:compat --filter='./internals/next-compat/*'    # every cell
-bun run --cwd internals/next-compat/next-16-app test:compat       # skip turbo; builds the app if .next is missing
+```
+
+To run Vitest directly, build the cell's dependencies first. The packer skips lifecycle scripts and uses the existing `dist` files. For `next-16-app`, this includes `@c15t/backend` and `@c15t/browser` alongside `@c15t/nextjs`. The `^...` filter builds the dependencies without building the app.
+
+```bash
+bun turbo run build --filter='@c15t/next-compat-16-app^...'
+bun run --cwd internals/next-compat/next-16-app test:compat tests/self-host.test.ts
+
+bun turbo run build --filter='@c15t/next-compat-16-cache-components^...'
 bun run --cwd internals/next-compat/next-16-cache-components test:compat tests/dev-prerender.test.ts
 ```
 
