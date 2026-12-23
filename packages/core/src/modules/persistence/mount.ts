@@ -24,6 +24,7 @@ import { clearStoredRecords } from './clear';
 import {
 	choiceSinceEpoch,
 	noticeSinceEpoch,
+	streamedRecordsSinceEpoch,
 	vendorChoiceSinceEpoch,
 } from './epoch';
 import {
@@ -274,6 +275,12 @@ export const mountPersistence = function mountPersistence(
 ): PersistenceHandle {
 	const { storageConfig } = options;
 	const kernel = options.kernel as InternalKernel;
+	const rememberClear = (epoch: number) => {
+		kernel.filterStreamedRecords =
+			epoch > 0
+				? (records) => streamedRecordsSinceEpoch(records, epoch)
+				: undefined;
+	};
 	const now = options.now ?? (() => Date.now());
 	const state: PersistenceContext['state'] = {
 		choiceRecorded: false,
@@ -588,6 +595,7 @@ export const mountPersistence = function mountPersistence(
 			const at = now();
 			const read = readStoredRecordsForReconcile(storageConfig, at);
 			baseline = [read, false];
+			rememberClear(read.epoch);
 			const queued = queuedWrites.get(consentKey)?.getSnapshot();
 			const records =
 				queued && queueMissedClear(queued, read.epoch)
@@ -700,6 +708,7 @@ export const mountPersistence = function mountPersistence(
 		if (!stored) {
 			return null;
 		}
+		rememberClear(stored.epoch);
 		if (landed) {
 			landed.adopt(stored, true);
 		} else {

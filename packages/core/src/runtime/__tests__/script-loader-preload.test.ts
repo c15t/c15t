@@ -401,6 +401,16 @@ describe('a provider runtime leaves its script loader to start()', () => {
 		}
 	);
 
+	test('when a stored clear supersedes a streamed grant', async () => {
+		localStorage.setItem('c15t-epoch', String(NOW));
+		const { load } = create({
+			persistence: true,
+			prefetch: Promise.resolve(serverChoice(true, NOW - 1000)),
+		});
+		await settle();
+		expect(load).not.toHaveBeenCalled();
+	});
+
 	test('when a streamed prefetch carries no policy', async () => {
 		const { load } = create({
 			prefetch: Promise.resolve({

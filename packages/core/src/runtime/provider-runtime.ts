@@ -440,6 +440,11 @@ export const createConsentProviderRuntime =
 							) {
 								response.records = undefined;
 								response.subjectId = undefined;
+							} else if (response.records) {
+								const { filterStreamedRecords } = main.runtime
+									.kernel as InternalKernel;
+								response.records =
+									filterStreamedRecords?.(response.records) ?? response.records;
 							}
 							// The runtime's own overrides win over the server's, as
 							// they do when the streamed init applies the config.

@@ -28,11 +28,15 @@ this provider and passes it server-resolved state.
 ## Provider options
 
 Keep the provider mounted across client navigation when possible. If React
-hides it with `<Activity>`, the provider restarts when it becomes visible.
-With browser persistence enabled, it can read choices saved while hidden.
-If `prefetch` supplies `initialRecords`, the same rules apply as on first
-mount. By default, a newer denial in browser storage can restrict a grant,
-but a stored grant cannot override a denial in the supplied records.
+hides it with `<Activity>` and the runtime is disposed, the provider starts
+a new runtime with the latest options, including `prefetch`, when it becomes
+visible. With browser persistence enabled, a cached stream cannot restore
+choices the visitor cleared while the provider was hidden.
+
+A resolved `prefetch` object with `initialRecords` seeds the new runtime as
+it does on first mount. By default, a newer denial in browser storage can
+restrict a grant, but a stored grant cannot override a denial in the
+supplied records.
 
 Each runtime reads `mode`,
 `prefetch`, `persistence`, `storageConfig`, `clearOnRevocation`, `i18n` and
@@ -43,7 +47,8 @@ them except `prefetch` logs a warning. Remount the provider to change them. `scr
 
 You can replace a pending `prefetch` promise with a resolved config or
 another promise. The provider starts a new runtime with the replacement.
-Once the config resolves, later renders keep the current consent state.
+Once the config resolves, the running provider ignores further changes to
+`prefetch` until it restarts.
 
 | Option | Purpose |
 | --- | --- |

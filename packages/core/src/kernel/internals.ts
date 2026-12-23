@@ -19,6 +19,11 @@ import type {
 /** @internal */
 export interface InternalKernel extends ConsentKernel {
 	/**
+	 * Persistence supplies this when storage records a clear before startup.
+	 * A cached stream can predate that clear even in a brand new kernel.
+	 */
+	filterStreamedRecords?: (records: HydrationRecords) => HydrationRecords;
+	/**
 	 * Apply validated stored records without creating a choice. Emits
 	 * `permissions:changed` when permissions changed and nothing else. Marks
 	 * the lifecycle as started and installs the deadline timer. Hydration

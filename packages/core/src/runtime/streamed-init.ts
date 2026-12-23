@@ -43,6 +43,16 @@ const warn = function warn(...message: unknown[]): void {
 	}
 };
 
+const afterClear = function afterClear(
+	config: RuntimePrefetch,
+	kernel: ConsentKernel | null
+): RuntimePrefetch {
+	const filter = (kernel as InternalKernel | null)?.filterStreamedRecords;
+	return filter && config.initialRecords
+		? { ...config, initialRecords: filter(config.initialRecords) }
+		: config;
+};
+
 /** Inputs for {@link resolveStreamedInit}. */
 export interface StreamedInitOptions {
 	/** The context the kernel called `init()` with. */
@@ -94,6 +104,7 @@ export const resolveStreamedInit = async function resolveStreamedInit(
 			'c15t: the streamed consent state carries an experiment, but the runtime started before it arrived and runs none. Await the server result, or also pass `experiment` to the options.'
 		);
 	}
+	config = afterClear(config, kernel);
 	options.onResolved(config);
 
 	const response = options.toInitResponse(config);

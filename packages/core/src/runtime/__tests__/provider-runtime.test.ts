@@ -1004,6 +1004,59 @@ describe('a streamed prefetch', () => {
 		await vi.waitFor(() => expect(transport.init).toHaveBeenCalledOnce());
 	});
 
+	test.each(['init', 'baseline', 'adopt'] as const)(
+		'%s ignores receipts cleared before startup and keeps later decisions',
+		async (path) => {
+			const now = Date.now();
+			const epoch = now - 100;
+			const storageConfig = { storageKey: 'layout' };
+			localStorage.setItem('layout-epoch', String(epoch));
+			const records = choiceRecords(
+				{ marketing: true },
+				{ confirmedAt: epoch, now }
+			);
+			const fresh = choiceRecords(
+				{ measurement: false },
+				{ confirmedAt: now, now }
+			);
+			const config = {
+				initialPolicyResolution:
+					path === 'baseline'
+						? undefined
+						: RESOLVED_PREFETCH.initialPolicyResolution,
+				initialRecords: {
+					choice: {
+						categories: {
+							...records.choice?.categories,
+							...fresh.choice?.categories,
+						},
+						version: 3 as const,
+					},
+					subject: { externalId: 'before-clear' },
+				},
+			};
+			const stream = Promise.withResolvers<RuntimePrefetch>();
+			const runtime = create(
+				{
+					persistence: { storageConfig },
+					prefetch: stream.promise,
+				},
+				streaming
+			);
+			runtime.start();
+			if (path === 'adopt') {
+				runtime.streamed?.adopt(config);
+			}
+			stream.resolve(config);
+			await vi.waitFor(() =>
+				expect(runtime.kernel.getSnapshot().explicitChoice?.categories).toEqual(
+					fresh.choice?.categories
+				)
+			);
+			expect(runtime.kernel.getSnapshot().subject?.externalId).toBeUndefined();
+		}
+	);
+
 	test('records cleared while it streams are not brought back', async () => {
 		const transport = createTransport();
 		const stream = Promise.withResolvers<RuntimePrefetch>();

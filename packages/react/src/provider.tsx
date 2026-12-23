@@ -220,8 +220,9 @@ export interface ConsentProviderOptions
 	 * consents, geo, language only) is applied to the kernel and the
 	 * transport init runs as usual; a rejected promise is logged outside
 	 * production and falls through to the transport init. A resolved config
-	 * or another promise can replace a pending promise. After it settles,
-	 * remount the provider to change the prefetch.
+	 * or another promise can replace a pending promise. A live runtime
+	 * ignores changes after the promise settles. Remounting the provider
+	 * or restoring a disposed runtime after Activity reads the latest options.
 	 *
 	 * @example
 	 * ```tsx
@@ -669,6 +670,32 @@ interface PendingEntry {
 const uncommitted = new Set<PendingEntry>();
 let entrySequence = 0;
 
+const isPromiseLike = function isPromiseLike(
+	value: unknown
+): value is PromiseLike<unknown> {
+	return (
+		typeof (value as PromiseLike<unknown> | undefined)?.then === 'function'
+	);
+};
+
+// A disabled provider has no streamed surface, but its main runtime still
+// waits for this promise when enabled. Only an unsettled input can change.
+const trackPrefetch = function trackPrefetch({
+	prefetch,
+	consentSource,
+}: ConsentProviderOptions) {
+	if (consentSource || !isPromiseLike(prefetch)) {
+		return () => false;
+	}
+	let pending = !('status' in prefetch && prefetch.status === 'fulfilled');
+	const settled = () => {
+		pending = false;
+	};
+	// oxlint-disable-next-line promise/prefer-await-to-then -- Both outcomes end the replacement window.
+	void prefetch.then(settled, settled);
+	return () => pending;
+};
+
 /**
  * Build the runtime for a provider render.
  *
@@ -719,6 +746,7 @@ const createOwnedRuntimeEntry = function createOwnedRuntimeEntry(
 		toRuntimeOptions(initialOptions),
 		reactRuntimeModules(initialOptions)
 	);
+	const prefetchPending = trackPrefetch(initialOptions);
 	let options = initialOptions;
 	let disposed = false;
 	const dispose = () => {
@@ -833,14 +861,11 @@ const createOwnedRuntimeEntry = function createOwnedRuntimeEntry(
 			// A cached layout can resume with an abandoned server stream.
 			// The first init and Suspense both wait on the original promise,
 			// so an ordinary runtime update cannot switch them to its replacement.
-			const settled = runtime.streamed?.settled;
 			if (
 				!disposed &&
 				next.prefetch !== initialOptions.prefetch &&
 				next.prefetch !== undefined &&
-				settled &&
-				'status' in settled &&
-				settled.status === 'pending'
+				prefetchPending()
 			) {
 				rebuild();
 				return;
@@ -961,19 +986,12 @@ const OwnedRuntimeLifecycle = ({
 	return null;
 };
 
-const isPromiseLike = function isPromiseLike(
-	value: unknown
-): value is PromiseLike<unknown> {
-	return (
-		typeof (value as PromiseLike<unknown> | undefined)?.then === 'function'
-	);
-};
-
 /**
  * v3 ConsentProvider.
  *
- * Builds one consent runtime (`createConsentProviderRuntime`) per mounted
- * provider and renders its kernel: the kernel goes into context, and
+ * Builds a consent runtime (`createConsentProviderRuntime`) and renders
+ * its kernel. If Activity restores the provider after disposal, it creates
+ * a new runtime from the latest options. The kernel goes into context, and
  * selector hooks subscribe to it through `useSyncExternalStore`. New
  * options reach the runtime through `update()`, which applies only what
  * changed. Each runtime reads `mode`, `i18n`, `experiment`, `prefetch`,

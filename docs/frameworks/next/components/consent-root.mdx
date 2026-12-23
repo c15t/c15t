@@ -16,17 +16,20 @@ Follow the [quickstart](/docs/frameworks/next/quickstart),
 Keep `ConsentRoot` in a shared layout when possible. With `cacheComponents`,
 Next.js can hide a layout and show it again when the visitor returns. For
 example, each language under `app/[lang]/layout.tsx` can have its own root.
-When a layout returns, `ConsentRoot` restarts without a new React `key`.
-With browser-only state, it reads choices saved in another language.
+When a layout returns after its runtime was disposed, `ConsentRoot` starts
+a new runtime with the latest options and `state`. You don't need a new
+React `key`. With browser-only state, it reads choices saved in another
+language. With persistence enabled, a cached stream cannot restore choices
+the visitor cleared in another layout.
 
-If you pass server state with `initialRecords`, the restored root uses those
-records just as it does on first mount. A newer browser grant cannot override
-a denial in those records. To reflect that grant, resolve fresh server state
-for the returning layout.
+If you pass a resolved `state` object with `initialRecords`, the restored root
+uses those records just as it does on first mount. A newer browser grant
+cannot override a denial in those records. To reflect that grant, resolve
+fresh server state for the returning layout.
 
 If Next.js replaces a pending `state` promise, `ConsentRoot` uses the
-resolved state or waits for the new promise. Once the state resolves,
-later renders keep the current consent state.
+resolved state or waits for the new promise. Once the state resolves, the
+running provider ignores further changes to `state` until it restarts.
 
 Render `ConsentRoot` straight from a Server Component layout, or from
 `pages/_app.tsx`. `c15t/next` gives Server Components a client reference to
