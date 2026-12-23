@@ -452,9 +452,10 @@ test.each([
 		);
 		expect(accept).toBeTruthy();
 		await act(() => accept?.click());
-		await tick(100);
+		await act(async () => {
+			await vi.waitFor(() => expect(transportSave).toHaveBeenCalledTimes(1));
+		});
 		expect(page.doc.querySelector(BANNER)).toBeNull();
-		expect(transportSave).toHaveBeenCalledTimes(1);
 		expect(JSON.stringify(transportSave.mock.calls[0])).toContain('gdpr');
 		await hydrated.unmount();
 	}
