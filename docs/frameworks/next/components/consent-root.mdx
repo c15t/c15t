@@ -13,7 +13,33 @@ supplies the provider used by consent components and hooks.
 Follow the [quickstart](/docs/frameworks/next/quickstart),
 [App Router](/docs/frameworks/next/app-router) or
 [Pages Router](/docs/frameworks/next/pages-router) for the complete setup.
-Keep `ConsentRoot` mounted across navigation.
+Keep `ConsentRoot` in a shared layout when possible. With `cacheComponents`,
+Next.js can hide a layout and show it again when the visitor returns. For
+example, each language under `app/[lang]/layout.tsx` can have its own root.
+When a layout returns after its runtime was disposed, `ConsentRoot` starts
+a new runtime with the latest options and `state`. You don't need a new
+React `key`. With browser-only state, it reads choices saved in another
+language. The root keeps its original storage and `clearOnRevocation`
+settings across restarts. With persistence enabled, it checks for a clear
+when the stream arrives, even if another layout cleared consent after the
+root restarted.
+
+If you pass a resolved `state` object with `initialRecords`, the restored root
+uses those records just as it does on first mount. A newer browser grant
+cannot override a denial in those records. To reflect that grant, resolve
+fresh server state for the returning layout.
+
+Timing matters for a `state` promise. If the banner applies it before
+browser storage loads, the same rules apply as for a resolved object.
+If it arrives after storage loads, the root ignores records that identify
+a different visitor from the one whose choices it loaded. For the same
+visitor, the latest decision for each category wins. This includes a
+rejection saved while the layout was hidden, even
+when the server sent records without a policy.
+
+If Next.js replaces a pending `state` promise, `ConsentRoot` uses the
+resolved state or waits for the new promise. Once the state resolves, the
+running provider ignores further changes to `state` until it restarts.
 
 Render `ConsentRoot` straight from a Server Component layout, or from
 `pages/_app.tsx`. `c15t/next` gives Server Components a client reference to

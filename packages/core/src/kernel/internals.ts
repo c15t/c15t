@@ -19,6 +19,14 @@ import type {
 /** @internal */
 export interface InternalKernel extends ConsentKernel {
 	/**
+	 * Persistence checks streamed receipts against the current clear epoch
+	 * and the subject whose records the kernel holds. A policy-only stream
+	 * still needs to invalidate any cleared records held in memory.
+	 */
+	filterStreamedRecords?: (
+		records: HydrationRecords | undefined
+	) => HydrationRecords | undefined;
+	/**
 	 * Apply validated stored records without creating a choice. Emits
 	 * `permissions:changed` when permissions changed and nothing else. Marks
 	 * the lifecycle as started and installs the deadline timer. Hydration
@@ -26,6 +34,8 @@ export interface InternalKernel extends ConsentKernel {
 	 * through `set.privacySignals` afterward.
 	 */
 	hydrate: (records: HydrationRecords) => HydrationResult;
+	/** Merge a server baseline with local receipts before transport init. */
+	mergeServerRecords: (records: HydrationRecords) => HydrationResult;
 	/**
 	 * Apply an init response synchronously, in place of the attempt that
 	 * would have fetched it; an attempt in flight then applies nothing. The

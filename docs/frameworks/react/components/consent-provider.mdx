@@ -27,12 +27,37 @@ this provider and passes it server-resolved state.
 
 ## Provider options
 
-Keep the provider mounted across client navigation. It reads `mode`,
-`prefetch`, `persistence`, `storageConfig`, `clearOnRevocation`, `i18n` and
-`experiment` once, when it mounts. Outside production, changing any of
-them except `prefetch` logs a warning. Remount the provider to change them. `scripts`, `vendors`, `networkBlocker`,
+Keep the provider mounted across client navigation when possible. If React
+hides it with `<Activity>` and the runtime is disposed, the provider starts
+a new runtime with the latest options, including `prefetch`, when it becomes
+visible. With browser persistence enabled, a cached stream cannot restore
+choices the visitor cleared while the provider was hidden.
+
+A resolved `prefetch` object with `initialRecords` seeds the new runtime as
+it does on first mount. By default, a newer denial in browser storage can
+restrict a grant, but a stored grant cannot override a denial in the
+supplied records. The same rules apply if a streamed banner adopts those
+records before the runtime starts.
+
+When a `prefetch` promise supplies records after browser storage loads,
+the runtime checks again for a clear. It ignores records that identify
+a different visitor from the one whose choices it loaded. For the same
+visitor, it keeps the latest decision for each category. A newer browser
+choice can then replace an older server decision, even when the provider
+still needs to fetch the policy.
+
+The provider keeps its original `persistence`, `storageConfig` and
+`clearOnRevocation` settings across restarts. Remount the provider to
+change where it stores consent or which data it deletes on revocation.
+Each runtime reads `mode`, `i18n` and `experiment` once. Outside production,
+changing these settings logs a warning. `scripts`, `vendors`, `networkBlocker`,
 `iframeBlocker`, `consentCategories`, `overrides`, `user`, `callbacks` and
 `enabled` apply when they change.
+
+You can replace a pending `prefetch` promise with a resolved config or
+another promise. The provider starts a new runtime with the replacement.
+Once the config resolves, the running provider ignores further changes to
+`prefetch` until it restarts.
 
 | Option | Purpose |
 | --- | --- |

@@ -521,6 +521,23 @@ describe('a journey a server render started', () => {
 		expect(save.mock.calls[0]?.[0].journey?.id).toBe(SERVER_ID);
 	});
 
+	test('a disposed provider cannot end the new tab journey', async () => {
+		const stream = Promise.withResolvers<{ journey: { id: string } }>();
+		const previous = createConsentProviderRuntime(
+			{ journey: 'tab', mode: backend(), prefetch: stream.promise },
+			{ ...defaultRuntimeModules, streamPrefetch }
+		);
+		previous.start();
+		previous.dispose();
+
+		await load({ journey: 'tab' });
+		const current = sessionStorage.getItem(JOURNEY_STORAGE_KEY);
+		expect(current).not.toBeNull();
+		stream.resolve({ journey: { id: SERVER_ID } });
+		await previous.streamed?.settled;
+		expect(sessionStorage.getItem(JOURNEY_STORAGE_KEY)).toBe(current);
+	});
+
 	test('a streamed state with no journey also drops a kept tab id', async () => {
 		sessionStorage.setItem(JOURNEY_STORAGE_KEY, SERVER_ID);
 		const stream = Promise.withResolvers<{

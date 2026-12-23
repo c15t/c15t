@@ -18,13 +18,16 @@ import { policyFixture } from './policy-fixture';
 /** These tests are not about the backend; an explicit offline({ acknowledgeNoRecords: true }) needs none. */
 const OFFLINE_CONFIG = { mode: offline({ acknowledgeNoRecords: true }) };
 
-const loads = vi.hoisted(() => ({ evaluated: 0, loaded: 0 }));
+const loads = vi.hoisted(() => ({
+	evaluated: 0,
+	loaded: Promise.withResolvers<typeof ScriptLoaderModule>(),
+}));
 
 // oxlint-disable-next-line anti-slop/no-module-mocking -- The property under test is when this module loads; counting its evaluation is the only view of that from a test.
 vi.mock('@c15t/core/modules/script-loader', async (importOriginal) => {
 	loads.evaluated += 1;
 	const module = await importOriginal<typeof ScriptLoaderModule>();
-	loads.loaded += 1;
+	loads.loaded.resolve(module);
 	return module;
 });
 
@@ -68,6 +71,6 @@ test('a stored choice that denies an alwaysLoad script still loads it during ren
 		</ConsentRoot>
 	);
 	// Wait for the whole load, so it does not outlive the test.
-	await vi.waitFor(() => expect(loads.loaded).toBe(1));
+	await loads.loaded.promise;
 	expect(loads.evaluated).toBe(1);
 });

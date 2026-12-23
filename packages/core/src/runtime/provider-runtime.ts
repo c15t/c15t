@@ -26,9 +26,10 @@ import { isProductionBuild } from '../libs/is-production';
 import { declareOwnedVendors, resolveVendors } from '../libs/vendors';
 import { holdNetworkRequests, NOT_HELD } from '../modules/network-blocker/hold';
 import type { NetworkHold } from '../modules/network-blocker/hold';
+import { filterStreamedSeed } from '../modules/persistence/seed';
 import { kernelConfigToInitResponse } from '../transports/init-output';
-import type { ConsentSnapshot } from '../types';
-import { assembleConsentRuntime } from './assemble';
+import type { ConsentSnapshot, HydrationRecords } from '../types';
+import { assembleConsentRuntime, storageFor } from './assemble';
 import { afterModuleLoaded } from './lazy-module';
 import type * as ProviderUpdateModule from './provider-update';
 import type { ProviderUpdateHost } from './provider-update';
@@ -216,6 +217,27 @@ const settle = function settle(
 	return settled;
 };
 
+/** Layout effects can adopt a streamed seed before persistence mounts. */
+const filterStreamedRecords = function filterStreamedRecords(
+	kernel: InternalKernel,
+	records: HydrationRecords | undefined,
+	options: ConsentRuntimeOptions
+): HydrationRecords | undefined {
+	if (kernel.filterStreamedRecords) {
+		return kernel.filterStreamedRecords(records);
+	}
+	const { persistence } = options;
+	if (!records || persistence === false) {
+		return records;
+	}
+	const now = typeof persistence === 'object' ? persistence.now : undefined;
+	return filterStreamedSeed(
+		records,
+		storageFor(options),
+		now?.() ?? Date.now()
+	);
+};
+
 /**
  * Creates the runtime a framework provider renders.
  *
@@ -382,9 +404,12 @@ export const createConsentProviderRuntime =
 					const streamed = await (initial.prefetch as PromiseLike<
 						RuntimePrefetch | undefined
 					>);
-					main.adoptJourney(
-						streamed?.journey === null ? null : streamed?.journey?.id
-					);
+					// A replacement provider may already own the tab journey.
+					if (!disposed) {
+						main.adoptJourney(
+							streamed?.journey === null ? null : streamed?.journey?.id
+						);
+					}
 				} catch {
 					// The stream failed; the runtime keeps its own journey.
 				}
@@ -434,10 +459,14 @@ export const createConsentProviderRuntime =
 							if (!response) {
 								return;
 							}
-							if (
-								main.runtime.kernel.getRecordsGeneration() !==
-								streamedRecordsGeneration
-							) {
+							const kernel = main.runtime.kernel as InternalKernel;
+							if (kernel.getRecordsGeneration() === streamedRecordsGeneration) {
+								response.records = filterStreamedRecords(
+									kernel,
+									response.records,
+									main.view
+								);
+							} else {
 								response.records = undefined;
 								response.subjectId = undefined;
 							}
@@ -452,17 +481,17 @@ export const createConsentProviderRuntime =
 							}
 							initApplied = true;
 							if (!started) {
-								adoptedPrefetch = config;
+								adoptedPrefetch = {
+									...config,
+									initialRecords: response.records,
+								};
 							}
 							// Before the banner is interactive: a choice made on it
 							// carries the journey the server started.
 							main.adoptJourney(
 								config.journey === null ? null : config.journey?.id
 							);
-							(main.runtime.kernel as InternalKernel).adoptInit(
-								response,
-								started
-							);
+							kernel.adoptInit(response, started);
 						},
 						settled: settle(
 							initial.prefetch as PromiseLike<RuntimePrefetch | undefined>
