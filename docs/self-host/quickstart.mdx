@@ -99,8 +99,9 @@ the standalone output. If `transpilePackages` lists `@c15t/backend`, remove
 it from that list first. Next.js rejects packages listed in both settings.
 Turbopack only needs the file tracing settings above.
 
-After deployment, check that `/api/c15t/c15t.js` returns HTTP 200 and
-JavaScript.
+After deployment, check that each script you use returns HTTP 200 with
+a JavaScript content type. The default routes are `/api/c15t/c15t.js`,
+`/api/c15t/c15t.headless.js` and `/api/c15t/c15t.iab.js`.
 
 A static export needs a separate backend server. Use the absolute URL
 of that server, including its `basePath`.
