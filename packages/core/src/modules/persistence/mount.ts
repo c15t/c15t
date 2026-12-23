@@ -4,11 +4,16 @@
  *
  * @internal
  */
+import { OPTIONAL_CONSENT_CATEGORIES } from '../../consent-record/types';
 import {
 	clearKernelRecords,
 	subjectAfterClear,
 } from '../../kernel/clear-records';
 import type { InternalKernel } from '../../kernel/internals';
+import {
+	mergeNewestChoice,
+	validateHydrationRecords,
+} from '../../kernel/record-validation';
 import { generateSubjectId } from '../../libs/generate-subject-id';
 import {
 	readLegacySubjectId,
@@ -17,13 +22,13 @@ import {
 import type {
 	ConsentSnapshot,
 	ConsentSubject,
-	ExplicitChoice,
 	HydrationRecords,
 } from '../../types';
 import { clearStoredRecords } from './clear';
 import {
 	choiceSinceEpoch,
 	noticeSinceEpoch,
+	streamedRecordsSinceEpoch,
 	vendorChoiceSinceEpoch,
 } from './epoch';
 import {
@@ -32,7 +37,8 @@ import {
 	readStoredRecordsFromCookieHeader,
 } from './hydrate';
 import type { StoredRecords } from './hydrate';
-import { isNewerDenial, resolveStorageKeys } from './record-storage';
+import { readStoredClearEpoch, resolveStorageKeys } from './record-storage';
+import { pendingRecords, queuedWrites, seededChoicePatch } from './seed';
 import { persistenceTools } from './tools';
 import type { PersistenceHandle, PersistenceOptions } from './types';
 import { pageWriterLoader, preloadWriter } from './writer-loader';
@@ -43,28 +49,12 @@ import type {
 	WriteKind,
 } from './writer/types';
 
+export { queuedWrites } from './seed';
+
 // A write waits for the write code: after a failed load, try again after
 // 1, 4 and 16 seconds. Later events, focus and visibility changes try too.
 const RETRY_BASE_MS = 1000;
 const RETRIES = 3;
-
-// By consent key, the kernel whose writes wait for the write code, while
-// they wait. A handle mounted meanwhile (a provider remounted right after a
-// choice) starts from that kernel's records, not from storage that does not
-// hold them yet. A later handle's own write replaces the entry; the earlier
-// write landing afterwards keeps the newer decision per category, as every
-// write does, and leaves the newer entry alone. Entries are compared by
-// kernel, so handles sharing a kernel share one. Landing, a landed write
-// and `clear()` remove the entry. A disposed handle whose load retries give
-// up keeps it: its writes never reach storage, so a later mount still needs
-// its records. That holds one kernel per key until a handle for the key
-// writes or clears.
-/**
- * Exported for tests.
- *
- * @internal
- */
-export const queuedWrites = new Map<string, InternalKernel>();
 
 // A kernel whose queued records a later handle started from (see
 // `startQueuedSubject`), with that handle's kernel. A remount can do this
@@ -98,111 +88,73 @@ const sameSubject = function sameSubject(
 };
 
 /**
- * The choice a seeded kernel takes when it mounts, or `undefined` to keep
- * the seed. A seed the clear epoch voided whole yields to storage. Seeded
- * decisions that outlive the clear stay, and only a newer stored denial is
- * laid over them. A seeded category the epoch voided takes what storage
- * holds for it.
+ * Only a matching visitor or a fresh, unused browser ID can inherit grants.
+ * A server seed keeps its stricter rules until storage has been hydrated.
  */
-const seededChoicePatch = function seededChoicePatch(
-	seeded: ExplicitChoice | null,
-	surviving: ExplicitChoice | null,
-	stored: ExplicitChoice | null | undefined
-): ExplicitChoice | null | undefined {
-	if (seeded && !surviving) {
-		return stored ?? null;
-	}
-	const kept = surviving?.categories ?? {};
-	const denials = Object.entries(stored?.categories ?? {}).filter(
-		([category, decision]) =>
-			isNewerDenial(decision, kept[category as keyof typeof kept])
-	);
-	if (surviving === seeded && denials.length === 0) {
-		return undefined;
-	}
-	// Only a category the epoch voided yields to storage. One that survived
-	// wins, and one the seed never held takes no stored grant.
-	const yielded = Object.entries(stored?.categories ?? {}).filter(
-		([category]) =>
-			seeded !== null && category in seeded.categories && !(category in kept)
-	);
-	return {
-		categories: {
-			...Object.fromEntries(yielded),
-			...kept,
-			...Object.fromEntries(denials),
-		},
-		version: 3,
-	};
-};
-
-/**
- * Whether another handle's queued records include one from before the clear
- * epoch. Such a queue never saw that clear, so a seeded page takes from it
- * only what was recorded since.
- */
-const queueMissedClear = function queueMissedClear(
-	queued: ConsentSnapshot,
-	epoch: number
-): boolean {
-	return [
-		choiceSinceEpoch(queued.explicitChoice, epoch, false) !==
-			queued.explicitChoice,
-		noticeSinceEpoch(queued.noticeDismissal, epoch) !== queued.noticeDismissal,
-		vendorChoiceSinceEpoch(queued.vendorChoice, epoch) !== queued.vendorChoice,
-	].includes(true);
-};
-
-/**
- * The record made later, or the one that exists. The stored record wins a
- * tie, as it does when the writer reconciles.
- */
-const laterOf = function laterOf<RecordType>(
-	stored: RecordType | null,
-	queued: RecordType | null,
-	madeAt: (record: RecordType) => number
-): RecordType | null {
-	if (!(stored && queued)) {
-		return queued ?? stored;
-	}
-	return madeAt(queued) > madeAt(stored) ? queued : stored;
-};
-
-/**
- * Storage's records with another handle's queued ones laid over them, for a
- * queue that missed the clear `epoch` marks. A queued record from before
- * that clear is void. Of the rest, the later of the queued and the stored
- * one stands, category by category for a choice.
- */
-const queuedSinceClear = function queuedSinceClear(
+const acceptsStoredGrants = function acceptsStoredGrants(
+	snapshot: ConsentSnapshot,
 	stored: HydrationRecords,
-	queued: ConsentSnapshot,
-	epoch: number
-): HydrationRecords {
-	const choice = choiceSinceEpoch(queued.explicitChoice, epoch, false);
-	const categories = { ...stored.choice?.categories };
-	for (const [category, decision] of Object.entries(choice?.categories ?? {})) {
-		const key = category as keyof typeof categories;
-		categories[key] = laterOf(
-			categories[key] ?? null,
-			decision,
-			(made) => made.confirmedAt
-		) as (typeof categories)[typeof key];
+	unusedId: string | undefined
+): boolean {
+	const { subject, user } = snapshot;
+	const newerGrant = OPTIONAL_CONSENT_CATEGORIES.some((category) => {
+		const decision = stored.choice?.categories[category];
+		const held = snapshot.explicitChoice?.categories[category];
+		return (
+			decision?.value && (!held || decision.confirmedAt > held.confirmedAt)
+		);
+	});
+	if (!newerGrant) {
+		return false;
+	}
+	if (
+		user &&
+		(user.externalId !== stored.subject?.externalId ||
+			user.identityProvider !== stored.subject?.identityProvider)
+	) {
+		return false;
+	}
+	return (
+		sameSubject(subject, stored.subject) ||
+		(unusedId !== undefined &&
+			subject?.subjectId === unusedId &&
+			!subject.externalId &&
+			!snapshot.explicitChoice &&
+			!snapshot.vendorChoice &&
+			!snapshot.noticeDismissal)
+	);
+};
+
+/**
+ * Merge a grant at the same time as the server response. Hydrating it
+ * earlier could briefly expose it before a newer server refusal, or
+ * invalidate that response by replacing a provisional visitor ID.
+ */
+const withBrowserChoice = function withBrowserChoice(
+	records: HydrationRecords | undefined,
+	read: StoredRecords,
+	snapshot: ConsentSnapshot,
+	unusedId: string | undefined
+): HydrationRecords | undefined {
+	const stored = read.records;
+	if (
+		!stored.choice ||
+		!acceptsStoredGrants(snapshot, stored, unusedId) ||
+		records?.subject === null ||
+		(records?.subject && !sameSubject(records.subject, stored.subject))
+	) {
+		return records;
+	}
+	const at = read.records.now ?? Date.now();
+	const checked = validateHydrationRecords(records ?? {}, records?.now ?? at);
+	if (!checked.ok) {
+		return records;
 	}
 	return {
-		...stored,
-		choice:
-			Object.keys(categories).length > 0 ? { categories, version: 3 } : null,
-		noticeDismissal: laterOf(
-			stored.noticeDismissal ?? null,
-			noticeSinceEpoch(queued.noticeDismissal, epoch),
-			(made) => made.dismissedAt
-		),
-		vendorChoice: laterOf(
-			stored.vendorChoice ?? null,
-			vendorChoiceSinceEpoch(queued.vendorChoice, epoch),
-			(made) => made.confirmedAt
-		),
+		...records,
+		choice: mergeNewestChoice(checked.records.choice ?? null, stored.choice),
+		now: Math.max(records?.now ?? at, at),
+		subject: records?.subject ?? stored.subject ?? undefined,
 	};
 };
 
@@ -274,6 +226,7 @@ export const mountPersistence = function mountPersistence(
 ): PersistenceHandle {
 	const { storageConfig } = options;
 	const kernel = options.kernel as InternalKernel;
+	let knownEpoch = 0;
 	const now = options.now ?? (() => Date.now());
 	const state: PersistenceContext['state'] = {
 		choiceRecorded: false,
@@ -583,62 +536,65 @@ export const mountPersistence = function mountPersistence(
 	 */
 	let seedMissedClear = false;
 	let seedClearedAll = false;
-	const applyNewerStoredRecords =
-		function applyNewerStoredRecords(): ConsentSubject | null {
-			const at = now();
-			const read = readStoredRecordsForReconcile(storageConfig, at);
+	const applyNewerStoredRecords = function applyNewerStoredRecords(
+		streamRead?: StoredRecords
+	): ConsentSubject | null {
+		const read =
+			streamRead ?? readStoredRecordsForReconcile(storageConfig, now());
+		// A stream must not advance the writer's baseline or wait for its code.
+		// The writer still has to reconcile any pending local save against storage.
+		if (!streamRead) {
 			baseline = [read, false];
-			const queued = queuedWrites.get(consentKey)?.getSnapshot();
-			const records =
-				queued && queueMissedClear(queued, read.epoch)
-					? queuedSinceClear(read.records, queued, read.epoch)
-					: withQueued(read.records);
-			const snapshot = kernel.getSnapshot();
-			const patch: HydrationRecords = {};
-			const choice = choiceSinceEpoch(
-				snapshot.explicitChoice,
-				read.epoch,
-				false
-			);
-			const choicePatch = seededChoicePatch(
-				snapshot.explicitChoice,
-				choice,
-				records.choice
-			);
-			if (choicePatch !== undefined) {
-				patch.choice = choicePatch;
-			}
-			const notice = noticeSinceEpoch(snapshot.noticeDismissal, read.epoch);
-			if (notice !== snapshot.noticeDismissal) {
-				patch.noticeDismissal = records.noticeDismissal ?? null;
-			}
-			const vendors = vendorChoiceSinceEpoch(snapshot.vendorChoice, read.epoch);
-			const { vendorChoice } = records;
-			if (vendors !== snapshot.vendorChoice) {
-				patch.vendorChoice = vendorChoice ?? null;
-			} else if (
-				vendorChoice &&
-				vendorChoice.confirmedAt > (vendors?.confirmedAt ?? -1)
-			) {
-				patch.vendorChoice = vendorChoice;
-			}
-			seedMissedClear = [
-				choice !== snapshot.explicitChoice,
-				notice !== snapshot.noticeDismissal,
-				vendors !== snapshot.vendorChoice,
-			].includes(true);
-			seedClearedAll = seedMissedClear && !choice && !notice && !vendors;
-			const subject = seedMissedClear
-				? seededSubjectCut(snapshot.subject)
-				: undefined;
-			if (subject !== undefined) {
-				patch.subject = subject;
-			}
-			if (Object.keys(patch).length > 0) {
-				kernel.hydrate({ ...patch, now: at });
-			}
-			return recordedSubjectOf(read);
-		};
+		}
+		const knowsClear = streamRead !== undefined && read.epoch <= knownEpoch;
+		knownEpoch = Math.max(knownEpoch, read.epoch);
+		const records = pendingRecords(read, consentKey, kernel);
+		const snapshot = kernel.getSnapshot();
+		const patch: HydrationRecords = {};
+		const choice = choiceSinceEpoch(
+			snapshot.explicitChoice,
+			read.epoch,
+			knowsClear
+		);
+		const choicePatch = seededChoicePatch(
+			snapshot.explicitChoice,
+			choice,
+			records.choice
+		);
+		if (choicePatch !== undefined) {
+			patch.choice = choicePatch;
+		}
+		const notice = noticeSinceEpoch(snapshot.noticeDismissal, read.epoch);
+		if (notice !== snapshot.noticeDismissal) {
+			patch.noticeDismissal = records.noticeDismissal ?? null;
+		}
+		const vendors = vendorChoiceSinceEpoch(snapshot.vendorChoice, read.epoch);
+		const { vendorChoice } = records;
+		if (vendors !== snapshot.vendorChoice) {
+			patch.vendorChoice = vendorChoice ?? null;
+		} else if (
+			vendorChoice &&
+			vendorChoice.confirmedAt > (vendors?.confirmedAt ?? -1)
+		) {
+			patch.vendorChoice = vendorChoice;
+		}
+		seedMissedClear = [
+			choice !== snapshot.explicitChoice,
+			notice !== snapshot.noticeDismissal,
+			vendors !== snapshot.vendorChoice,
+		].includes(true);
+		seedClearedAll = seedMissedClear && !choice && !notice && !vendors;
+		const subject = seedMissedClear
+			? seededSubjectCut(snapshot.subject)
+			: undefined;
+		if (subject !== undefined) {
+			patch.subject = subject;
+		}
+		if (Object.keys(patch).length > 0) {
+			kernel.hydrate({ ...patch, now: read.records.now });
+		}
+		return recordedSubjectOf(read);
+	};
 
 	/**
 	 * Whether this handle gives the kernel a subject ID. A throwaway kernel
@@ -700,6 +656,7 @@ export const mountPersistence = function mountPersistence(
 		if (!stored) {
 			return null;
 		}
+		knownEpoch = Math.max(knownEpoch, stored.epoch);
 		if (landed) {
 			landed.adopt(stored, true);
 		} else {
@@ -1015,6 +972,59 @@ export const mountPersistence = function mountPersistence(
 	};
 
 	if (browser) {
+		// Same-document writes send no storage event. Recheck clears and
+		// decisions even when the stream supplies only the policy.
+		kernel.filterStreamedRecords = (records) => {
+			// Decide ownership before applying any refusals from a mixed choice.
+			const before = kernel.getSnapshot();
+			let read: StoredRecords | undefined;
+			if (!disposed) {
+				read = readStoredRecordsForReconcile(storageConfig, now());
+				// A clear starts a new history, including its new subject and any
+				// subsequent choices. A queued write must survive until it lands,
+				// so apply restrictions in place when we cannot replace memory.
+				if (
+					read.epoch > knownEpoch &&
+					requested.size === 0 &&
+					!queuedWrites.has(consentKey)
+				) {
+					hydrateStored();
+				} else {
+					applyNewerStoredRecords(read);
+				}
+				// Hydration can notify a subscriber that clears another runtime
+				// synchronously. That clear does not advance this kernel's generation.
+				const latest = readStoredClearEpoch(storageConfig, now());
+				if (latest > knownEpoch) {
+					read = readStoredRecordsForReconcile(storageConfig, now());
+					applyNewerStoredRecords(read);
+				}
+				knownEpoch = Math.max(knownEpoch, read.epoch, latest);
+			}
+			const snapshot = kernel.getSnapshot();
+			const { subject, explicitChoice, noticeDismissal, vendorChoice } =
+				snapshot;
+			const incoming = records?.subject;
+			// A cached response cannot move stored receipts to a different visitor.
+			if (
+				subject &&
+				incoming &&
+				(explicitChoice || noticeDismissal || vendorChoice) &&
+				(['subjectId', 'externalId', 'identityProvider'] as const).some(
+					(key) =>
+						subject[key] && incoming[key] && subject[key] !== incoming[key]
+				)
+			) {
+				return {};
+			}
+			const filtered =
+				knownEpoch && records
+					? streamedRecordsSinceEpoch(records, knownEpoch)
+					: records;
+			return read && !options.skipHydration && read.epoch >= knownEpoch
+				? withBrowserChoice(filtered, read, before, unusedSubjectId)
+				: filtered;
+		};
 		// c15t 3.2 stored the subject ID before any choice. It is read once,
 		// for records an older version stored without an ID, then removed.
 		// Only a handle that owns the subject adopts it, and a throwaway one

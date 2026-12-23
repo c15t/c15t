@@ -61,21 +61,6 @@ export interface ScriptOptions {
 
 const bundleCache = new Map<string, Promise<string>>();
 
-const resolveBundlePath = function resolveBundlePath(
-	variant: ScriptVariant,
-	options: ScriptOptions
-): string {
-	const override = options.bundles?.[variant];
-	if (override) {
-		return override;
-	}
-	// `require.resolve` honours the package's exports map, and the bundle
-	// entries are plain paths, so it lands on the published file.
-	return createRequire(import.meta.url).resolve(
-		`@c15t/browser/${SCRIPT_BUNDLES[variant]}`
-	);
-};
-
 /**
  * Read a bundle once and keep it; the file never changes while the process
  * runs.
@@ -88,7 +73,13 @@ export const loadScriptBundle = async function loadScriptBundle(
 	variant: ScriptVariant,
 	options: ScriptOptions = {}
 ): Promise<string> {
-	const path = resolveBundlePath(variant, options);
+	// Passing a URL object keeps resolution in Node. Turbopack rewrites the
+	// import.meta.url string form to a module ID, which readFile cannot use.
+	const path =
+		options.bundles?.[variant] ||
+		createRequire(new URL(import.meta.url)).resolve(
+			`@c15t/browser/${SCRIPT_BUNDLES[variant]}`
+		);
 	const pending = bundleCache.get(path) ?? readFile(path, 'utf8');
 	bundleCache.set(path, pending);
 	try {

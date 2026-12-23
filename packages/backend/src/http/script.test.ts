@@ -1,6 +1,10 @@
 /**
  * The script-tag routes, exercised through real requests.
  */
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 
 import { policyRulePresets } from '@c15t/schema/types';
@@ -82,6 +86,38 @@ const mountedRoutes: [string, ScriptOptions][] = [
 ];
 
 describe('mounted script routes through c15tInstance', () => {
+	it.for(['c15t.js', 'c15t.headless.js', 'c15t.iab.js'])(
+		'serves %s when only the full script is overridden',
+		async (file, { onTestFinished }) => {
+			const dir = await mkdtemp(join(tmpdir(), 'c15t-script-'));
+			onTestFinished(() => rm(dir, { force: true, recursive: true }));
+			const full = join(dir, 'custom.js');
+			const custom = 'window.customScript = true;';
+			await writeFile(full, custom);
+			const instance = c15tInstance({
+				basePath: '/api/c15t',
+				database: { dialect: 'sqlite', filename: ':memory:' },
+				script: { bundles: { full } },
+			});
+			onTestFinished(() => instance.dispose());
+
+			const require = createRequire(import.meta.url);
+			const response = await instance.handler(
+				new Request(`https://consent.example.test/api/c15t/${file}`)
+			);
+			expect(response.status).toBe(200);
+			const body = await response.text();
+			expect(readQueuedConfig(body)).toMatchObject({
+				backendURL: 'https://consent.example.test/api/c15t',
+			});
+			const expected =
+				file === 'c15t.js'
+					? custom
+					: await readFile(require.resolve(`@c15t/browser/${file}`), 'utf8');
+			expect(body.slice(body.indexOf('\n') + 1)).toBe(expected);
+		}
+	);
+
 	it.each(mountedRoutes)(
 		'preserves the backend mount for %s',
 		async (path, script) => {

@@ -65,6 +65,14 @@ afterEach(() => {
 	}
 	vi.restoreAllMocks();
 });
+
+// The lazy writer can outlive the root. Wait for its cookie before teardown
+// so a later test using the same key cannot inherit this policy's dismissal.
+const waitForNoticeCookie = () =>
+	vi.waitFor(() => expect(document.cookie).toContain(`${storageKey}-notice=`), {
+		timeout: 5000,
+	});
+
 const getSnapshotProbe = (onSnapshot: (snapshot: ConsentSnapshot) => void) =>
 	function Probe() {
 		const snapshot = useSnapshot();
@@ -211,6 +219,7 @@ describe('Next.js request policy and RSC hydration', () => {
 				await vi.waitFor(() =>
 					expect(rendered.snapshot()?.noticeDismissal?.dismissedAt).toBe(now)
 				);
+				await waitForNoticeCookie();
 				expect(rendered.snapshot()?.explicitChoice).toBeNull();
 				expect(
 					rendered.element.querySelector('[aria-modal="true"]')
@@ -268,9 +277,7 @@ describe('Next.js request policy and RSC hydration', () => {
 			storageConfig: { storageKey },
 		});
 		await kernel.commands.dismissNotice();
-		await vi.waitFor(() =>
-			expect(document.cookie).toContain(`${storageKey}-notice=`)
-		);
+		await waitForNoticeCookie();
 		persistence.dispose();
 		kernel.dispose();
 		const { cookie } = document;

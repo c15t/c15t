@@ -40,6 +40,8 @@ Once per cell, the suite opens the deferred dialog and checks that it is styled 
 
 The backend stub lives in `shared/src/fixture` and is mounted at `/api/c15t` in each app. `GET /api/c15t/__compat/requests` lists what `/init` received; the suite clears it before each test. The static export cell has no app server to mount it in, so its global setup runs the same handlers as a standalone Node server (`shared/src/fixture/standalone.ts`) and provides its origin as `compatBackendURL`; the suite reads the diagnostics from there when that value is present.
 
+The Next 16 App Router cell also tests the self-hosted backend. Its default Turbopack build renders `/self-host` and serves three script variants under `/api/self-host`. The webpack test builds just that API route with the standalone settings from the self-host quickstart. It moves the standalone output and deletes the temporary build directory, including its copy of `node_modules`. It then checks that Node resolves each browser script inside the deployed app and that `server.js` serves the packed bytes.
+
 The Cache Components cell also starts `next dev` in `tests/dev-prerender.test.ts`. It requests the awaited `/ssr` and streaming `/ssr-stream` routes, plus `/ssr-fallback`, which resolves consent from a manifest endpoint that returns 503. The fallback route must retain the request's country and report the manifest failure. The probe checks the rendered responses and captures server output through shutdown to catch sync IO and prerender errors that Next can report after sending a response. This covers the `Date.now()` failure from #1107 with real Next request APIs; removing `connection()` from the default request context must fail the probe.
 
 ## Running locally
@@ -48,7 +50,15 @@ The Cache Components cell also starts `next dev` in `tests/dev-prerender.test.ts
 bun install
 bun turbo run test:compat --filter=@c15t/next-compat-16-app        # one cell, builds deps first
 bun turbo run test:compat --filter='./internals/next-compat/*'    # every cell
-bun run --cwd internals/next-compat/next-16-app test:compat       # skip turbo; builds the app if .next is missing
+```
+
+To run Vitest directly, build the cell's dependencies first. The packer skips lifecycle scripts and uses the existing `dist` files. For `next-16-app`, this includes `@c15t/backend` and `@c15t/browser` alongside `@c15t/nextjs`. The `^...` filter builds the dependencies without building the app.
+
+```bash
+bun turbo run build --filter='@c15t/next-compat-16-app^...'
+bun run --cwd internals/next-compat/next-16-app test:compat tests/self-host.test.ts
+
+bun turbo run build --filter='@c15t/next-compat-16-cache-components^...'
 bun run --cwd internals/next-compat/next-16-cache-components test:compat tests/dev-prerender.test.ts
 ```
 
@@ -87,7 +97,7 @@ These are the patterns that have to hold for users, so the fixtures use them ver
 
 ## How the cells install the packages
 
-Cells depend on `@c15t/nextjs` through the workspace so Turbo orders the package builds first, but they do not consume the workspace links. Each cell's `build` script first runs `shared/scripts/pack.ts`, which runs `bun pm pack` on the whole `@c15t/nextjs` dependency closure, extracts the tarballs as real directories under the cell's own `node_modules/@c15t/*` and links the packages' third-party dependencies beside them. It also copies `shared/src` into the cell as `.compat-shared/src`, which the cell's tsconfig `paths` map `@c15t/next-compat-shared/*` to. Next compiles that copy as the cell's own code, so no cell needs `transpilePackages`, and its imports resolve from the same tree as the app's. Then `next build` runs.
+Cells declare workspace dependencies so Turbo builds the packages first. Each cell's `build` script runs `shared/scripts/pack.ts` to pack every package under `packages/` that the cell depends on at runtime, including transitive dependencies. For example, `next-16-app` tests the self-hosted script routes with packed copies of `@c15t/backend` and `@c15t/browser`. The script extracts the `bun pm pack` tarballs into the cell's own `node_modules/@c15t/*` and links third-party dependencies beside them. It also copies `shared/src` into the cell as `.compat-shared/src`, which the cell's tsconfig `paths` map `@c15t/next-compat-shared/*` to. Next compiles that copy as the cell's own code, so no cell needs `transpilePackages`, and its imports resolve from the same tree as the app's. Then `next build` runs.
 
 That is the shape an npm install has, and it matters three times over: both bundlers decide "installed dependency or first-party code" by the real path (first-party code gets React Server Components checks in webpack, and the Pages Router treats CSS differently in each case), the Pages Router `require`s installed packages at runtime so their `next` peer must resolve to the cell's own copy, and the cells end up consuming exactly what `files` and `exports` publish.
 

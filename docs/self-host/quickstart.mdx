@@ -82,10 +82,26 @@ Create a catch-all route. Reuse one connection pool per server process.
 
 <include src="../shared/examples/self-host/nextjs-route.mdx" />
 
-Next.js 16.5 with Turbopack can bundle the API with one SQL driver.
-To serve the HTML script tag, add `serverExternalPackages: ['@c15t/backend']`
-to `next.config.ts` so Node can find the script files. Rebuild and check
-that `/api/c15t/c15t.js` returns HTTP 200.
+Next.js 16.5 with Turbopack can bundle `@c15t/backend` with just your SQL
+driver. You can import the backend in a Server Component and serve the
+script tag without adding the package to `serverExternalPackages`.
+
+Node reads the scripts from `@c15t/browser` at request time. If you deploy
+only the standalone output, add the package's `package.json` and the
+scripts you serve to `outputFileTracingIncludes` for `/api/c15t/*`. For
+a top-level install, include `./node_modules/@c15t/browser/package.json`
+and `./node_modules/@c15t/browser/dist/c15t{,.headless,.iab}.js`.
+
+For `next build --webpack`, add `@c15t/backend` to `serverExternalPackages`
+in `next.config.ts` so webpack doesn't hardcode the build machine's path
+to the backend. Otherwise the script routes return HTTP 503 when you move
+the standalone output. If `transpilePackages` lists `@c15t/backend`, remove
+it from that list first. Next.js rejects packages listed in both settings.
+Turbopack only needs the file tracing settings above.
+
+After deployment, check that each script you use returns HTTP 200 with
+a JavaScript content type. The default routes are `/api/c15t/c15t.js`,
+`/api/c15t/c15t.headless.js` and `/api/c15t/c15t.iab.js`.
 
 A static export needs a separate backend server. Use the absolute URL
 of that server, including its `basePath`.
@@ -96,11 +112,22 @@ Forward the `Request` to `handler` and return the `Response` with its
 headers intact. These routes use `/api/self-host`. Use the same database
 configuration for the server and the migration.
 
-| Framework | Example |
-| --- | --- |
-| TanStack Start | [Mount a server route](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/tanstack-start/src/routes/api/self-host/%24.ts) |
-| Nuxt | [Pass `event.req` to the handler](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/nuxt/server/api/self-host/%5B...all%5D.ts). In Nuxt 4.6 and later, including the Nuxt 5 alpha, import `defineEventHandler` from `nuxt/server`. On earlier versions, omit the import and pass `toWebRequest(event)` from `h3` to the handler. |
-| SvelteKit | [Create the backend](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/sveltekit/src/lib/server/c15t-backend.ts) and [import it dynamically](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/sveltekit/src/routes/api/self-host/%5B...all%5D/%2Bserver.ts) to avoid `Invalid export` on SvelteKit 3 |
+#### TanStack Start
+
+[Mount a server route](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/tanstack-start/src/routes/api/self-host/%24.ts) that forwards the request to the backend.
+
+#### Nuxt
+
+[Pass `event.req` to the handler](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/nuxt/server/api/self-host/%5B...all%5D.ts).
+In Nuxt 4.6 and later, including the Nuxt 5 alpha, import
+`defineEventHandler` from `nuxt/server`. On earlier versions, omit the
+import and pass `toWebRequest(event)` from `h3` to the handler.
+
+#### SvelteKit
+
+[Create the backend](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/sveltekit/src/lib/server/c15t-backend.ts)
+and [import it dynamically](https://github.com/c15t/c15t/blob/main/internals/doc-snippets/sveltekit/src/routes/api/self-host/%5B...all%5D/%2Bserver.ts)
+to avoid `Invalid export` on SvelteKit 3.
 
 ## 5. Connect your app
 

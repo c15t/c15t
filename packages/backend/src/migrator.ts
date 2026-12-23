@@ -24,8 +24,6 @@
  */
 
 import { ManagedRuntime } from 'effect';
-import type { Layer } from 'effect';
-import type { SqlClient } from 'effect/sql';
 
 import { toLayer } from './db/connect';
 import type { DatabaseOption } from './db/connect';
@@ -40,11 +38,11 @@ export interface Migrator {
 	 * how a database that must not be migrated says so.
 	 */
 	readonly plan: (
-		options?: Omit<MigrateOptions, 'dryRun' | 'd1'>
+		options?: Omit<MigrateOptions, 'dryRun'>
 	) => Promise<MigrateReport>;
 	/** Migrates the database. */
 	readonly apply: (
-		options?: Omit<MigrateOptions, 'dryRun' | 'd1'>
+		options?: Omit<MigrateOptions, 'dryRun'>
 	) => Promise<MigrateReport>;
 	/** Closes the connection pool. */
 	readonly dispose: () => Promise<void>;
@@ -55,16 +53,13 @@ export interface Migrator {
  * one.
  */
 export const createMigrator = (database: DatabaseOption): Migrator => {
-	const runtime = ManagedRuntime.make(
-		toLayer(database) as Layer.Layer<SqlClient.SqlClient, never>
-	);
-	const d1 = 'dialect' in database && database.dialect === 'd1';
+	const runtime = ManagedRuntime.make(toLayer(database));
 
 	return {
 		apply: (options) =>
-			runtime.runPromise(migrate({ ...options, d1, dryRun: false })),
+			runtime.runPromise(migrate({ ...options, dryRun: false })),
 		dispose: () => runtime.dispose(),
 		plan: (options) =>
-			runtime.runPromise(migrate({ ...options, d1, dryRun: true })),
+			runtime.runPromise(migrate({ ...options, dryRun: true })),
 	};
 };

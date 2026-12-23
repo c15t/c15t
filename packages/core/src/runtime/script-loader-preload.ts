@@ -42,6 +42,7 @@
  */
 import { writePolicyResolutionWire } from '@c15t/schema/types';
 
+import type { InternalKernel } from '../kernel/internals';
 import { evaluateConsent } from '../modules/has';
 import type { ConsentKernel } from '../types';
 import type {
@@ -103,7 +104,7 @@ export const scriptLoaderRunsAtStart = function scriptLoaderRunsAtStart(
 			const resolution = prefetch.initialPolicyResolution;
 			// A streamed prefetch's records come with the first `init()`, after
 			// storage; a ready one's seed the kernel.
-			const records = streamed?.initialRecords;
+			let records = streamed?.initialRecords;
 			const seed = streamed ? undefined : prefetch.initialRecords;
 			// The options may be the runtime's live view, which does not
 			// spread: inherit from them instead.
@@ -148,6 +149,10 @@ export const scriptLoaderRunsAtStart = function scriptLoaderRunsAtStart(
 				judged.set.privacySignals({ gpc: true });
 			}
 			if (records) {
+				const { filterStreamedRecords } = judged as InternalKernel;
+				if (filterStreamedRecords) {
+					records = filterStreamedRecords(records);
+				}
 				// Newest receipt per category wins, as in the streamed runtime.
 				folding = (async () => {
 					try {

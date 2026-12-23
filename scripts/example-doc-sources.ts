@@ -119,6 +119,7 @@ const languages: Record<string, string> = {
 	'.html': 'html',
 	'.js': 'js',
 	'.json': 'json',
+	'.jsonc': 'jsonc',
 	'.jsx': 'jsx',
 	'.mjs': 'js',
 	'.sh': 'sh',

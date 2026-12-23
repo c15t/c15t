@@ -71,21 +71,9 @@ An in-memory database is suitable for disposable tests, not retained history.
 
 Pass the D1 binding from the Cloudflare Worker's `env` as `db`. Install
 `@effect/sql-d1` in the Worker and declare the binding in its Wrangler config.
+Replace `<your database id>` with the ID of your D1 database.
 
-```jsonc title="wrangler.jsonc"
-{
-	"name": "consent-backend",
-	"main": "src/worker.ts",
-	"compatibility_date": "2026-11-01",
-	"d1_databases": [
-		{
-			"binding": "CONSENT_DB",
-			"database_name": "c15t-consent",
-			"database_id": "<your database id>"
-		}
-	]
-}
-```
+<include src="../../shared/examples/cloudflare-workers/cloudflare-d1-wrangler.mdx" />
 
 [Deployment runtimes](/docs/self-host/guides/edge-deployment#run-the-backend-on-cloudflare-workers-with-d1)
 shows the Worker that passes this binding to `c15tInstance`.
@@ -125,9 +113,11 @@ database before you apply the plan.
   commits all of its statements or none of them.
 - Schema adoption skips D1's reserved `_cf_*` tables, which reject
   introspection. Your Worker's own tables in the same database are left alone.
-- Migration 7 rebuilds `runtimePolicyDecision` on an existing D1 database in a
-  single batch, together with its migration ledger entry. A new D1 database is
-  created in the final shape and needs no rebuild.
+- Migration 7 rebuilds `runtimePolicyDecision` and records its ledger entry
+  in one batch. New databases skip the rebuild. If an existing database
+  needs the rebuild and has triggers on `consent`, the migration stops
+  before changing any links. Save the error and review the named trigger
+  before retrying.
 
 ## Connect through a PostgreSQL pooler
 

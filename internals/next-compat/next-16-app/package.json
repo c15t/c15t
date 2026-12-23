@@ -13,6 +13,7 @@
 		"test:compat": "vitest run"
 	},
 	"dependencies": {
+		"@c15t/backend": "workspace:*",
 		"@c15t/next-compat-shared": "workspace:*",
 		"@c15t/nextjs": "workspace:*",
 		"next": "16.4.6",

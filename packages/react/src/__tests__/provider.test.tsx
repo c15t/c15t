@@ -1,13 +1,13 @@
 import type { ConsentKernel } from '@c15t/core';
 import { resolveStorageKeys } from '@c15t/core/modules/persistence';
 import { writePolicyResolutionWire } from '@c15t/schema/types';
-import { useContext, useEffect, StrictMode } from 'react';
+import { Activity, useContext, useEffect, StrictMode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 
 import { ConsentBanner } from '../components/prompt';
 import { KernelContext } from '../context';
-import { custom, offline } from '../index';
+import { custom, local, offline } from '../index';
 import { ConsentProvider } from '../provider';
 import { useUIConfig } from '../ui-config-context';
 import { policyFixture } from './policy-fixture';
@@ -605,6 +605,43 @@ test('an app i18n override survives hosted init translations for the same langua
 	).toBe('App title');
 });
 
+test('a restored Activity saves choices and reads choices made while hidden', async () => {
+	const storageConfig = { storageKey: `activity-${crypto.randomUUID()}` };
+	const options = {
+		consentCategories: ['marketing' as const],
+		mode: local({ acknowledgeNoRecords: true }),
+		storageConfig,
+	};
+	const tree = (visible: 'en' | 'pl') =>
+		(['en', 'pl'] as const).map((lang) => (
+			<Activity
+				key={lang}
+				mode={visible === lang ? 'visible' : 'hidden'}
+			>
+				<ConsentProvider options={options}>
+					<Capture />
+					<ConsentBanner />
+				</ConsentProvider>
+			</Activity>
+		));
+	const screen = await render(tree('en'));
+	const accept = screen.getByRole('button', { name: /accept all/iu });
+	await expect.element(accept).toBeVisible();
+	await screen.rerender(tree('pl'));
+	await expect.element(accept).toBeVisible();
+	await screen.rerender(tree('en'));
+	await accept.click();
+	await vi.waitFor(() =>
+		expect(
+			localStorage.getItem(resolveStorageKeys(storageConfig).consent)
+		).not.toBeNull()
+	);
+	await screen.rerender(tree('pl'));
+	await vi.waitFor(() =>
+		expect(kernel.getSnapshot().explicitChoice).not.toBeNull()
+	);
+});
+
 test('StrictMode remount keeps persistence subscriptions active', async () => {
 	const key = 'react-strict-persistence';
 	const screen = await render(
@@ -759,6 +796,44 @@ test('clears configured storage on revocation after stopping scripts', async () 
 	expect(localStorage.getItem('application:setting')).toBe('keep');
 	screen.unmount();
 	localStorage.removeItem('application:setting');
+});
+
+test('Activity restores the cleanup targets from the provider mount', async () => {
+	const mode = offline({ acknowledgeNoRecords: true });
+	const prefetch = policyFixture({ measurement: true });
+	const tree = (visible: boolean, key: string) => (
+		<Activity mode={visible ? 'visible' : 'hidden'}>
+			<ConsentProvider
+				options={{
+					clearOnRevocation: {
+						marketing: { localStorage: ['cleanup-ready'] },
+						measurement: { localStorage: [key] },
+					},
+					consentCategories: ['measurement', 'marketing'],
+					mode,
+					persistence: false,
+					prefetch,
+				}}
+			>
+				<Capture />
+			</ConsentProvider>
+		</Activity>
+	);
+	const screen = await render(tree(true, 'original'));
+	const first = kernel;
+	await screen.rerender(tree(false, 'replacement'));
+	localStorage.setItem('cleanup-ready', 'wait');
+	await screen.rerender(tree(true, 'replacement'));
+	await vi.waitFor(() =>
+		expect(localStorage.getItem('cleanup-ready')).toBeNull()
+	);
+	await vi.waitFor(() => expect(kernel).not.toBe(first));
+	localStorage.setItem('original', 'remove');
+	localStorage.setItem('replacement', 'keep');
+	await kernel.commands.save('none');
+	await vi.waitFor(() => expect(localStorage.getItem('original')).toBeNull());
+	expect(localStorage.getItem('replacement')).toBe('keep');
+	localStorage.removeItem('replacement');
 });
 
 test('disabled providers leave configured browser data alone', async () => {

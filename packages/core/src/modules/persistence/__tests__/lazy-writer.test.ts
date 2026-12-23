@@ -1197,6 +1197,34 @@ describe('once the write code has landed', () => {
 	});
 });
 
+test('a pending writer cannot delay a streamed clear after a failed load', async () => {
+	await seedChoice({ marketing: true });
+	const { fail, land, loader } = heldBackLoader();
+	fail();
+	const kernel = createConsentKernel({ now: Date.now() });
+	const handle = createPersistence({ kernel, sync: false }, loader);
+	vi.setSystemTime(NOW + 2000);
+	const saving = kernel.commands.save({ measurement: false });
+	await vi.advanceTimersByTimeAsync(0);
+	expect(kernel.getSnapshot().effectivePermissions.marketing).toBe(true);
+	// Another tab cleared before this save. Its event never reached this page.
+	clearStoredConsentRecords();
+	writeStoredClearEpoch(NOW + 1000, undefined);
+	kernel.filterStreamedRecords?.(undefined);
+	expect(
+		kernel.getSnapshot().explicitChoice?.categories.marketing
+	).toBeUndefined();
+	expect(
+		kernel.getSnapshot().explicitChoice?.categories.measurement?.value
+	).toBe(false);
+	await vi.advanceTimersByTimeAsync(1000);
+	await land();
+	await settle(saving);
+	expect(storedChoice()?.choice.categories.marketing).toBeUndefined();
+	expect(storedChoice()?.choice.categories.measurement?.value).toBe(false);
+	handle.dispose();
+});
+
 test('a seeded page does not take a queued choice from before a clear in another tab', async () => {
 	await seedChoice({ marketing: true });
 	const seed = readStoredRecordsForReconcile(undefined, Date.now()).records;

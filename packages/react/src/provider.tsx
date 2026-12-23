@@ -219,8 +219,10 @@ export interface ConsentProviderOptions
 	 * in place of the transport's network init. A config that resolves without a policy (persisted
 	 * consents, geo, language only) is applied to the kernel and the
 	 * transport init runs as usual; a rejected promise is logged outside
-	 * production and falls through to the transport init. Initial-only:
-	 * remount the provider to change it.
+	 * production and falls through to the transport init. A resolved config
+	 * or another promise can replace a pending promise. A live runtime
+	 * ignores changes after the promise settles. Remounting the provider
+	 * or restoring a disposed runtime after Activity reads the latest options.
 	 *
 	 * @example
 	 * ```tsx
@@ -647,11 +649,11 @@ const earlySend = function earlySend(
 interface OwnedRuntimeEntry {
 	readonly runtime: ConsentProviderRuntime;
 	/** Hand the runtime new options; it applies only what changed. */
-	apply: (options: ConsentProviderOptions) => void;
+	apply: (options: ConsentProviderOptions, rebuild: () => void) => void;
 	/**
 	 * Start the runtime for a commit that kept it. Returns the cleanup for
-	 * that mount, or `null` when the runtime was disposed before any commit
-	 * used it and the provider must build another.
+	 * that mount, or `null` when the runtime was disposed and the provider
+	 * must build another.
 	 */
 	mount: () => (() => void) | null;
 }
@@ -667,6 +669,32 @@ interface PendingEntry {
 /** Runtimes built during a render that has not committed yet. */
 const uncommitted = new Set<PendingEntry>();
 let entrySequence = 0;
+
+const isPromiseLike = function isPromiseLike(
+	value: unknown
+): value is PromiseLike<unknown> {
+	return (
+		typeof (value as PromiseLike<unknown> | undefined)?.then === 'function'
+	);
+};
+
+// A disabled provider has no streamed surface, but its main runtime still
+// waits for this promise when enabled. Only an unsettled input can change.
+const trackPrefetch = function trackPrefetch({
+	prefetch,
+	consentSource,
+}: ConsentProviderOptions) {
+	if (consentSource || !isPromiseLike(prefetch)) {
+		return () => false;
+	}
+	let pending = !('status' in prefetch && prefetch.status === 'fulfilled');
+	const settled = () => {
+		pending = false;
+	};
+	// oxlint-disable-next-line promise/prefer-await-to-then -- Both outcomes end the replacement window.
+	void prefetch.then(settled, settled);
+	return () => pending;
+};
 
 /**
  * Build the runtime for a provider render.
@@ -718,8 +746,13 @@ const createOwnedRuntimeEntry = function createOwnedRuntimeEntry(
 		toRuntimeOptions(initialOptions),
 		reactRuntimeModules(initialOptions)
 	);
+	const prefetchPending = trackPrefetch(initialOptions);
 	let options = initialOptions;
-	let expired = false;
+	let disposed = false;
+	const dispose = () => {
+		disposed = true;
+		runtime.dispose();
+	};
 	let committed = false;
 	// Mount effects run so far; a deferred dispose checks it.
 	let mounts = 0;
@@ -735,8 +768,7 @@ const createOwnedRuntimeEntry = function createOwnedRuntimeEntry(
 			sentEarly.delete(sent as EarlyInit);
 			uncommitted.delete(pending);
 			clearTimeout(timer);
-			expired = true;
-			runtime.dispose();
+			dispose();
 		},
 		holdKey:
 			initialOptions.enabled !== false &&
@@ -797,7 +829,7 @@ const createOwnedRuntimeEntry = function createOwnedRuntimeEntry(
 	}
 
 	const commit = function commit(): boolean {
-		if (expired) {
+		if (disposed) {
 			return false;
 		}
 		if (committed) {
@@ -825,7 +857,19 @@ const createOwnedRuntimeEntry = function createOwnedRuntimeEntry(
 	};
 
 	return {
-		apply(next) {
+		apply(next, rebuild) {
+			// A cached layout can resume with an abandoned server stream.
+			// The first init and Suspense both wait on the original promise,
+			// so an ordinary runtime update cannot switch them to its replacement.
+			if (
+				!disposed &&
+				next.prefetch !== initialOptions.prefetch &&
+				next.prefetch !== undefined &&
+				prefetchPending()
+			) {
+				rebuild();
+				return;
+			}
 			if (next !== options) {
 				options = next;
 				// It rejects when its chunk fails to load. Requests held for
@@ -844,11 +888,11 @@ const createOwnedRuntimeEntry = function createOwnedRuntimeEntry(
 			// Idempotent: StrictMode's replayed mount finds it started.
 			runtime.start();
 			return () => {
-				// StrictMode replays the mount in the same task; only a real
-				// unmount leaves the count where this cleanup found it.
+				// StrictMode replays the mount in the same task. Activity can
+				// retain this entry and mount it again after disposal.
 				queueMicrotask(() => {
 					if (mounts === mount) {
-						runtime.dispose();
+						dispose();
 					}
 				});
 			};
@@ -863,14 +907,26 @@ const createOwnedRuntimeEntry = function createOwnedRuntimeEntry(
  * built on the first `get()`, during the first render, so the server render
  * and the first client render use its kernel.
  */
-const createRuntimeHolder = function createRuntimeHolder() {
+const createRuntimeHolder = function createRuntimeHolder(
+	options?: ConsentProviderOptions
+) {
 	let entry: OwnedRuntimeEntry | null = null;
+	// Cleanup targets and the storage they protect belong to the provider
+	// mount, even when Activity or a replacement stream restarts its runtime.
+	const { clearOnRevocation, persistence, storageConfig } = options ?? {};
 	return {
 		get(
-			options: ConsentProviderOptions,
+			current: ConsentProviderOptions,
 			clientRender: boolean
 		): OwnedRuntimeEntry {
-			entry ??= createOwnedRuntimeEntry(options, clientRender);
+			entry ??= createOwnedRuntimeEntry(
+				current.clearOnRevocation === clearOnRevocation &&
+					current.persistence === persistence &&
+					current.storageConfig === storageConfig
+					? current
+					: { ...current, clearOnRevocation, persistence, storageConfig },
+				clientRender
+			);
 			return entry;
 		},
 		reset() {
@@ -890,7 +946,7 @@ const useOwnedRuntime = function useOwnedRuntime(
 	options: ConsentProviderOptions | undefined
 ): { entry: OwnedRuntimeEntry; rebuild: () => void } | undefined {
 	// oxlint-disable-next-line react/hook-use-state -- Created once, during the first render.
-	const [holder] = useState(createRuntimeHolder);
+	const [holder] = useState(() => createRuntimeHolder(options));
 	const [, rerender] = useReducer(increment, 0);
 	// React's server snapshot on the server and while hydrating: only a
 	// client render sends `/init` early.
@@ -925,7 +981,10 @@ const OwnedRuntimeLifecycle = ({
 }) => {
 	// Before paint, so an `enabled` change never shows a frame of the
 	// previous kernel.
-	useBrowserLayoutEffect(() => entry.apply(options), [entry, options]);
+	useBrowserLayoutEffect(
+		() => entry.apply(options, rebuild),
+		[entry, options, rebuild]
+	);
 
 	useEffect(() => {
 		const unmount = entry.mount();
@@ -939,23 +998,17 @@ const OwnedRuntimeLifecycle = ({
 	return null;
 };
 
-const isPromiseLike = function isPromiseLike(
-	value: unknown
-): value is PromiseLike<unknown> {
-	return (
-		typeof (value as PromiseLike<unknown> | undefined)?.then === 'function'
-	);
-};
-
 /**
  * v3 ConsentProvider.
  *
- * Builds one consent runtime (`createConsentProviderRuntime`) per mounted
- * provider and renders its kernel: the kernel goes into context, and
+ * Builds a consent runtime (`createConsentProviderRuntime`) and renders
+ * its kernel. If Activity restores the provider after disposal, it creates
+ * a new runtime from the latest options. The kernel goes into context, and
  * selector hooks subscribe to it through `useSyncExternalStore`. New
  * options reach the runtime through `update()`, which applies only what
- * changed; `mode`, `i18n`, `experiment`, `prefetch`, `persistence`,
- * `storageConfig` and `clearOnRevocation` are read once. While `enabled` is
+ * changed. Each runtime reads `mode`, `i18n`, `experiment`, `prefetch`,
+ * `persistence`, `storageConfig` and `clearOnRevocation` once. A replacement
+ * for a pending prefetch promise starts a new runtime. While `enabled` is
  * `false` the runtime renders a separate permissive kernel, so toggling it
  * keeps the visitor's records.
  *

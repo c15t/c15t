@@ -172,6 +172,7 @@ export const createKernel = function createKernel(
 		hydrate: records.hydrate,
 		markLive: runtime.markLive,
 		markProvisionalSubject: records.markProvisionalSubject,
+		mergeServerRecords: records.mergeServerRecords,
 		refresh: lifecycle.refresh,
 		set: {
 			...buildSetters(runtime, config),

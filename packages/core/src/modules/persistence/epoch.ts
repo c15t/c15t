@@ -28,7 +28,8 @@ import type {
 	ExplicitChoice,
 	NoticeDismissal,
 } from '../../consent-record/types';
-import type { VendorChoice } from '../../types';
+import { validateHydrationRecords } from '../../kernel/record-validation';
+import type { HydrationRecords, VendorChoice } from '../../types';
 
 /**
  * The choice without decisions made before the clear, or `null` when none
@@ -81,4 +82,44 @@ export const noticeSinceEpoch = function noticeSinceEpoch<
 	RecordType extends NoticeDismissal,
 >(record: RecordType | null, epoch: number): RecordType | null {
 	return record && record.dismissedAt >= epoch ? record : null;
+};
+
+/**
+ * Drop cleared receipts before a stream can merge or hydrate them. Omit
+ * cleared fields so baseline hydration leaves newer browser records alone.
+ * Validate first: removing a malformed entry must never salvage a grant.
+ */
+export const streamedRecordsSinceEpoch = function streamedRecordsSinceEpoch(
+	records: HydrationRecords,
+	epoch: number
+): HydrationRecords {
+	const checked = validateHydrationRecords(records, records.now ?? Date.now());
+	if (!checked.ok) {
+		return {};
+	}
+	const {
+		choice = null,
+		noticeDismissal = null,
+		vendorChoice = null,
+	} = checked.records;
+	const surviving = choiceSinceEpoch(choice, epoch, false);
+	const notice = noticeSinceEpoch(noticeDismissal, epoch);
+	const vendors = vendorChoiceSinceEpoch(vendorChoice, epoch);
+	if (
+		surviving === choice &&
+		notice === noticeDismissal &&
+		vendors === vendorChoice
+	) {
+		return records;
+	}
+	// An empty seed lets startup read any decisions made after the clear.
+	if (!(surviving || notice || vendors)) {
+		return {};
+	}
+	return {
+		choice: surviving ?? undefined,
+		noticeDismissal: notice ?? undefined,
+		now: records.now,
+		vendorChoice: vendors ?? undefined,
+	};
 };

@@ -135,34 +135,6 @@ export const syncCurrent = Effect.fn('legalDocument.syncCurrent')(
 
 			yield* rejectConflict;
 
-			// Another sync may create this id between the select and the batch, so
-			// check the metadata again inside the batch.
-			//
-			// A mismatch deliberately inserts a bare id, which breaks the table's
-			// constraints and rolls back the whole batch.
-			const guard = db
-				.prepare(`
-				INSERT INTO "consentPolicy" ("id")
-				SELECT "id"
-				FROM "consentPolicy"
-				WHERE "id" = ?
-					AND NOT (
-						"tenantId" IS ?
-						AND "type" IS ?
-						AND "version" IS ?
-						AND "hash" IS ?
-						AND "effectiveDate" IS ?
-					)
-			`)
-				.bind(
-					id,
-					ownerTenantId,
-					release.type,
-					release.version,
-					release.hash,
-					effectiveDate
-				);
-
 			// Insert the requested release, or reactivate the identical one.
 			const activate = db
 				.prepare(`
@@ -196,8 +168,38 @@ export const syncCurrent = Effect.fn('legalDocument.syncCurrent')(
 			`)
 				.bind(release.type, ownerTenantId, id);
 
+			// A concurrent sync can create a conflicting id after the read, and a
+			// trigger can silently ignore either write. Check both the metadata
+			// and the single active release before the batch commits. Invalid
+			// JSON aborts the batch without firing another write trigger.
+			const guard = db
+				.prepare(`
+				SELECT json('c15t: active policy mismatch')
+				WHERE NOT EXISTS (
+					SELECT 1 FROM "consentPolicy"
+					WHERE "id" = ? AND "tenantId" IS ? AND "type" = ?
+						AND "version" = ? AND "hash" = ? AND "effectiveDate" = ?
+						AND "isActive" = 1
+				) OR EXISTS (
+					SELECT 1 FROM "consentPolicy"
+					WHERE "type" = ? AND "tenantId" IS ? AND "id" <> ?
+						AND "isActive" = 1
+				)
+			`)
+				.bind(
+					id,
+					ownerTenantId,
+					release.type,
+					release.version,
+					release.hash,
+					effectiveDate,
+					release.type,
+					ownerTenantId,
+					id
+				);
+
 			yield* d1Try('legalDocument.syncCurrent', () =>
-				db.batch([guard, activate, deactivateOthers])
+				db.batch([activate, deactivateOthers, guard])
 			).pipe(
 				// The guard may be what failed. Any other error stays as it was.
 				Effect.catchTag('SqlError', (error) =>
