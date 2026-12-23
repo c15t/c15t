@@ -81,35 +81,44 @@ beforeEach(() => {
 });
 
 describe('ConsentProvider prefetch promise', () => {
-	test('a restored Activity can replace a pending stream before initialization', async () => {
-		const init = vi.fn();
-		const mode = custom({ init });
-		const pending = deferred<KernelConfig>();
-		const tree = (
-			visibility: 'hidden' | 'visible',
-			prefetch: Promise<KernelConfig>
-		) => (
-			<Activity mode={visibility}>
-				<ConsentProvider options={{ mode, persistence: false, prefetch }}>
-					<Probe />
-				</ConsentProvider>
-			</Activity>
-		);
-		const ready = Promise.resolve(policyConfig());
-		const screen = await render(tree('visible', ready));
-		const state = screen.getByTestId('state');
-		await expect.element(state).toHaveTextContent('banner|false|gdpr');
-		await screen.rerender(tree('hidden', ready));
-		await screen.rerender(tree('visible', pending.promise));
-		await expect.element(state).toHaveTextContent('none|true|none');
-		await screen.rerender(tree('visible', Promise.resolve(policyConfig())));
-		await expect.element(state).toHaveTextContent('banner|false|gdpr');
+	test.each(['promise', 'resolved config'] as const)(
+		'a restored Activity can replace a pending stream with a %s',
+		async (replacement) => {
+			const init = vi.fn();
+			const mode = custom({ init });
+			const pending = deferred<KernelConfig>();
+			const tree = (
+				visibility: 'hidden' | 'visible',
+				prefetch: KernelConfig | Promise<KernelConfig>
+			) => (
+				<Activity mode={visibility}>
+					<ConsentProvider options={{ mode, persistence: false, prefetch }}>
+						<Probe />
+					</ConsentProvider>
+				</Activity>
+			);
+			const ready = Promise.resolve(policyConfig());
+			const screen = await render(tree('visible', ready));
+			const state = screen.getByTestId('state');
+			await expect.element(state).toHaveTextContent('banner|false|gdpr');
+			await screen.rerender(tree('hidden', ready));
+			await screen.rerender(tree('visible', pending.promise));
+			await expect.element(state).toHaveTextContent('none|true|none');
+			const config = policyConfig();
+			await screen.rerender(
+				tree(
+					'visible',
+					replacement === 'promise' ? Promise.resolve(config) : config
+				)
+			);
+			await expect.element(state).toHaveTextContent('banner|false|gdpr');
 
-		// Once settled, another render must not send the policy back to pending.
-		await screen.rerender(tree('visible', pending.promise));
-		await expect.element(state).toHaveTextContent('banner|false|gdpr');
-		expect(init).not.toHaveBeenCalled();
-	});
+			// Once settled, another render must not send the policy back to pending.
+			await screen.rerender(tree('visible', pending.promise));
+			await expect.element(state).toHaveTextContent('banner|false|gdpr');
+			expect(init).not.toHaveBeenCalled();
+		}
+	);
 
 	test('renders children while pending, then applies the policy without a network init', async () => {
 		const fetchSpy = vi.fn();

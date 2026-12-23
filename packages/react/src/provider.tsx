@@ -219,9 +219,9 @@ export interface ConsentProviderOptions
 	 * in place of the transport's network init. A config that resolves without a policy (persisted
 	 * consents, geo, language only) is applied to the kernel and the
 	 * transport init runs as usual; a rejected promise is logged outside
-	 * production and falls through to the transport init. A new promise
-	 * can replace a pending one. After it settles, remount the provider
-	 * to change the prefetch.
+	 * production and falls through to the transport init. A resolved config
+	 * or another promise can replace a pending promise. After it settles,
+	 * remount the provider to change the prefetch.
 	 *
 	 * @example
 	 * ```tsx
@@ -641,14 +641,6 @@ const earlySend = function earlySend(
 	};
 };
 
-const isPromiseLike = function isPromiseLike(
-	value: unknown
-): value is PromiseLike<unknown> {
-	return (
-		typeof (value as PromiseLike<unknown> | undefined)?.then === 'function'
-	);
-};
-
 /**
  * A runtime the provider built during a render, with what it needs to tell
  * whether React kept that render.
@@ -845,7 +837,7 @@ const createOwnedRuntimeEntry = function createOwnedRuntimeEntry(
 			if (
 				!disposed &&
 				next.prefetch !== initialOptions.prefetch &&
-				isPromiseLike(next.prefetch) &&
+				next.prefetch !== undefined &&
 				settled &&
 				'status' in settled &&
 				settled.status === 'pending'
@@ -967,6 +959,14 @@ const OwnedRuntimeLifecycle = ({
 	}, [entry, rebuild]);
 
 	return null;
+};
+
+const isPromiseLike = function isPromiseLike(
+	value: unknown
+): value is PromiseLike<unknown> {
+	return (
+		typeof (value as PromiseLike<unknown> | undefined)?.then === 'function'
+	);
 };
 
 /**

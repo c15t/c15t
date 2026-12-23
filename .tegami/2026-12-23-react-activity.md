@@ -8,6 +8,7 @@ packages:
 ### Restore consent after React shows a hidden layout
 
 `ConsentProvider` and Next.js `ConsentRoot` save choices again after React
-`<Activity>` hides and shows them. Returning to a cached layout picks up
-choices saved on another route. If Next.js replaces a pending consent
-promise, the banner and privacy settings use the new one.
+`<Activity>` hides and shows them. With browser-only state, a cached layout
+picks up choices saved on another route. If Next.js replaces a pending
+consent promise with a resolved state or another promise, the banner and
+privacy settings use the replacement.
