@@ -82,10 +82,16 @@ Create a catch-all route. Reuse one connection pool per server process.
 
 <include src="../shared/examples/self-host/nextjs-route.mdx" />
 
-Next.js 16.5 with Turbopack can bundle the API with one SQL driver.
-To serve the HTML script tag, add `serverExternalPackages: ['@c15t/backend']`
-to `next.config.ts` so Node can find the script files. Rebuild and check
-that `/api/c15t/c15t.js` returns HTTP 200.
+Next.js 16.5 with Turbopack can bundle `@c15t/backend` with just your SQL
+driver. You can import the backend in a Server Component and serve the
+script tag without adding the package to `serverExternalPackages`.
+
+Node reads the scripts from `@c15t/browser` at request time. If you deploy
+only the standalone output, add the package's `package.json` and the
+scripts you serve to `outputFileTracingIncludes` for `/api/c15t/*`. For
+a top-level install, include `./node_modules/@c15t/browser/package.json`
+and `./node_modules/@c15t/browser/dist/c15t{,.headless,.iab}.js`.
+Check that `/api/c15t/c15t.js` returns HTTP 200 in the deployed app.
 
 A static export needs a separate backend server. Use the absolute URL
 of that server, including its `basePath`.

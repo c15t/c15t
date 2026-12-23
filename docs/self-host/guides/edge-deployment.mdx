@@ -33,6 +33,16 @@ bindings. Reuse it for the rest of the isolate's lifetime.
 Install `@effect/sql-d1` next to `@c15t/backend`. The drivers for the other
 databases can stay uninstalled: the Worker still bundles without them.
 
+Wrangler leaves the browser scripts out of the Worker. If you only use
+the API, set `script.enabled` to `false`. To serve the scripts, enable
+`nodejs_compat` and package the files you need as additional text modules
+with Wrangler's `find_additional_modules`. For example, copy the full
+build from `@c15t/browser/dist/c15t.js` to `scripts/c15t.js.txt` next to
+the Worker entry and set `script.bundles.full` to
+`/bundle/scripts/c15t.js.txt`. Each file counts toward the upload size.
+Without the files, the [script routes](/docs/self-host/api/configuration#browser-script-routes)
+return HTTP 503.
+
 Replace `example.com` with the hosts whose pages record consent. To serve the
 backend from an existing Hono app instead, route its path to the same
 `getBackend`:
