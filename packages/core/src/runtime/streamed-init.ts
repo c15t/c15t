@@ -14,9 +14,8 @@
  *   the server's, as they do for a ready prefetch.
  * - A config without a policy (stored records, geo, language only) is a
  *   baseline: its overrides and records are applied to the kernel, then the
- *   transport's init runs with those overrides. Records apply through
- *   hydration rather than through the init response, so a returning
- *   visitor's choice holds even when that init fails.
+ *   transport's init runs with those overrides. Merge the newest receipts
+ *   first so a newer browser choice holds even when that init fails.
  * - A rejected promise is logged outside production and the transport's
  *   init runs as though there were no prefetch.
  */
@@ -128,7 +127,7 @@ export const resolveStreamedInit = async function resolveStreamedInit(
 			config.initialRecords &&
 			kernel.getRecordsGeneration() === options.recordsGeneration
 		) {
-			(kernel as InternalKernel).hydrate(config.initialRecords);
+			(kernel as InternalKernel).mergeServerRecords(config.initialRecords);
 		}
 	}
 	return (

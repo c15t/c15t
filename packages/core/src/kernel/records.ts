@@ -79,6 +79,7 @@ export interface RecordsBoundaryOptions {
 
 export interface RecordsBoundary {
 	hydrate: (records: HydrationRecords) => HydrationResult;
+	mergeServerRecords: (records: HydrationRecords) => HydrationResult;
 	identify: (user: KernelUser) => Promise<void>;
 	setSubjectId: (id: string | null) => void;
 	/** See {@link InternalKernel.markProvisionalSubject}. */
@@ -222,6 +223,8 @@ export const createRecordsBoundary = function createRecordsBoundary({
 		markProvisionalSubject(id) {
 			provisionalSubjectId = id;
 		},
+
+		mergeServerRecords: (records) => applyRecords(records, true),
 
 		noteRecordedSubject(id) {
 			if (id !== undefined && id === provisionalSubjectId) {

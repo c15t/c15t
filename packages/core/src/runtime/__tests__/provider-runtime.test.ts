@@ -5,7 +5,11 @@
  * the runtime. Live option updates, the `enabled` toggle and a streamed
  * prefetch, with the semantics React's provider has today.
  */
-import { policyRulePresets, resolvePolicyRules } from '@c15t/schema/types';
+import {
+	policyRulePresets,
+	resolvePolicyRules,
+	writePolicyResolutionWire,
+} from '@c15t/schema/types';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { choiceRecords, NOW } from '../../__tests__/fixtures/kernel-fixtures';
@@ -985,6 +989,48 @@ describe('a streamed prefetch', () => {
 			overrides: { country: 'DE' },
 		});
 		expect(runtime.kernel.getSnapshot().explicitChoice).not.toBeNull();
+	});
+
+	test('a streamed baseline keeps a newer browser denial through fallback init', async () => {
+		const resolution = RESOLVED_PREFETCH.initialPolicyResolution;
+		if (resolution?.status !== 'matched') {
+			throw new Error('Expected a matched policy');
+		}
+		const previous = create({ prefetch: RESOLVED_PREFETCH });
+		previous.start();
+		const now = Date.now();
+		const grant = choiceRecords(
+			{ marketing: true },
+			{
+				confirmedAt: now - 1000,
+				fingerprint: resolution.fingerprints.choice,
+				now,
+			}
+		);
+		await previous.kernel.commands.save('none');
+		previous.dispose();
+
+		const runtime = create(
+			{
+				mode: custom({
+					init: vi.fn().mockResolvedValue({
+						policyResolution: writePolicyResolutionWire(resolution),
+					}),
+				}),
+				prefetch: Promise.resolve({ initialRecords: grant }),
+			},
+			streaming
+		);
+		runtime.start();
+		expect(
+			runtime.kernel.getSnapshot().explicitChoice?.categories.marketing?.value
+		).toBe(false);
+		await vi.waitFor(() =>
+			expect(runtime.kernel.getSnapshot().policyPending).toBe(false)
+		);
+		expect(runtime.kernel.getSnapshot().effectivePermissions.marketing).toBe(
+			false
+		);
 	});
 
 	test('a rejected prefetch falls through to the transport init', async () => {

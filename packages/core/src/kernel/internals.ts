@@ -31,6 +31,8 @@ export interface InternalKernel extends ConsentKernel {
 	 * through `set.privacySignals` afterward.
 	 */
 	hydrate: (records: HydrationRecords) => HydrationResult;
+	/** Merge a server baseline with local receipts before transport init. */
+	mergeServerRecords: (records: HydrationRecords) => HydrationResult;
 	/**
 	 * Apply an init response synchronously, in place of the attempt that
 	 * would have fetched it; an attempt in flight then applies nothing. The

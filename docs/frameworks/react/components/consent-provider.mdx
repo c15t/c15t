@@ -36,7 +36,13 @@ choices the visitor cleared while the provider was hidden.
 A resolved `prefetch` object with `initialRecords` seeds the new runtime as
 it does on first mount. By default, a newer denial in browser storage can
 restrict a grant, but a stored grant cannot override a denial in the
-supplied records.
+supplied records. The same rules apply if a streamed banner adopts those
+records before the runtime starts.
+
+When a `prefetch` promise supplies records after browser storage loads,
+the runtime keeps the latest decision for each category. A newer browser
+choice can then replace an older server decision, even when the provider
+still needs to fetch the policy.
 
 Each runtime reads `mode`,
 `prefetch`, `persistence`, `storageConfig`, `clearOnRevocation`, `i18n` and
