@@ -1347,6 +1347,93 @@ describe('a streamed prefetch', () => {
 		}
 	);
 
+	test.each([
+		'init',
+		'baseline',
+		'adopt',
+		'before start',
+		'existing refusal',
+		'different visitor',
+		'mixed choice',
+		'newer server refusal',
+	] as const)(
+		'a grant saved while waiting for the stream respects the browser and seed rules via %s',
+		async (path) => {
+			const resolution = RESOLVED_PREFETCH.initialPolicyResolution;
+			if (resolution?.status !== 'matched') {
+				throw new Error('Expected a matched policy');
+			}
+			const persistence = { storageConfig: { storageKey: 'layout' } };
+			const other = create({ persistence, prefetch: RESOLVED_PREFETCH });
+			other.start();
+			if (path === 'existing refusal' || path === 'different visitor') {
+				await other.kernel.commands.save('none');
+			}
+			const stream = Promise.withResolvers<RuntimePrefetch>();
+			const onBeforeLoad = vi.fn();
+			const runtime = create(
+				{
+					mode: custom({
+						init: vi.fn().mockResolvedValue({
+							policyResolution: writePolicyResolutionWire(resolution),
+						}),
+					}),
+					persistence,
+					prefetch: stream.promise,
+					scripts: [
+						{
+							callbackOnly: true,
+							category: 'marketing',
+							id: 'marketing',
+							onBeforeLoad,
+						},
+					],
+				},
+				streaming
+			);
+			if (path !== 'before start') {
+				runtime.start();
+			}
+			if (path === 'different visitor') {
+				other.kernel.set.subjectId('different');
+			}
+			await other.kernel.commands.save(
+				path === 'mixed choice'
+					? { marketing: true, measurement: false }
+					: 'all'
+			);
+			const now = Date.now();
+			const config = {
+				initialPolicyResolution: path === 'baseline' ? undefined : resolution,
+				initialRecords: choiceRecords(
+					{ marketing: false },
+					{
+						confirmedAt: path === 'newer server refusal' ? now : now - 1000,
+						fingerprint: resolution.fingerprints.choice,
+						now,
+					}
+				),
+			};
+			if (path === 'adopt' || path === 'before start') {
+				runtime.streamed?.adopt(config);
+			}
+			stream.resolve(config);
+			runtime.start();
+			await vi.waitFor(() =>
+				expect(runtime.kernel.getSnapshot().policyPending).toBe(false)
+			);
+			const allowed = ![
+				'before start',
+				'different visitor',
+				'newer server refusal',
+			].includes(path);
+			expect(runtime.kernel.getSnapshot().effectivePermissions.marketing).toBe(
+				allowed
+			);
+			expect(onBeforeLoad).toHaveBeenCalledTimes(allowed ? 1 : 0);
+		}
+	);
+
 	test('a policy-only stream keeps a choice saved after another layout cleared storage', async () => {
 		const persistence = { storageConfig: { storageKey: 'layout' } };
 		const other = create({ persistence, prefetch: RESOLVED_PREFETCH });

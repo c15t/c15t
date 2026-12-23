@@ -26,7 +26,7 @@ import { isProductionBuild } from '../libs/is-production';
 import { declareOwnedVendors, resolveVendors } from '../libs/vendors';
 import { holdNetworkRequests, NOT_HELD } from '../modules/network-blocker/hold';
 import type { NetworkHold } from '../modules/network-blocker/hold';
-import { filterStreamedSeed } from '../modules/persistence/mount';
+import { filterStreamedSeed } from '../modules/persistence/seed';
 import { kernelConfigToInitResponse } from '../transports/init-output';
 import type { ConsentSnapshot, HydrationRecords } from '../types';
 import { assembleConsentRuntime, storageFor } from './assemble';
