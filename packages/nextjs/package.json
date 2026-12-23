@@ -1,6 +1,6 @@
 {
 	"name": "@c15t/nextjs",
-	"version": "3.4.0",
+	"version": "3.4.1",
 	"description": "Add a Next.js cookie banner with the c15t community edition, or use @inth/nextjs for new apps that need hosted consent records.",
 	"keywords": [
 		"app-router",
