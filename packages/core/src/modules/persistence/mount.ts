@@ -33,11 +33,7 @@ import {
 	readStoredRecordsFromCookieHeader,
 } from './hydrate';
 import type { StoredRecords } from './hydrate';
-import {
-	isNewerDenial,
-	readStoredClearEpoch,
-	resolveStorageKeys,
-} from './record-storage';
+import { isNewerDenial, resolveStorageKeys } from './record-storage';
 import { persistenceTools } from './tools';
 import type { PersistenceHandle, PersistenceOptions } from './types';
 import { pageWriterLoader, preloadWriter } from './writer-loader';
@@ -209,6 +205,45 @@ const queuedSinceClear = function queuedSinceClear(
 			(made) => made.confirmedAt
 		),
 	};
+};
+
+/** Include decisions still waiting for the writer without reviving a cleared queue. */
+const pendingRecords = function pendingRecords(
+	read: StoredRecords,
+	consentKey: string,
+	owner?: InternalKernel
+): HydrationRecords {
+	const pending = queuedWrites.get(consentKey);
+	if (!pending || pending === owner) {
+		return read.records;
+	}
+	const queued = pending.getSnapshot();
+	return queueMissedClear(queued, read.epoch)
+		? queuedSinceClear(read.records, queued, read.epoch)
+		: { ...read.records, ...queued, choice: queued.explicitChoice };
+};
+
+/**
+ * Layout effects can adopt a seed before persistence mounts. Apply the same
+ * clear and denial checks before any callback can observe a cached grant.
+ * @internal
+ */
+export const filterStreamedSeed = function filterStreamedSeed(
+	records: HydrationRecords,
+	storageConfig: PersistenceOptions['storageConfig'],
+	at: number
+): HydrationRecords {
+	const read = readStoredRecordsForReconcile(storageConfig, at);
+	const seed = streamedRecordsSinceEpoch(records, read.epoch);
+	if (!seed.choice) {
+		return seed;
+	}
+	const stored = pendingRecords(
+		read,
+		resolveStorageKeys(storageConfig).consent
+	);
+	const choice = seededChoicePatch(seed.choice, seed.choice, stored.choice);
+	return choice === undefined ? seed : { ...seed, choice };
 };
 
 /**
@@ -589,63 +624,65 @@ export const mountPersistence = function mountPersistence(
 	 */
 	let seedMissedClear = false;
 	let seedClearedAll = false;
-	const applyNewerStoredRecords =
-		function applyNewerStoredRecords(): ConsentSubject | null {
-			const at = now();
-			const read = readStoredRecordsForReconcile(storageConfig, at);
+	const applyNewerStoredRecords = function applyNewerStoredRecords(
+		streamRead?: StoredRecords
+	): ConsentSubject | null {
+		const read =
+			streamRead ?? readStoredRecordsForReconcile(storageConfig, now());
+		// A stream must not advance the writer's baseline or wait for its code.
+		// The writer still has to reconcile any pending local save against storage.
+		if (!streamRead) {
 			baseline = [read, false];
-			knownEpoch = Math.max(knownEpoch, read.epoch);
-			const queued = queuedWrites.get(consentKey)?.getSnapshot();
-			const records =
-				queued && queueMissedClear(queued, read.epoch)
-					? queuedSinceClear(read.records, queued, read.epoch)
-					: withQueued(read.records);
-			const snapshot = kernel.getSnapshot();
-			const patch: HydrationRecords = {};
-			const choice = choiceSinceEpoch(
-				snapshot.explicitChoice,
-				read.epoch,
-				false
-			);
-			const choicePatch = seededChoicePatch(
-				snapshot.explicitChoice,
-				choice,
-				records.choice
-			);
-			if (choicePatch !== undefined) {
-				patch.choice = choicePatch;
-			}
-			const notice = noticeSinceEpoch(snapshot.noticeDismissal, read.epoch);
-			if (notice !== snapshot.noticeDismissal) {
-				patch.noticeDismissal = records.noticeDismissal ?? null;
-			}
-			const vendors = vendorChoiceSinceEpoch(snapshot.vendorChoice, read.epoch);
-			const { vendorChoice } = records;
-			if (vendors !== snapshot.vendorChoice) {
-				patch.vendorChoice = vendorChoice ?? null;
-			} else if (
-				vendorChoice &&
-				vendorChoice.confirmedAt > (vendors?.confirmedAt ?? -1)
-			) {
-				patch.vendorChoice = vendorChoice;
-			}
-			seedMissedClear = [
-				choice !== snapshot.explicitChoice,
-				notice !== snapshot.noticeDismissal,
-				vendors !== snapshot.vendorChoice,
-			].includes(true);
-			seedClearedAll = seedMissedClear && !choice && !notice && !vendors;
-			const subject = seedMissedClear
-				? seededSubjectCut(snapshot.subject)
-				: undefined;
-			if (subject !== undefined) {
-				patch.subject = subject;
-			}
-			if (Object.keys(patch).length > 0) {
-				kernel.hydrate({ ...patch, now: at });
-			}
-			return recordedSubjectOf(read);
-		};
+		}
+		const knowsClear = streamRead !== undefined && read.epoch <= knownEpoch;
+		knownEpoch = Math.max(knownEpoch, read.epoch);
+		const records = pendingRecords(read, consentKey, kernel);
+		const snapshot = kernel.getSnapshot();
+		const patch: HydrationRecords = {};
+		const choice = choiceSinceEpoch(
+			snapshot.explicitChoice,
+			read.epoch,
+			knowsClear
+		);
+		const choicePatch = seededChoicePatch(
+			snapshot.explicitChoice,
+			choice,
+			records.choice
+		);
+		if (choicePatch !== undefined) {
+			patch.choice = choicePatch;
+		}
+		const notice = noticeSinceEpoch(snapshot.noticeDismissal, read.epoch);
+		if (notice !== snapshot.noticeDismissal) {
+			patch.noticeDismissal = records.noticeDismissal ?? null;
+		}
+		const vendors = vendorChoiceSinceEpoch(snapshot.vendorChoice, read.epoch);
+		const { vendorChoice } = records;
+		if (vendors !== snapshot.vendorChoice) {
+			patch.vendorChoice = vendorChoice ?? null;
+		} else if (
+			vendorChoice &&
+			vendorChoice.confirmedAt > (vendors?.confirmedAt ?? -1)
+		) {
+			patch.vendorChoice = vendorChoice;
+		}
+		seedMissedClear = [
+			choice !== snapshot.explicitChoice,
+			notice !== snapshot.noticeDismissal,
+			vendors !== snapshot.vendorChoice,
+		].includes(true);
+		seedClearedAll = seedMissedClear && !choice && !notice && !vendors;
+		const subject = seedMissedClear
+			? seededSubjectCut(snapshot.subject)
+			: undefined;
+		if (subject !== undefined) {
+			patch.subject = subject;
+		}
+		if (Object.keys(patch).length > 0) {
+			kernel.hydrate({ ...patch, now: read.records.now });
+		}
+		return recordedSubjectOf(read);
+	};
 
 	/**
 	 * Whether this handle gives the kernel a subject ID. A throwaway kernel
@@ -1023,14 +1060,25 @@ export const mountPersistence = function mountPersistence(
 	};
 
 	if (browser) {
-		// A clear in another layout sends no storage event in this document.
-		// Recheck when the stream lands, including a grant already in memory.
+		// Same-document writes send no storage event. Recheck both clears and
+		// refusals even when the stream supplies only the policy.
 		kernel.filterStreamedRecords = (records) => {
-			const epoch = readStoredClearEpoch(storageConfig, now());
-			if (epoch > knownEpoch && !disposed) {
-				hydrateStored();
+			if (!disposed) {
+				const read = readStoredRecordsForReconcile(storageConfig, now());
+				// A clear starts a new history, including its new subject and any
+				// subsequent choices. A queued write must survive until it lands,
+				// so apply restrictions in place when we cannot replace memory.
+				if (
+					read.epoch > knownEpoch &&
+					requested.size === 0 &&
+					!queuedWrites.has(consentKey)
+				) {
+					hydrateStored();
+				} else {
+					applyNewerStoredRecords(read);
+				}
+				knownEpoch = Math.max(knownEpoch, read.epoch);
 			}
-			knownEpoch = Math.max(knownEpoch, epoch);
 			if (!records) {
 				return undefined;
 			}

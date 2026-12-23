@@ -108,7 +108,7 @@ export const createRecordsBoundary = function createRecordsBoundary({
 
 	const applyRecords = function applyRecords(
 		records: HydrationRecords,
-		fromServer: boolean
+		source: 'storage' | 'server' | 'baseline'
 	): HydrationResult {
 		const at = records.now ?? runtime.now();
 		const validated = validateHydrationRecords(records, at);
@@ -119,18 +119,29 @@ export const createRecordsBoundary = function createRecordsBoundary({
 		const before = getSnapshot();
 		let patch: SnapshotPatch;
 		let reset = false;
-		if (fromServer) {
-			patch = foldServerRecords(before, validated.records, at);
-		} else {
+		if (source === 'storage') {
 			const { choice, ...rest } = validated.records;
 			patch = { ...rest, now: at };
 			if (choice !== undefined) {
 				patch.explicitChoice = choice;
 			}
 			reset = choice === null || rest.subject === null;
-			if (reset && before.iab) {
-				patch.iab = { ...before.iab, authority: null, tcString: null };
+		} else {
+			patch = foldServerRecords(before, validated.records, at);
+			// A records-only prefetch is a hydration baseline. Explicit resets
+			// of identity and notice still apply, while receipts merge by time.
+			if (source === 'baseline') {
+				if (records.subject === null) {
+					patch.subject = null;
+					reset = true;
+				}
+				if (records.noticeDismissal === null) {
+					patch.noticeDismissal = null;
+				}
 			}
+		}
+		if (reset && before.iab) {
+			patch.iab = { ...before.iab, authority: null, tcString: null };
 		}
 		const changed = commit(patch);
 		const after = getSnapshot();
@@ -164,7 +175,7 @@ export const createRecordsBoundary = function createRecordsBoundary({
 			if (records && !stale) {
 				// Newest receipt per category wins: a local refusal made while
 				// the server read was in flight is never overwritten.
-				const result = applyRecords(records, true);
+				const result = applyRecords(records, 'server');
 				if (result.ok === false) {
 					emit({
 						command: 'loadSubjectRecord',
@@ -181,7 +192,7 @@ export const createRecordsBoundary = function createRecordsBoundary({
 	return {
 		getProvisionalSubject: () => provisionalSubjectId,
 
-		hydrate: (records) => applyRecords(records, false),
+		hydrate: (records) => applyRecords(records, 'storage'),
 
 		async identify(user) {
 			if (getSnapshot().externalPermissions) {
@@ -224,7 +235,7 @@ export const createRecordsBoundary = function createRecordsBoundary({
 			provisionalSubjectId = id;
 		},
 
-		mergeServerRecords: (records) => applyRecords(records, true),
+		mergeServerRecords: (records) => applyRecords(records, 'baseline'),
 
 		noteRecordedSubject(id) {
 			if (id !== undefined && id === provisionalSubjectId) {

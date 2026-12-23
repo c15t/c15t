@@ -44,15 +44,15 @@ const warn = function warn(...message: unknown[]): void {
 };
 
 /**
- * Discovering a clear here can hydrate storage and advance the records
- * generation once. Only a request still current on entry may follow that
- * refresh. A subject change or a second, reentrant clear still wins.
+ * A clear or a newer denial can advance the records generation once.
+ * Only a request still current on entry may follow that refresh.
+ * A subject change or a second, reentrant clear still wins.
  */
 const filterStream = function filterStream(
 	config: RuntimePrefetch,
 	{ kernel, recordsGeneration }: StreamedInitOptions
 ) {
-	const filter = (kernel as InternalKernel | null)?.filterStreamedRecords;
+	const filter = kernel?.filterStreamedRecords;
 	if (!kernel || !filter) {
 		return { config, recordsGeneration };
 	}
@@ -81,7 +81,9 @@ export interface StreamedInitOptions {
 	/** The context the kernel called `init()` with. */
 	context: InitContext;
 	/** The kernel being initialized, once it exists. */
-	kernel: ConsentKernel | null;
+	kernel:
+		| (ConsentKernel & Pick<InternalKernel, 'filterStreamedRecords'>)
+		| null;
 	/** Called with the resolved config before it is applied. */
 	onResolved: (config: KernelConfig) => void;
 	/** The runtime's own overrides, which win over the server's. */

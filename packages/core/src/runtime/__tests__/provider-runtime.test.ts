@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { choiceRecords, NOW } from '../../__tests__/fixtures/kernel-fixtures';
 import { createNetworkBlocker } from '../../modules/network-blocker';
 import type { NetworkHold } from '../../modules/network-blocker/hold';
+import { writeStoredNoticeDismissal } from '../../modules/persistence/__tests__/record-writes';
 import { custom } from '../../transports/mode';
 import type { ProviderTransportContext } from '../../transports/mode';
 import type { KernelTransport } from '../../types';
@@ -1119,16 +1120,22 @@ describe('a streamed prefetch', () => {
 		}
 	);
 
-	test.each([
+	const paths = [
 		'before start',
 		'after start',
 		'init',
 		'baseline',
 		'stored grant',
 		'policy only',
-	] as const)(
-		'a clear in another layout wins when the stream applies via %s',
-		async (path) => {
+	];
+	test.each(
+		paths.flatMap((path) => [
+			{ action: 'clear', path },
+			{ action: 'refusal', path },
+		])
+	)(
+		'a $action in another layout wins when the stream applies via $path',
+		async ({ action, path }) => {
 			const resolution = RESOLVED_PREFETCH.initialPolicyResolution;
 			if (resolution?.status !== 'matched') {
 				throw new Error('Expected a matched policy');
@@ -1146,7 +1153,11 @@ describe('a streamed prefetch', () => {
 				),
 			};
 			const persistence = { storageConfig: { storageKey: 'layout' } };
-			const other = create({ persistence, prefetch: RESOLVED_PREFETCH });
+			const other = create({
+				persistence,
+				prefetch: RESOLVED_PREFETCH,
+				reloadOnConsentRevoked: false,
+			});
 			other.start();
 			if (path === 'stored grant' || path === 'policy only') {
 				await other.kernel.commands.save('all');
@@ -1184,7 +1195,11 @@ describe('a streamed prefetch', () => {
 			if (path !== 'before start') {
 				runtime.start();
 			}
-			other.clearRecords();
+			if (action === 'clear') {
+				other.clearRecords();
+			} else {
+				await other.kernel.commands.save('none');
+			}
 			if (path === 'before start' || path === 'after start') {
 				runtime.streamed?.adopt(config);
 			}
@@ -1194,10 +1209,69 @@ describe('a streamed prefetch', () => {
 				expect(runtime.kernel.getSnapshot().policyPending).toBe(false)
 			);
 			expect(permissions).not.toContain(true);
-			expect(runtime.kernel.getSnapshot().explicitChoice).toBeNull();
+			const choice = runtime.kernel.getSnapshot().explicitChoice;
+			expect(choice).toEqual(
+				action === 'clear' ? null : other.kernel.getSnapshot().explicitChoice
+			);
 			expect(onBeforeLoad).not.toHaveBeenCalled();
 		}
 	);
+
+	test('a policy-only stream keeps a choice saved after another layout cleared storage', async () => {
+		const persistence = { storageConfig: { storageKey: 'layout' } };
+		const other = create({ persistence, prefetch: RESOLVED_PREFETCH });
+		other.start();
+		const stream = Promise.withResolvers<RuntimePrefetch>();
+		const runtime = create(
+			{ persistence, prefetch: stream.promise },
+			streaming
+		);
+		runtime.start();
+		other.clearRecords();
+		await other.kernel.commands.save('all');
+		stream.resolve(RESOLVED_PREFETCH);
+		await vi.waitFor(() =>
+			expect(runtime.kernel.getSnapshot().policyPending).toBe(false)
+		);
+		expect(runtime.kernel.getSnapshot().effectivePermissions.marketing).toBe(
+			true
+		);
+		expect(runtime.kernel.getSnapshot().subject).toEqual(
+			other.kernel.getSnapshot().subject
+		);
+	});
+
+	test('a records-only baseline applies explicit resets before fallback init', async () => {
+		const now = Date.now();
+		writeStoredNoticeDismissal(
+			{
+				dismissedAt: now,
+				fingerprint: 'notice',
+				subject: { subjectId: 'previous' },
+				version: 1,
+			},
+			undefined,
+			now
+		);
+		const transport = createTransport();
+		const runtime = create(
+			{
+				mode: custom(transport),
+				prefetch: Promise.resolve({
+					initialRecords: { noticeDismissal: null, subject: null },
+				}),
+			},
+			streaming
+		);
+		runtime.start();
+		expect(runtime.kernel.getSnapshot().noticeDismissal).not.toBeNull();
+		expect(runtime.kernel.getSnapshot().subject?.subjectId).toBe('previous');
+		await vi.waitFor(() => expect(transport.init).toHaveBeenCalledOnce());
+		expect(runtime.kernel.getSnapshot().noticeDismissal).toBeNull();
+		expect(runtime.kernel.getSnapshot().subject?.subjectId).not.toBe(
+			'previous'
+		);
+	});
 
 	test('a records-only stream cannot transfer a browser choice to another subject', async () => {
 		const previous = create({ prefetch: RESOLVED_PREFETCH });

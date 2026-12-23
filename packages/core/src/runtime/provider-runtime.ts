@@ -26,8 +26,7 @@ import { isProductionBuild } from '../libs/is-production';
 import { declareOwnedVendors, resolveVendors } from '../libs/vendors';
 import { holdNetworkRequests, NOT_HELD } from '../modules/network-blocker/hold';
 import type { NetworkHold } from '../modules/network-blocker/hold';
-import { streamedRecordsSinceEpoch } from '../modules/persistence/epoch';
-import { readStoredClearEpoch } from '../modules/persistence/record-storage';
+import { filterStreamedSeed } from '../modules/persistence/mount';
 import { kernelConfigToInitResponse } from '../transports/init-output';
 import type { ConsentSnapshot, HydrationRecords } from '../types';
 import { assembleConsentRuntime, storageFor } from './assemble';
@@ -232,11 +231,11 @@ const filterStreamedRecords = function filterStreamedRecords(
 		return records;
 	}
 	const now = typeof persistence === 'object' ? persistence.now : undefined;
-	const epoch = readStoredClearEpoch(
+	return filterStreamedSeed(
+		records,
 		storageFor(options),
 		now?.() ?? Date.now()
 	);
-	return epoch ? streamedRecordsSinceEpoch(records, epoch) : records;
 };
 
 /**
