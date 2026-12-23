@@ -1053,8 +1053,11 @@ describe('a streamed prefetch', () => {
 	test.each(['init', 'baseline', 'adopt'] as const)(
 		'%s ignores receipts cleared before startup and keeps later decisions',
 		async (path) => {
-			const now = Date.now();
-			const epoch = now - 100;
+			const browserNow = Date.now();
+			const epoch = browserNow - 100;
+			// The baseline validates against the server's clock, which can be
+			// ahead of the browser even after a clear filters out old receipts.
+			const now = path === 'baseline' ? browserNow + 60_000 : browserNow;
 			const storageConfig = { storageKey: 'layout' };
 			localStorage.setItem('layout-epoch', String(epoch));
 			const records = choiceRecords(
@@ -1078,6 +1081,7 @@ describe('a streamed prefetch', () => {
 						},
 						version: 3 as const,
 					},
+					now,
 					subject: { externalId: 'before-clear' },
 				},
 			};

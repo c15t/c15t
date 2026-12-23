@@ -115,6 +115,7 @@ export const streamedRecordsSinceEpoch = function streamedRecordsSinceEpoch(
 	return {
 		choice: surviving ?? undefined,
 		noticeDismissal: notice ?? undefined,
+		now: records.now,
 		vendorChoice: vendors ?? undefined,
 	};
 };
