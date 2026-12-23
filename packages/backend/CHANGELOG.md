@@ -1,3 +1,12 @@
+## @c15t/backend@3.4.1
+
+### Serve self-hosted scripts with Turbopack
+
+Next.js Server Components can now import `@c15t/backend` without a CSS
+build error. The script routes read the installed `@c15t/browser` files
+without requiring `serverExternalPackages` or embedding them in server
+JavaScript. Standalone deployments must include those files.
+
 ## @c15t/backend@3.4.0
 
 ### Build self-hosted Next.js routes with one database driver

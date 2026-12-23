@@ -1,210 +1,148 @@
 c15t:release:
   - branch: main
-    id: npm:@c15t/astro
-    version: 3.3.1
-  - branch: main
     id: npm:@c15t/dev-tools
-    version: 3.4.0
+    version: 3.4.1
   - branch: main
-    id: npm:@c15t/integrations
-    version: 3.4.0
-  - branch: main
-    id: npm:@c15t/browser
-    version: 3.3.1
-  - branch: main
-    id: npm:@c15t/react
-    version: 3.4.0
-  - branch: main
-    id: npm:@c15t/nextjs
-    version: 3.4.0
-  - branch: main
-    id: npm:c15t
-    version: 3.4.0
-  - branch: main
-    id: npm:@c15t/vue
-    version: 3.3.1
-  - branch: main
-    id: npm:@c15t/cli
-    version: 3.4.0
+    id: npm:@c15t/astro
+    version: 3.3.2
   - branch: main
     id: npm:@c15t/scripts
-    version: 3.1.4
-  - branch: main
-    id: npm:@c15t/backend
-    version: 3.4.0
-  - branch: main
-    id: npm:@c15t/schema
-    version: 3.2.1
+    version: 3.1.5
   - branch: main
     id: npm:@c15t/tanstack-start
-    version: 3.4.0
+    version: 3.4.1
   - branch: main
-    id: npm:@c15t/node-sdk
-    version: 3.4.0
+    id: npm:@c15t/cli
+    version: 3.4.1
+  - branch: main
+    id: npm:@c15t/backend
+    version: 3.4.1
   - branch: main
     id: npm:@c15t/iab
-    version: 3.4.0
+    version: 3.4.1
   - branch: main
-    id: npm:@c15t/svelte
-    version: 3.3.1
+    id: npm:c15t
+    version: 3.4.1
   - branch: main
-    id: npm:@c15t/core
-    version: 3.4.0
+    id: npm:@c15t/vue
+    version: 3.3.2
   - branch: main
     id: npm:@c15t/ui
-    version: 3.2.1
+    version: 3.2.2
+  - branch: main
+    id: npm:@c15t/integrations
+    version: 3.4.1
+  - branch: main
+    id: npm:@c15t/svelte
+    version: 3.3.2
+  - branch: main
+    id: npm:@c15t/browser
+    version: 3.3.2
+  - branch: main
+    id: npm:@c15t/core
+    version: 3.4.1
+  - branch: main
+    id: npm:@c15t/react
+    version: 3.4.1
+  - branch: main
+    id: npm:@c15t/nextjs
+    version: 3.4.1
 core:changelogs:
-  - content: "---\npackages:\n  \"@c15t/astro\":\n    type: patch\n---\n\n### Respect Astro's base path on consent routes\n\nIn `manifest()` mode, the browser and middleware now use the site's `base`\nfor the injected consent API. Astro resolves consent on the server by default.\nOn a site under `/shop`, the browser uses `/shop/api/c15t/init` to reinitialize\nconsent and `/shop/api/c15t/manifest` when you opt into browser resolution.\n"
-    filename: 2026-12-14-astro-consent-base.md
+  - content: "---\npackages:\n  \"@c15t/backend\":\n    type: patch\n---\n\n### Serve self-hosted scripts with Turbopack\n\nNext.js Server Components can now import `@c15t/backend` without a CSS\nbuild error. The script routes read the installed `@c15t/browser` files\nwithout requiring `serverExternalPackages` or embedding them in server\nJavaScript. Standalone deployments must include those files.\n"
+    filename: 2026-12-23-turbopack-backend-scripts.md
     v: 0.0.0
-  - content: "---\npackages:\n  c15t:\n    type: patch\n  \"@c15t/astro\":\n    type: patch\n  \"@c15t/backend\":\n    type: patch\n  \"@c15t/browser\":\n    type: patch\n  \"@c15t/cli\":\n    type: patch\n  \"@c15t/core\":\n    type: patch\n  \"@c15t/integrations\":\n    type: patch\n  \"@c15t/nextjs\":\n    type: patch\n  \"@c15t/react\":\n    type: patch\n  \"@c15t/scripts\":\n    type: patch\n  \"@c15t/svelte\":\n    type: patch\n  \"@c15t/tanstack-start\":\n    type: patch\n  \"@c15t/vue\":\n    type: patch\n---\n\n### Choose a consent SDK by who runs the backend\n\nThe setup guides now point new managed apps to the Inth SDK and show how to\nself-host the c15t community edition. Existing c15t apps can keep their SDK\nand backend URL, including Inth hosting. The c15t CLI setup prompt now\nleaves v2 installs in place unless you ask for an upgrade.\n"
-    filename: 2026-12-16-choose-consent-sdk.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/core\":\n    type: patch\n  \"@c15t/browser\":\n    type: patch\n---\n\n### Fix consent cookies on sites under public suffixes\n\nWith `crossSubdomain: true`, c15t now saves and clears consent on the broadest\ndomain the browser accepts. For example, `app.example.co.uk` shares consent\nwith `shop.example.co.uk`, and `my-app.vercel.app` keeps consent within that\nproject.\n"
-    filename: 2026-12-14-cross-subdomain-cookies.md
-    v: 0.0.0
-  - content: "---\npackages:\n  c15t:\n    type: patch\n  \"@c15t/nextjs\":\n    type: patch\n  \"@c15t/tanstack-start\":\n    type: patch\n---\n\n### Fix the React script warning on client-rendered pages\n\n`ConsentRoot` no longer triggers React's script warning when a page renders\nentirely in the browser, including Next.js `notFound()` pages. On server-rendered\npages, eligible scripts still start before hydration.\n"
-    filename: 2026-12-16-client-script-placeholder.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/vue\":\n    type: patch\n---\n\n### Type the `c15t` route rule on Nuxt 5\n\nOn the Nuxt 5 alpha, `nuxt typecheck` rejected the route rule\n`c15t: { initPrefetch: false }` with `'c15t' does not exist in type`. The Nuxt\nmodule declared the rule on a Nitro v2 type that Nuxt 5 does not install. It\nnow also declares it on the route rule type that Nuxt 4.6 and Nuxt 5 read, so\nthe rule type-checks on both.\n"
-    filename: 2026-12-17-nuxt-5-route-rule-types.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/cli\":\n    type: patch\n---\n\n### Share Effect with PostgreSQL and MySQL drivers\n\nWhen `c15t self-host migrate` creates a PostgreSQL or MySQL config, it pins\n`effect` to the backend's version alongside the driver. This prevents npm\nfrom installing separate copies that stop migrations from reading the database\nURL. The CLI leaves existing Effect dependencies and configs unchanged.\n"
-    filename: 2026-12-21-shared-database-effect.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/cli\":\n    type: patch\n---\n\n### Report incompatible database drivers before migration\n\n`c15t self-host migrate` now shows the installed driver version and the version\n`@c15t/backend` requires. It also detects when PostgreSQL or MySQL drivers\nload a separate copy of `effect`. New backend setups save the exact driver\nversion in `package.json`.\n"
-    filename: 2026-12-14-cli-database-driver.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/backend\":\n    type: minor\n  \"@c15t/cli\":\n    type: minor\n---\n\n### Add Cloudflare D1 support\n\n`@c15t/backend` accepts `database: { dialect: 'd1', db }`, where `db` is a\nWorker's D1 binding, and runs on Cloudflare Workers with the optional\n`@effect/sql-d1` driver. D1 has no interactive transactions, so writes that\nother databases commit together, such as an identity link and its audit row,\nrun as one D1 batch. Migrations recognize D1 when you pass a client layer\ncreated with `toLayer`. If migration 7 needs to rebuild the decision table,\nit stops when `consent` has triggers to protect existing links.\nSchema adoption skips D1's reserved `_cf_*` tables.\n\n`c15t self-host migrate` migrates a D1 database described by\n`{ dialect: 'd1', binding, wranglerConfigPath }`. It opens the binding through\nWrangler, an optional peer dependency, and follows the binding's `remote` flag\nto choose the local or the Cloudflare database.\n\nSchema adoption on SQLite now excludes internal tables by exact name prefix, so\nit no longer skips application tables whose names match `_cf_` as a `like`\npattern.\n"
-    filename: 2026-11-09-cloudflare-d1.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/backend\":\n    type: patch\n---\n\n### Build self-hosted Next.js routes with one database driver\n\nTurbopack can now bundle `@c15t/backend` when you install only the driver\nfor your database. You can remove `@c15t/backend` from `serverExternalPackages`\nif you added it to work around missing driver errors.\n"
-    filename: 2026-12-14-next-optional-database-drivers.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@c15t/backend\":\n    type: patch\n  \"@c15t/core\":\n    type: patch\n  \"@c15t/schema\":\n    type: patch\n---\n\n### Revalidate scripts and manifests behind a CDN\n\nThe backend script routes and public manifest routes now return `304` when a CDN\nadds `W/` to a matching `ETag`. They also accept a matching tag in an\n`If-None-Match` list or the wildcard `*`.\n"
-    filename: 2026-12-14-weak-etag-revalidation.md
+  - content: "---\npackages:\n  c15t:\n    type: patch\n  \"@c15t/core\":\n    type: patch\n  \"@c15t/react\":\n    type: patch\n  \"@c15t/nextjs\":\n    type: patch\n---\n\n### Restore consent after React shows a hidden layout\n\n`ConsentProvider` and Next.js `ConsentRoot` save choices again after React\n`<Activity>` hides and shows them. With browser-only state, a cached layout\npicks up choices saved on another route. If Next.js replaces a pending\nconsent promise with a resolved state or another promise, the banner and\nprivacy settings use the replacement. A cached consent stream no longer\nrestarts scripts after the visitor clears consent or rejects a category in\nanother layout. A late response from a disposed provider leaves the current\ntab journey intact.\n"
+    filename: 2026-12-23-react-activity.md
     v: 0.0.0
 core:packages:
-  - changelogIds:
-      - 2026-12-14-astro-consent-base.md
-      - 2026-12-16-choose-consent-sdk.md
-    id: npm:@c15t/astro
-    updated: true
   - id: npm:@c15t/dev-tools
     updated: true
-  - changelogIds:
-      - 2026-12-16-choose-consent-sdk.md
-    id: npm:@c15t/integrations
-    updated: true
-  - changelogIds:
-      - 2026-12-14-cross-subdomain-cookies.md
-      - 2026-12-16-choose-consent-sdk.md
-    id: npm:@c15t/browser
-    updated: true
-  - changelogIds:
-      - 2026-12-16-choose-consent-sdk.md
-    id: npm:@c15t/react
-    updated: true
-  - changelogIds:
-      - 2026-12-16-client-script-placeholder.md
-      - 2026-12-16-choose-consent-sdk.md
-    id: npm:@c15t/nextjs
-    updated: true
-  - changelogIds:
-      - 2026-12-16-client-script-placeholder.md
-      - 2026-12-16-choose-consent-sdk.md
-    id: npm:c15t
-    updated: true
-  - changelogIds:
-      - 2026-12-17-nuxt-5-route-rule-types.md
-      - 2026-12-16-choose-consent-sdk.md
-    id: npm:@c15t/vue
-    updated: true
-  - changelogIds:
-      - 2026-12-21-shared-database-effect.md
-      - 2026-12-14-cli-database-driver.md
-      - 2026-11-09-cloudflare-d1.md
-      - 2026-12-16-choose-consent-sdk.md
-    id: npm:@c15t/cli
-    updated: true
-  - changelogIds:
-      - 2026-12-16-choose-consent-sdk.md
-    id: npm:@c15t/scripts
-    updated: true
-  - changelogIds:
-      - 2026-12-14-next-optional-database-drivers.md
-      - 2026-11-09-cloudflare-d1.md
-      - 2026-12-16-choose-consent-sdk.md
-      - 2026-12-14-weak-etag-revalidation.md
-    id: npm:@c15t/backend
-    updated: true
+  - id: npm:@c15t/node-sdk
+    updated: false
+  - id: npm:@c15t/schema
+    updated: false
   - id: npm:@c15t/logger
     updated: false
-  - changelogIds:
-      - 2026-12-14-weak-etag-revalidation.md
-    id: npm:@c15t/schema
+  - id: npm:@c15t/astro
+    updated: true
+  - id: npm:@c15t/scripts
+    updated: true
+  - id: npm:@c15t/tanstack-start
+    updated: true
+  - id: npm:@c15t/cli
     updated: true
   - changelogIds:
-      - 2026-12-16-client-script-placeholder.md
-      - 2026-12-16-choose-consent-sdk.md
-    id: npm:@c15t/tanstack-start
-    updated: true
-  - id: npm:@c15t/node-sdk
+      - 2026-12-23-turbopack-backend-scripts.md
+    id: npm:@c15t/backend
     updated: true
   - id: npm:@c15t/iab
     updated: true
   - changelogIds:
-      - 2026-12-16-choose-consent-sdk.md
-    id: npm:@c15t/svelte
+      - 2026-12-23-react-activity.md
+    id: npm:c15t
+    updated: true
+  - id: npm:@c15t/vue
+    updated: true
+  - id: npm:@c15t/ui
+    updated: true
+  - id: npm:@c15t/integrations
+    updated: true
+  - id: npm:@c15t/svelte
+    updated: true
+  - id: npm:@c15t/browser
     updated: true
   - id: npm:@c15t/translations
     updated: false
   - changelogIds:
-      - 2026-12-14-cross-subdomain-cookies.md
-      - 2026-12-16-choose-consent-sdk.md
-      - 2026-12-14-weak-etag-revalidation.md
+      - 2026-12-23-react-activity.md
     id: npm:@c15t/core
     updated: true
-  - id: npm:@c15t/ui
+  - changelogIds:
+      - 2026-12-23-react-activity.md
+    id: npm:@c15t/react
+    updated: true
+  - changelogIds:
+      - 2026-12-23-react-activity.md
+    id: npm:@c15t/nextjs
     updated: true
 npm:packages:
   - distTag: latest
-    id: npm:@c15t/astro
-  - distTag: latest
     id: npm:@c15t/dev-tools
   - distTag: latest
-    id: npm:@c15t/integrations
+    id: npm:@c15t/node-sdk
   - distTag: latest
-    id: npm:@c15t/browser
+    id: npm:@c15t/schema
   - distTag: latest
-    id: npm:@c15t/react
+    id: npm:@c15t/logger
   - distTag: latest
-    id: npm:@c15t/nextjs
+    id: npm:@c15t/astro
+  - distTag: latest
+    id: npm:@c15t/scripts
+  - distTag: latest
+    id: npm:@c15t/tanstack-start
+  - distTag: latest
+    id: npm:@c15t/cli
+  - distTag: latest
+    id: npm:@c15t/backend
+  - distTag: latest
+    id: npm:@c15t/iab
   - distTag: latest
     id: npm:c15t
   - distTag: latest
     id: npm:@c15t/vue
   - distTag: latest
-    id: npm:@c15t/cli
+    id: npm:@c15t/ui
   - distTag: latest
-    id: npm:@c15t/scripts
-  - distTag: latest
-    id: npm:@c15t/backend
-  - distTag: latest
-    id: npm:@c15t/logger
-  - distTag: latest
-    id: npm:@c15t/schema
-  - distTag: latest
-    id: npm:@c15t/tanstack-start
-  - distTag: latest
-    id: npm:@c15t/node-sdk
-  - distTag: latest
-    id: npm:@c15t/iab
+    id: npm:@c15t/integrations
   - distTag: latest
     id: npm:@c15t/svelte
+  - distTag: latest
+    id: npm:@c15t/browser
   - distTag: latest
     id: npm:@c15t/translations
   - distTag: latest
     id: npm:@c15t/core
   - distTag: latest
-    id: npm:@c15t/ui
+    id: npm:@c15t/react
+  - distTag: latest
+    id: npm:@c15t/nextjs
