@@ -1050,16 +1050,25 @@ describe('a streamed prefetch', () => {
 		await vi.waitFor(() => expect(transport.init).toHaveBeenCalledOnce());
 	});
 
-	test.each(['init', 'baseline', 'adopt'] as const)(
-		'%s ignores receipts cleared before startup and keeps later decisions',
-		async (path) => {
+	test.each([
+		['init', 'before startup'],
+		['baseline', 'before startup'],
+		['adopt', 'before startup'],
+		['init', 'during startup'],
+		['baseline', 'during startup'],
+		['adopt', 'during startup'],
+	] as const)(
+		'%s ignores receipts cleared %s and keeps later decisions',
+		async (path, timing) => {
 			const browserNow = Date.now();
 			const epoch = browserNow - 100;
 			// The baseline validates against the server's clock, which can be
 			// ahead of the browser even after a clear filters out old receipts.
 			const now = path === 'baseline' ? browserNow + 60_000 : browserNow;
 			const storageConfig = { storageKey: 'layout' };
-			localStorage.setItem('layout-epoch', String(epoch));
+			if (timing === 'before startup') {
+				localStorage.setItem('layout-epoch', String(epoch));
+			}
 			const records = choiceRecords(
 				{ marketing: true },
 				{ confirmedAt: epoch, now }
@@ -1094,6 +1103,9 @@ describe('a streamed prefetch', () => {
 				streaming
 			);
 			runtime.start();
+			if (timing === 'during startup') {
+				localStorage.setItem('layout-epoch', String(epoch));
+			}
 			if (path === 'adopt') {
 				runtime.streamed?.adopt(config);
 			}
@@ -1217,6 +1229,42 @@ describe('a streamed prefetch', () => {
 		expect(runtime.kernel.getSnapshot().subject).toEqual(subject);
 		expect(runtime.kernel.getSnapshot().explicitChoice).toEqual(explicitChoice);
 	});
+
+	test.each(['init', 'baseline'] as const)(
+		'%s keeps a local clear authoritative when the stream also refreshes storage',
+		async (path) => {
+			const now = Date.now();
+			const stream = Promise.withResolvers<RuntimePrefetch>();
+			const runtime = create(
+				{
+					persistence: {
+						now: () => now - 1000,
+						storageConfig: { storageKey: 'layout' },
+					},
+					prefetch: stream.promise,
+				},
+				streaming
+			);
+			runtime.start();
+			runtime.clearRecords();
+			// Its timestamp survives the epoch filter, but the request was
+			// invalidated by this kernel's own clear before the filter ran.
+			stream.resolve({
+				initialPolicyResolution:
+					path === 'baseline'
+						? undefined
+						: RESOLVED_PREFETCH.initialPolicyResolution,
+				initialRecords: choiceRecords(
+					{ marketing: true },
+					{ confirmedAt: now, now }
+				),
+			});
+			await vi.waitFor(() =>
+				expect(runtime.kernel.getSnapshot().policyPending).toBe(false)
+			);
+			expect(runtime.kernel.getSnapshot().explicitChoice).toBeNull();
+		}
+	);
 
 	test('records cleared while it streams are not brought back', async () => {
 		const transport = createTransport();

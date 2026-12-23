@@ -49,6 +49,7 @@ import { foldServerRecords } from './records';
 import type { KernelRuntime } from './runtime';
 import type { SaveOutbox } from './save-outbox';
 import { DEFAULT_IAB } from './snapshot';
+import { generationForResponse } from './streamed-generation';
 
 const DEFAULT_MAX_ATTEMPTS = 5;
 const DEFAULT_BASE_DELAY_MS = 1000;
@@ -598,7 +599,8 @@ export const createInitLifecycle = function createInitLifecycle({
 			}
 			const current = getSnapshot();
 			const recordsAreCurrent =
-				recordsGeneration === runtime.getGeneration() &&
+				generationForResponse(response, recordsGeneration) ===
+					runtime.getGeneration() &&
 				snapshot.subject?.subjectId === current.subject?.subjectId &&
 				snapshot.user === current.user;
 			// Policy can still resolve after clear or identification changes,
