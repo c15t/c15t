@@ -32,9 +32,7 @@ describe.each(engines)('conformance ($name)', (engine) => {
 		await runtime.runPromise(resetDatabase);
 		// Use the same schema setup as the CLI. D1 batches migration 7 because
 		// it cannot run SQLite's interactive transaction.
-		const report = await runtime.runPromise(
-			migrate({ d1: engine.name === 'd1' })
-		);
+		const report = await runtime.runPromise(migrate());
 		assert.isUndefined(report.blocked);
 
 		const app = createApp(runtime, {

@@ -29,7 +29,7 @@
  * one.
  */
 
-import { Effect } from 'effect';
+import { Effect, Option } from 'effect';
 import { SqlClient } from 'effect/sql';
 import type { SqlError } from 'effect/sql';
 
@@ -112,12 +112,6 @@ export interface MigrateOptions extends ApplyOptions {
 	 * package that touches other people's data.
 	 */
 	readonly dryRun?: boolean;
-	/**
-	 * Whether the configured database is Cloudflare D1.
-	 *
-	 * @internal
-	 */
-	readonly d1?: boolean;
 }
 
 export interface MigrateReport {
@@ -267,7 +261,9 @@ export const migrate = Effect.fn('db.migrate')(function* migrate(
 	yield* ensureSchema;
 
 	const classification = yield* classify;
-	const adoption = yield* planFor(options.d1 === true);
+	// Both a connection config and a prebuilt layer provide the binding.
+	const binding = yield* Effect.serviceOption(D1Binding);
+	const adoption = yield* planFor(Option.isSome(binding));
 
 	// A blocked plan is reported, not attempted. The caller decides whether to
 	// re-run with `skipForeignKeys`, which is the only blocker that can be
@@ -318,7 +314,7 @@ export const migrate = Effect.fn('db.migrate')(function* migrate(
 		// half-copied. `rebuildD1` runs the rebuild and the ledger entry as one
 		// batch instead. A table already created with a nullable column, as a
 		// fresh D1 install does, falls through to the regular, no-op path.
-		if (options.d1 === true && migration.id === 7) {
+		if (Option.isSome(binding) && migration.id === 7) {
 			const sql = yield* SqlClient.SqlClient;
 
 			const columns = yield* sql<{
@@ -331,25 +327,11 @@ export const migrate = Effect.fn('db.migrate')(function* migrate(
 			`;
 
 			if (columns[0]?.notnull === 1) {
-				const binding = yield* Effect.serviceOption(D1Binding);
-
-				if (binding._tag === 'None') {
-					return yield* Effect.die(
-						new Error('D1 migration 7: database binding unavailable')
-					);
-				}
-
-				const encoded = encodeRow(yield* encoder, {
-					appliedAt: new Date(),
-					id: migration.id,
-					name: migration.name,
-				});
-
 				yield* Effect.tryPromise({
 					catch: (cause) => new Error('D1 migration 7 failed', { cause }),
 					try: () =>
 						rebuildD1(binding.value, {
-							appliedAt: encoded.appliedAt as string | number,
+							appliedAt: Date.now(),
 							id: migration.id,
 							name: migration.name,
 						}),

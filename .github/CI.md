@@ -206,8 +206,8 @@ follow reverse dependencies, while builds include forward dependencies of all
 selected hosts. Unknown paths, root config, lockfiles and removed packages
 select everything. Nightly runs, manual full runs, and releases on `main` cover
 the entire graph, except commits whose message starts with `Version Packages`,
-described below. Stable check `CI complete` fails if any required selected job
-fails or cancels.
+described below. The `CI complete` check fails if a selected GitHub Actions job
+fails or cancels. Check the separate `Vercel CI` status before merging.
 Release runs skip runtime benchmarks so publishing does not wait for timing
 measurements. Tests, builds, consumer bundle budgets, and package validation
 remain required. Quick runtime comparisons still gate affected PRs. Full
@@ -260,8 +260,8 @@ request after 200 ms on both revisions. Jobs upload separate reports and keep
 running if another package fails. Failures fail the benchmark workflow and
 preserve its summaries and artifacts without blocking publishing. GitHub activates schedules only once the workflow is on
 the default branch.
-Repository branch-protection settings must require `CI complete` when replacing
-the old required checks.
+When replacing the old required checks, require both `CI complete` and
+`Vercel CI` in branch protection.
 
 The setup action installs the pinned toolchain and resolved Playwright
 versions. Package outputs and task cache travel together in a tar artifact;

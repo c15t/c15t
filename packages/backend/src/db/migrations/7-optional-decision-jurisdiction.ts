@@ -363,6 +363,21 @@ export const rebuildD1 = async (
 		}
 	}
 
+	// Clearing and restoring links must not fire application triggers. Even
+	// a successful UPDATE can silently skip a row via RAISE(IGNORE).
+	const trigger = await db
+		.prepare(`
+		SELECT name FROM sqlite_master
+		WHERE type = 'trigger' AND tbl_name = 'consent' COLLATE NOCASE
+		LIMIT 1
+	`)
+		.first<{ name: string }>();
+	if (trigger) {
+		throw new Error(
+			`D1 migration 7: unsupported consent trigger ${trigger.name}`
+		);
+	}
+
 	const attached = await db
 		.prepare(
 			`SELECT sql FROM sqlite_master
@@ -429,6 +444,16 @@ export const rebuildD1 = async (
 				WHERE "${links}".id = consent.id
 			)
 			WHERE id IN (SELECT id FROM "${links}")
+		`),
+
+		// As in the audit write, invalid JSON aborts the batch on a mismatch.
+		db.prepare(`
+			SELECT json('c15t: consent link missing')
+			WHERE EXISTS (
+				SELECT id, runtimePolicyDecisionId FROM "${links}"
+				EXCEPT
+				SELECT id, runtimePolicyDecisionId FROM consent
+			)
 		`),
 
 		db.prepare(`DROP TABLE "${links}"`),

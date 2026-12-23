@@ -1,3 +1,11 @@
+## @c15t/schema@3.2.1
+
+### Revalidate scripts and manifests behind a CDN
+
+The backend script routes and public manifest routes now return `304` when a CDN
+adds `W/` to a matching `ETag`. They also accept a matching tag in an
+`If-None-Match` list or the wildcard `*`.
+
 ## @c15t/schema@3.2.0
 
 ### Add an optional close button to the preference dialog

@@ -18,7 +18,7 @@ import { startStaticServer } from './static-server';
 
 const HOST = '127.0.0.1';
 
-const getFreePort = async function getFreePort(): Promise<number> {
+export const getFreePort = async function getFreePort(): Promise<number> {
 	const server = createServer();
 	server.listen(0, HOST);
 	await once(server, 'listening');

@@ -94,6 +94,22 @@ const patch = (
 		authenticated
 	);
 
+test('D1: a resolved client layer migrates a fresh database', async () => {
+	const platform = await createD1Platform();
+	const db = platform.env.CONSENT_DB;
+	const migrator = createMigrator(toLayer({ db, dialect: 'd1' }));
+	try {
+		const plan = await migrator.plan();
+		assert.ok(plan.pending.length > 0);
+		const applied = await migrator.apply();
+		assert.deepEqual(applied.pending, plan.pending);
+		assert.deepEqual((await migrator.plan()).pending, []);
+	} finally {
+		await migrator.dispose();
+		await platform.dispose();
+	}
+});
+
 test('D1: identity, tenants and audit rollback', async () => {
 	const { db, platform } = await setup();
 
@@ -319,6 +335,35 @@ test('D1: legal document activation and rollback', async () => {
 	}
 });
 
+for (const action of ['INSERT', 'UPDATE OF isActive'] as const) {
+	test(`D1: an ignored policy ${action} rolls back the entire replacement`, async () => {
+		const { db, platform } = await setup();
+		try {
+			const app = instance(db, 'tenant-A');
+			const sync = (version: string, hash: string) =>
+				request(app, 'PUT', '/legal-documents/terms/current', {
+					effectiveDate: '2026-01-01T00:00:00.000Z',
+					hash: hash.repeat(64),
+					version,
+				});
+			assert.equal((await sync('1.0.0', 'a')).status, 200);
+			await db
+				.prepare(`
+				CREATE TRIGGER skip_policy_write BEFORE ${action} ON consentPolicy
+				BEGIN SELECT RAISE(IGNORE); END
+			`)
+				.run();
+			assert.equal((await sync('2.0.0', 'b')).status, 500);
+			const rows = await db
+				.prepare('SELECT version, isActive FROM consentPolicy')
+				.all();
+			assert.deepEqual(rows.results, [{ isActive: 1, version: '1.0.0' }]);
+		} finally {
+			await platform.dispose();
+		}
+	});
+}
+
 test('D1: migration 7 preserves existing data and foreign keys', async () => {
 	const platform = await createD1Platform();
 
@@ -533,6 +578,24 @@ test('D1: migration 7 rejects conflicting tables without changing data', async (
 	}
 });
 
+/** Runs `before` once, between the initial read and its batch. */
+const interleave = (
+	db: D1Database,
+	before: () => Promise<unknown>
+): Pick<D1Database, 'batch' | 'prepare'> => {
+	let pending: (() => Promise<unknown>) | undefined = before;
+
+	return {
+		batch: async (statements) => {
+			const run = pending;
+			pending = undefined;
+			await run?.();
+			return db.batch(statements);
+		},
+		prepare: (query) => db.prepare(query),
+	};
+};
+
 test('D1: migration 7 rolls back when restoring consent references fails', async () => {
 	const platform = await createD1Platform();
 
@@ -569,19 +632,23 @@ test('D1: migration 7 rolls back when restoring consent references fails', async
         INSERT INTO consent
         VALUES ('consent_legacy', 'decision_legacy')
       `),
-			db.prepare(`
-        CREATE TRIGGER reject_migration7_restore
-        BEFORE UPDATE OF runtimePolicyDecisionId ON consent
-        WHEN OLD.runtimePolicyDecisionId IS NULL
-          AND NEW.runtimePolicyDecisionId IS NOT NULL
-        BEGIN
-          SELECT RAISE(ABORT, 'forced migration 7 rollback');
-        END
-      `),
 		]);
 
+		// Simulate a trigger installed after the preflight check. The batch
+		// must verify the restored links even when SQLite reports success.
+		const racing = interleave(db, () =>
+			db
+				.prepare(`
+			CREATE TRIGGER ignore_migration7_restore
+			BEFORE UPDATE OF runtimePolicyDecisionId ON consent
+			WHEN NEW.runtimePolicyDecisionId IS NOT NULL
+			BEGIN SELECT RAISE(IGNORE); END
+		`)
+				.run()
+		);
+
 		await assert.rejects(() =>
-			rebuildD1(db, {
+			rebuildD1(racing, {
 				appliedAt: '2026-01-01T00:00:00.000Z',
 				id: 7,
 				name: 'optional-decision-jurisdiction',
@@ -1097,6 +1164,36 @@ for (const [label, child, target] of [
 	});
 }
 
+test('D1: migration 7 preserves links when a trigger ignores restoration', async () => {
+	const { db, platform } = await legacyDecision([
+		"INSERT INTO consent VALUES ('consent_legacy', 'decision_legacy')",
+		'CREATE TABLE c15t_migrations (id INTEGER PRIMARY KEY, name TEXT, appliedAt INTEGER)',
+		`CREATE TRIGGER skip_restore BEFORE UPDATE OF runtimePolicyDecisionId ON consent
+		 WHEN NEW.runtimePolicyDecisionId IS NOT NULL BEGIN SELECT RAISE(IGNORE); END`,
+	]);
+	try {
+		await assert.rejects(
+			() =>
+				rebuildD1(db, {
+					appliedAt: Date.now(),
+					id: 7,
+					name: 'optional-decision-jurisdiction',
+				}),
+			/consent trigger/u
+		);
+		const row = await db
+			.prepare('SELECT runtimePolicyDecisionId FROM consent')
+			.first();
+		assert.deepEqual(row, { runtimePolicyDecisionId: 'decision_legacy' });
+		assert.equal(
+			await db.prepare('SELECT id FROM c15t_migrations').first(),
+			null
+		);
+	} finally {
+		await platform.dispose();
+	}
+});
+
 test('D1: migration 7 keeps views that read the rebuilt table', async () => {
 	const { db, platform } = await legacyDecision([
 		'CREATE VIEW decisionIds AS SELECT id FROM runtimePolicyDecision',
@@ -1111,24 +1208,6 @@ test('D1: migration 7 keeps views that read the rebuilt table', async () => {
 		await platform.dispose();
 	}
 });
-
-/** Runs `before` once, between a repository's read and its batch. */
-const interleave = (
-	db: D1Database,
-	before: () => Promise<unknown>
-): Pick<D1Database, 'batch' | 'prepare'> => {
-	let pending: (() => Promise<unknown>) | undefined = before;
-
-	return {
-		batch: async (statements) => {
-			const run = pending;
-			pending = undefined;
-			await run?.();
-			return db.batch(statements);
-		},
-		prepare: (query) => db.prepare(query),
-	};
-};
 
 test('D1: a concurrent conflicting release is reported as a conflict', async () => {
 	const { db, platform } = await setup();

@@ -1,0 +1,14 @@
+// #region docs:cloudflare-d1-wrangler
+{
+	"name": "consent-backend",
+	"main": "src/worker.ts",
+	"compatibility_date": "2026-11-01",
+	"d1_databases": [
+		{
+			"binding": "CONSENT_DB",
+			"database_name": "c15t-consent",
+			"database_id": "<your database id>",
+		},
+	],
+}
+// #endregion docs:cloudflare-d1-wrangler
