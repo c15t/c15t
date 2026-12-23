@@ -1,26 +1,25 @@
 import type { InitResponse } from '../types';
 
 /**
- * A stream can discover a clear and refresh storage while filtering its
- * receipts. Only that response has been checked against the refreshed
- * records. A subsequent change still invalidates it like any other init.
+ * Only the response composed from a stream can refresh its records
+ * generation. Filter after the last await, since another layout can clear
+ * consent while the response travels back through the transport.
  * @internal
  */
-const refreshedStreams = new WeakMap<InitResponse, number>();
+const streamedResponses = new WeakMap<InitResponse, () => number | undefined>();
 
-/** @internal */
-export const rememberStreamRefresh = (
+/** Register the storage check only on this response, never on a reused transport result. @internal */
+export const checkStreamOnApply = (
 	response: InitResponse,
-	generation: number | undefined,
-	original: number | undefined
+	refresh: () => number | undefined
 ): void => {
-	if (generation !== undefined && generation !== original) {
-		refreshedStreams.set(response, generation);
-	}
+	streamedResponses.set(response, refresh);
 };
 
-/** @internal */
+/** A superseded request cannot touch the live kernel, even to refresh storage. @internal */
 export const generationForResponse = (
 	response: InitResponse,
-	original: number
-): number => refreshedStreams.get(response) ?? original;
+	original: number,
+	current: boolean
+): number =>
+	current ? (streamedResponses.get(response)?.() ?? original) : original;

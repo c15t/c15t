@@ -20,7 +20,7 @@
  *   init runs as though there were no prefetch.
  */
 import type { InternalKernel } from '../kernel/internals';
-import { rememberStreamRefresh } from '../kernel/streamed-generation';
+import { checkStreamOnApply } from '../kernel/streamed-generation';
 import { isProductionBuild } from '../libs/is-production';
 import type { kernelConfigToInitResponse } from '../transports/init-output';
 import type {
@@ -76,6 +76,30 @@ const filterStream = function filterStream(
 	};
 };
 
+/**
+ * Both a policy-bearing stream and a fallback request can cross a clear
+ * while their response is in flight. Check at the kernel's commit point.
+ */
+const checkOnApply = function checkOnApply(
+	response: InitResponse,
+	options: StreamedInitOptions,
+	resolved?: RuntimePrefetch
+): InitResponse {
+	const pending = { ...response };
+	checkStreamOnApply(pending, () => {
+		const { config, recordsGeneration } = filterStream(
+			resolved ?? { initialRecords: response.records },
+			options
+		);
+		if (resolved) {
+			options.onResolved(config);
+		}
+		pending.records = config.initialRecords;
+		return recordsGeneration;
+	});
+	return pending;
+};
+
 /** Inputs for {@link resolveStreamedInit}. */
 export interface StreamedInitOptions {
 	/** The context the kernel called `init()` with. */
@@ -122,23 +146,15 @@ export const resolveStreamedInit = async function resolveStreamedInit(
 		resolved = (await options.prefetch) ?? {};
 	} catch (error) {
 		warn('c15t: prefetch rejected; using transport init.', error);
-		return transport.init?.(context) ?? {};
+		return checkOnApply((await transport.init?.(context)) ?? {}, options);
 	}
 	if (resolved.experiment && !options.runsExperiment) {
 		warn(
 			'c15t: the streamed consent state carries an experiment, but the runtime started before it arrived and runs none. Await the server result, or also pass `experiment` to the options.'
 		);
 	}
-	const { config, recordsGeneration } = filterStream(resolved, options);
-	options.onResolved(config);
-
-	const response = options.toInitResponse(config);
+	const response = options.toInitResponse(resolved);
 	if (response) {
-		rememberStreamRefresh(
-			response,
-			recordsGeneration,
-			options.recordsGeneration
-		);
 		const resolvedOverrides = {
 			...(response.resolvedOverrides ?? {}),
 			...(overrides ?? {}),
@@ -146,25 +162,28 @@ export const resolveStreamedInit = async function resolveStreamedInit(
 		if (hasKeys(resolvedOverrides)) {
 			response.resolvedOverrides = resolvedOverrides;
 		}
-		return response;
+		return checkOnApply(response, options, resolved);
 	}
 
-	const baseline = { ...(config.initialOverrides ?? {}), ...(overrides ?? {}) };
-	if (kernel) {
-		if (hasKeys(baseline)) {
-			kernel.set.overrides(baseline);
-		}
-		if (
-			config.initialRecords &&
-			kernel.getRecordsGeneration() === recordsGeneration
-		) {
-			(kernel as InternalKernel).mergeServerRecords(config.initialRecords);
-		}
+	const baseline = {
+		...(resolved.initialOverrides ?? {}),
+		...(overrides ?? {}),
+	};
+	if (kernel && hasKeys(baseline)) {
+		kernel.set.overrides(baseline);
 	}
-	return (
-		transport.init?.({
-			...context,
-			overrides: { ...context.overrides, ...baseline },
-		}) ?? {}
-	);
+	const { config, recordsGeneration } = filterStream(resolved, options);
+	options.onResolved(config);
+	if (
+		kernel &&
+		config.initialRecords &&
+		kernel.getRecordsGeneration() === recordsGeneration
+	) {
+		(kernel as InternalKernel).mergeServerRecords(config.initialRecords);
+	}
+	const fallback = await transport.init?.({
+		...context,
+		overrides: { ...context.overrides, ...baseline },
+	});
+	return checkOnApply(fallback ?? {}, options);
 };

@@ -590,6 +590,12 @@ export const createInitLifecycle = function createInitLifecycle({
 				};
 			}
 			const response = await transport.init(ctx);
+			// A storage refresh can itself start another init through a subscriber.
+			const refreshedGeneration = generationForResponse(
+				response,
+				recordsGeneration,
+				generation === initGeneration
+			);
 			if (generation !== initGeneration) {
 				return complete(
 					superseded(
@@ -599,8 +605,7 @@ export const createInitLifecycle = function createInitLifecycle({
 			}
 			const current = getSnapshot();
 			const recordsAreCurrent =
-				generationForResponse(response, recordsGeneration) ===
-					runtime.getGeneration() &&
+				refreshedGeneration === runtime.getGeneration() &&
 				snapshot.subject?.subjectId === current.subject?.subjectId &&
 				snapshot.user === current.user;
 			// Policy can still resolve after clear or identification changes,

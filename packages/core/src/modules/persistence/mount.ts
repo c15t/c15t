@@ -33,7 +33,11 @@ import {
 	readStoredRecordsFromCookieHeader,
 } from './hydrate';
 import type { StoredRecords } from './hydrate';
-import { isNewerDenial, resolveStorageKeys } from './record-storage';
+import {
+	isNewerDenial,
+	readStoredClearEpoch,
+	resolveStorageKeys,
+} from './record-storage';
 import { persistenceTools } from './tools';
 import type { PersistenceHandle, PersistenceOptions } from './types';
 import { pageWriterLoader, preloadWriter } from './writer-loader';
@@ -235,14 +239,20 @@ export const filterStreamedSeed = function filterStreamedSeed(
 ): HydrationRecords {
 	const read = readStoredRecordsForReconcile(storageConfig, at);
 	const seed = streamedRecordsSinceEpoch(records, read.epoch);
-	if (!seed.choice) {
+	if (!(seed.choice || seed.noticeDismissal || seed.vendorChoice)) {
 		return seed;
 	}
 	const stored = pendingRecords(
 		read,
 		resolveStorageKeys(storageConfig).consent
 	);
-	const choice = seededChoicePatch(seed.choice, seed.choice, stored.choice);
+	// Only categories removed by the clear may take a stored grant. A
+	// surviving server refusal remains authoritative over a browser grant.
+	const choice = seededChoicePatch(
+		records.choice ?? null,
+		seed.choice ?? null,
+		stored.choice
+	);
 	return choice === undefined ? seed : { ...seed, choice };
 };
 
@@ -1077,7 +1087,15 @@ export const mountPersistence = function mountPersistence(
 				} else {
 					applyNewerStoredRecords(read);
 				}
-				knownEpoch = Math.max(knownEpoch, read.epoch);
+				// Hydration can notify a subscriber that clears another runtime
+				// synchronously. That clear does not advance this kernel's generation.
+				const latest = readStoredClearEpoch(storageConfig, now());
+				if (latest > knownEpoch) {
+					applyNewerStoredRecords(
+						readStoredRecordsForReconcile(storageConfig, now())
+					);
+				}
+				knownEpoch = Math.max(knownEpoch, read.epoch, latest);
 			}
 			if (!records) {
 				return undefined;
