@@ -27,12 +27,20 @@ this provider and passes it server-resolved state.
 
 ## Provider options
 
-Keep the provider mounted across client navigation. It reads `mode`,
+Keep the provider mounted across client navigation when possible. If React
+hides it with `<Activity>`, the provider restarts when it becomes visible.
+With browser persistence enabled, it can read choices saved while hidden.
+
+Each runtime reads `mode`,
 `prefetch`, `persistence`, `storageConfig`, `clearOnRevocation`, `i18n` and
 `experiment` once, when it mounts. Outside production, changing any of
 them except `prefetch` logs a warning. Remount the provider to change them. `scripts`, `vendors`, `networkBlocker`,
 `iframeBlocker`, `consentCategories`, `overrides`, `user`, `callbacks` and
 `enabled` apply when they change.
+
+If you replace a pending `prefetch` promise, the provider starts a new
+runtime with the replacement. After the promise settles, later renders
+keep the current consent state.
 
 | Option | Purpose |
 | --- | --- |

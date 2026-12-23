@@ -13,7 +13,15 @@ supplies the provider used by consent components and hooks.
 Follow the [quickstart](/docs/frameworks/next/quickstart),
 [App Router](/docs/frameworks/next/app-router) or
 [Pages Router](/docs/frameworks/next/pages-router) for the complete setup.
-Keep `ConsentRoot` mounted across navigation.
+Keep `ConsentRoot` in a shared layout when possible. With `cacheComponents`,
+Next.js can hide a layout and show it again when the visitor returns. For
+example, each language under `app/[lang]/layout.tsx` can have its own root.
+When a layout returns, `ConsentRoot` restarts and can read choices saved in
+another language. You don't need to change its React `key`.
+
+If Next.js replaces a pending `state` promise, `ConsentRoot` waits for the
+new one. Once the promise settles, later renders keep the current consent
+state.
 
 Render `ConsentRoot` straight from a Server Component layout, or from
 `pages/_app.tsx`. `c15t/next` gives Server Components a client reference to

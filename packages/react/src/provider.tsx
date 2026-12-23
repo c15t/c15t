@@ -219,8 +219,9 @@ export interface ConsentProviderOptions
 	 * in place of the transport's network init. A config that resolves without a policy (persisted
 	 * consents, geo, language only) is applied to the kernel and the
 	 * transport init runs as usual; a rejected promise is logged outside
-	 * production and falls through to the transport init. Initial-only:
-	 * remount the provider to change it.
+	 * production and falls through to the transport init. A new promise
+	 * can replace a pending one. After it settles, remount the provider
+	 * to change the prefetch.
 	 *
 	 * @example
 	 * ```tsx
@@ -640,6 +641,14 @@ const earlySend = function earlySend(
 	};
 };
 
+const isPromiseLike = function isPromiseLike(
+	value: unknown
+): value is PromiseLike<unknown> {
+	return (
+		typeof (value as PromiseLike<unknown> | undefined)?.then === 'function'
+	);
+};
+
 /**
  * A runtime the provider built during a render, with what it needs to tell
  * whether React kept that render.
@@ -647,11 +656,11 @@ const earlySend = function earlySend(
 interface OwnedRuntimeEntry {
 	readonly runtime: ConsentProviderRuntime;
 	/** Hand the runtime new options; it applies only what changed. */
-	apply: (options: ConsentProviderOptions) => void;
+	apply: (options: ConsentProviderOptions, rebuild: () => void) => void;
 	/**
 	 * Start the runtime for a commit that kept it. Returns the cleanup for
-	 * that mount, or `null` when the runtime was disposed before any commit
-	 * used it and the provider must build another.
+	 * that mount, or `null` when the runtime was disposed and the provider
+	 * must build another.
 	 */
 	mount: () => (() => void) | null;
 }
@@ -719,7 +728,11 @@ const createOwnedRuntimeEntry = function createOwnedRuntimeEntry(
 		reactRuntimeModules(initialOptions)
 	);
 	let options = initialOptions;
-	let expired = false;
+	let disposed = false;
+	const dispose = () => {
+		disposed = true;
+		runtime.dispose();
+	};
 	let committed = false;
 	// Mount effects run so far; a deferred dispose checks it.
 	let mounts = 0;
@@ -735,8 +748,7 @@ const createOwnedRuntimeEntry = function createOwnedRuntimeEntry(
 			sentEarly.delete(sent as EarlyInit);
 			uncommitted.delete(pending);
 			clearTimeout(timer);
-			expired = true;
-			runtime.dispose();
+			dispose();
 		},
 		holdKey:
 			initialOptions.enabled !== false &&
@@ -797,7 +809,7 @@ const createOwnedRuntimeEntry = function createOwnedRuntimeEntry(
 	}
 
 	const commit = function commit(): boolean {
-		if (expired) {
+		if (disposed) {
 			return false;
 		}
 		if (committed) {
@@ -825,7 +837,22 @@ const createOwnedRuntimeEntry = function createOwnedRuntimeEntry(
 	};
 
 	return {
-		apply(next) {
+		apply(next, rebuild) {
+			// A cached layout can resume with an abandoned server stream.
+			// The first init and Suspense both wait on the original promise,
+			// so an ordinary runtime update cannot switch them to its replacement.
+			const settled = runtime.streamed?.settled;
+			if (
+				!disposed &&
+				next.prefetch !== initialOptions.prefetch &&
+				isPromiseLike(next.prefetch) &&
+				settled &&
+				'status' in settled &&
+				settled.status === 'pending'
+			) {
+				rebuild();
+				return;
+			}
 			if (next !== options) {
 				options = next;
 				// It rejects when its chunk fails to load. Requests held for
@@ -844,11 +871,11 @@ const createOwnedRuntimeEntry = function createOwnedRuntimeEntry(
 			// Idempotent: StrictMode's replayed mount finds it started.
 			runtime.start();
 			return () => {
-				// StrictMode replays the mount in the same task; only a real
-				// unmount leaves the count where this cleanup found it.
+				// StrictMode replays the mount in the same task. Activity can
+				// retain this entry and mount it again after disposal.
 				queueMicrotask(() => {
 					if (mounts === mount) {
-						runtime.dispose();
+						dispose();
 					}
 				});
 			};
@@ -925,7 +952,10 @@ const OwnedRuntimeLifecycle = ({
 }) => {
 	// Before paint, so an `enabled` change never shows a frame of the
 	// previous kernel.
-	useBrowserLayoutEffect(() => entry.apply(options), [entry, options]);
+	useBrowserLayoutEffect(
+		() => entry.apply(options, rebuild),
+		[entry, options, rebuild]
+	);
 
 	useEffect(() => {
 		const unmount = entry.mount();
@@ -939,14 +969,6 @@ const OwnedRuntimeLifecycle = ({
 	return null;
 };
 
-const isPromiseLike = function isPromiseLike(
-	value: unknown
-): value is PromiseLike<unknown> {
-	return (
-		typeof (value as PromiseLike<unknown> | undefined)?.then === 'function'
-	);
-};
-
 /**
  * v3 ConsentProvider.
  *
@@ -954,8 +976,9 @@ const isPromiseLike = function isPromiseLike(
  * provider and renders its kernel: the kernel goes into context, and
  * selector hooks subscribe to it through `useSyncExternalStore`. New
  * options reach the runtime through `update()`, which applies only what
- * changed; `mode`, `i18n`, `experiment`, `prefetch`, `persistence`,
- * `storageConfig` and `clearOnRevocation` are read once. While `enabled` is
+ * changed. Each runtime reads `mode`, `i18n`, `experiment`, `prefetch`,
+ * `persistence`, `storageConfig` and `clearOnRevocation` once. A replacement
+ * for a pending prefetch promise starts a new runtime. While `enabled` is
  * `false` the runtime renders a separate permissive kernel, so toggling it
  * keeps the visitor's records.
  *
