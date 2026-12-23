@@ -91,7 +91,15 @@ only the standalone output, add the package's `package.json` and the
 scripts you serve to `outputFileTracingIncludes` for `/api/c15t/*`. For
 a top-level install, include `./node_modules/@c15t/browser/package.json`
 and `./node_modules/@c15t/browser/dist/c15t{,.headless,.iab}.js`.
-Check that `/api/c15t/c15t.js` returns HTTP 200 in the deployed app.
+
+If you build with `next build --webpack`, also add `@c15t/backend` to
+`serverExternalPackages` in `next.config.ts`. Otherwise webpack records
+the build machine's path to the backend, and the script routes return
+HTTP 503 when you move the standalone output. Turbopack only needs the
+file tracing settings above.
+
+After deployment, check that `/api/c15t/c15t.js` returns HTTP 200 and
+JavaScript.
 
 A static export needs a separate backend server. Use the absolute URL
 of that server, including its `basePath`.
