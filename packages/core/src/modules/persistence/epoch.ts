@@ -112,6 +112,10 @@ export const streamedRecordsSinceEpoch = function streamedRecordsSinceEpoch(
 	) {
 		return records;
 	}
+	// An empty seed lets startup read any decisions made after the clear.
+	if (!(surviving || notice || vendors)) {
+		return {};
+	}
 	return {
 		choice: surviving ?? undefined,
 		noticeDismissal: notice ?? undefined,

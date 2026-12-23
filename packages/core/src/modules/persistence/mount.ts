@@ -33,7 +33,11 @@ import {
 	readStoredRecordsFromCookieHeader,
 } from './hydrate';
 import type { StoredRecords } from './hydrate';
-import { isNewerDenial, resolveStorageKeys } from './record-storage';
+import {
+	isNewerDenial,
+	readStoredClearEpoch,
+	resolveStorageKeys,
+} from './record-storage';
 import { persistenceTools } from './tools';
 import type { PersistenceHandle, PersistenceOptions } from './types';
 import { pageWriterLoader, preloadWriter } from './writer-loader';
@@ -275,12 +279,7 @@ export const mountPersistence = function mountPersistence(
 ): PersistenceHandle {
 	const { storageConfig } = options;
 	const kernel = options.kernel as InternalKernel;
-	const rememberClear = (epoch: number) => {
-		kernel.filterStreamedRecords =
-			epoch > 0
-				? (records) => streamedRecordsSinceEpoch(records, epoch)
-				: undefined;
-	};
+	let knownEpoch = 0;
 	const now = options.now ?? (() => Date.now());
 	const state: PersistenceContext['state'] = {
 		choiceRecorded: false,
@@ -595,7 +594,7 @@ export const mountPersistence = function mountPersistence(
 			const at = now();
 			const read = readStoredRecordsForReconcile(storageConfig, at);
 			baseline = [read, false];
-			rememberClear(read.epoch);
+			knownEpoch = Math.max(knownEpoch, read.epoch);
 			const queued = queuedWrites.get(consentKey)?.getSnapshot();
 			const records =
 				queued && queueMissedClear(queued, read.epoch)
@@ -708,7 +707,7 @@ export const mountPersistence = function mountPersistence(
 		if (!stored) {
 			return null;
 		}
-		rememberClear(stored.epoch);
+		knownEpoch = Math.max(knownEpoch, stored.epoch);
 		if (landed) {
 			landed.adopt(stored, true);
 		} else {
@@ -1024,6 +1023,36 @@ export const mountPersistence = function mountPersistence(
 	};
 
 	if (browser) {
+		// A clear in another layout sends no storage event in this document.
+		// Recheck when the stream lands, including a grant already in memory.
+		kernel.filterStreamedRecords = (records) => {
+			const epoch = readStoredClearEpoch(storageConfig, now());
+			if (epoch > knownEpoch && !disposed) {
+				hydrateStored();
+			}
+			knownEpoch = Math.max(knownEpoch, epoch);
+			if (!records) {
+				return undefined;
+			}
+			const { subject, explicitChoice, noticeDismissal, vendorChoice } =
+				kernel.getSnapshot();
+			const incoming = records.subject;
+			// A cached response cannot move stored receipts to a different visitor.
+			if (
+				subject &&
+				incoming &&
+				(explicitChoice || noticeDismissal || vendorChoice) &&
+				(['subjectId', 'externalId', 'identityProvider'] as const).some(
+					(key) =>
+						subject[key] && incoming[key] && subject[key] !== incoming[key]
+				)
+			) {
+				return {};
+			}
+			return knownEpoch
+				? streamedRecordsSinceEpoch(records, knownEpoch)
+				: records;
+		};
 		// c15t 3.2 stored the subject ID before any choice. It is read once,
 		// for records an older version stored without an ID, then removed.
 		// Only a handle that owns the subject adopts it, and a throwaway one

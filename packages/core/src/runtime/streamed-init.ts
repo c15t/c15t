@@ -47,9 +47,13 @@ const afterClear = function afterClear(
 	kernel: ConsentKernel | null
 ): RuntimePrefetch {
 	const filter = (kernel as InternalKernel | null)?.filterStreamedRecords;
-	return filter && config.initialRecords
-		? { ...config, initialRecords: filter(config.initialRecords) }
-		: config;
+	if (!filter) {
+		return config;
+	}
+	const initialRecords = filter(config.initialRecords);
+	return initialRecords === config.initialRecords
+		? config
+		: { ...config, initialRecords };
 };
 
 /** Inputs for {@link resolveStreamedInit}. */

@@ -907,14 +907,26 @@ const createOwnedRuntimeEntry = function createOwnedRuntimeEntry(
  * built on the first `get()`, during the first render, so the server render
  * and the first client render use its kernel.
  */
-const createRuntimeHolder = function createRuntimeHolder() {
+const createRuntimeHolder = function createRuntimeHolder(
+	options?: ConsentProviderOptions
+) {
 	let entry: OwnedRuntimeEntry | null = null;
+	// Cleanup targets and the storage they protect belong to the provider
+	// mount, even when Activity or a replacement stream restarts its runtime.
+	const { clearOnRevocation, persistence, storageConfig } = options ?? {};
 	return {
 		get(
-			options: ConsentProviderOptions,
+			current: ConsentProviderOptions,
 			clientRender: boolean
 		): OwnedRuntimeEntry {
-			entry ??= createOwnedRuntimeEntry(options, clientRender);
+			entry ??= createOwnedRuntimeEntry(
+				current.clearOnRevocation === clearOnRevocation &&
+					current.persistence === persistence &&
+					current.storageConfig === storageConfig
+					? current
+					: { ...current, clearOnRevocation, persistence, storageConfig },
+				clientRender
+			);
 			return entry;
 		},
 		reset() {
@@ -934,7 +946,7 @@ const useOwnedRuntime = function useOwnedRuntime(
 	options: ConsentProviderOptions | undefined
 ): { entry: OwnedRuntimeEntry; rebuild: () => void } | undefined {
 	// oxlint-disable-next-line react/hook-use-state -- Created once, during the first render.
-	const [holder] = useState(createRuntimeHolder);
+	const [holder] = useState(() => createRuntimeHolder(options));
 	const [, rerender] = useReducer(increment, 0);
 	// React's server snapshot on the server and while hydrating: only a
 	// client render sends `/init` early.

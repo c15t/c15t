@@ -19,10 +19,13 @@ import type {
 /** @internal */
 export interface InternalKernel extends ConsentKernel {
 	/**
-	 * Persistence supplies this when storage records a clear before startup.
-	 * A cached stream can predate that clear even in a brand new kernel.
+	 * Persistence checks streamed receipts against the current clear epoch
+	 * and the subject whose records the kernel holds. A policy-only stream
+	 * still needs to invalidate any cleared records held in memory.
 	 */
-	filterStreamedRecords?: (records: HydrationRecords) => HydrationRecords;
+	filterStreamedRecords?: (
+		records: HydrationRecords | undefined
+	) => HydrationRecords | undefined;
 	/**
 	 * Apply validated stored records without creating a choice. Emits
 	 * `permissions:changed` when permissions changed and nothing else. Marks

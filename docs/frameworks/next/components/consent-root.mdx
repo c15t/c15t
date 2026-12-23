@@ -19,8 +19,10 @@ example, each language under `app/[lang]/layout.tsx` can have its own root.
 When a layout returns after its runtime was disposed, `ConsentRoot` starts
 a new runtime with the latest options and `state`. You don't need a new
 React `key`. With browser-only state, it reads choices saved in another
-language. With persistence enabled, a cached stream cannot restore choices
-the visitor cleared in another layout.
+language. The root keeps its original storage and `clearOnRevocation`
+settings across restarts. With persistence enabled, it checks for a clear
+when the stream arrives, even if another layout cleared consent after the
+root restarted.
 
 If you pass a resolved `state` object with `initialRecords`, the restored root
 uses those records just as it does on first mount. A newer browser grant
@@ -29,8 +31,10 @@ fresh server state for the returning layout.
 
 Timing matters for a `state` promise. If the banner applies it before
 browser storage loads, the same rules apply as for a resolved object.
-If it arrives after storage loads, the latest decision for each category
-wins. This includes a rejection saved while the layout was hidden, even
+If it arrives after storage loads, the root ignores records that identify
+a different visitor from the one whose choices it loaded. For the same
+visitor, the latest decision for each category wins. This includes a
+rejection saved while the layout was hidden, even
 when the server sent records without a policy.
 
 If Next.js replaces a pending `state` promise, `ConsentRoot` uses the

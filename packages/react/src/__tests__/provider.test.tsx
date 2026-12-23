@@ -798,6 +798,44 @@ test('clears configured storage on revocation after stopping scripts', async () 
 	localStorage.removeItem('application:setting');
 });
 
+test('Activity restores the cleanup targets from the provider mount', async () => {
+	const mode = offline({ acknowledgeNoRecords: true });
+	const prefetch = policyFixture({ measurement: true });
+	const tree = (visible: boolean, key: string) => (
+		<Activity mode={visible ? 'visible' : 'hidden'}>
+			<ConsentProvider
+				options={{
+					clearOnRevocation: {
+						marketing: { localStorage: ['cleanup-ready'] },
+						measurement: { localStorage: [key] },
+					},
+					consentCategories: ['measurement', 'marketing'],
+					mode,
+					persistence: false,
+					prefetch,
+				}}
+			>
+				<Capture />
+			</ConsentProvider>
+		</Activity>
+	);
+	const screen = await render(tree(true, 'original'));
+	const first = kernel;
+	await screen.rerender(tree(false, 'replacement'));
+	localStorage.setItem('cleanup-ready', 'wait');
+	await screen.rerender(tree(true, 'replacement'));
+	await vi.waitFor(() =>
+		expect(localStorage.getItem('cleanup-ready')).toBeNull()
+	);
+	await vi.waitFor(() => expect(kernel).not.toBe(first));
+	localStorage.setItem('original', 'remove');
+	localStorage.setItem('replacement', 'keep');
+	await kernel.commands.save('none');
+	await vi.waitFor(() => expect(localStorage.getItem('original')).toBeNull());
+	expect(localStorage.getItem('replacement')).toBe('keep');
+	localStorage.removeItem('replacement');
+});
+
 test('disabled providers leave configured browser data alone', async () => {
 	localStorage.setItem('analytics:visitor', 'keep');
 	const screen = await render(

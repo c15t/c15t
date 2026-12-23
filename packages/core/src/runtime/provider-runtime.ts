@@ -26,9 +26,11 @@ import { isProductionBuild } from '../libs/is-production';
 import { declareOwnedVendors, resolveVendors } from '../libs/vendors';
 import { holdNetworkRequests, NOT_HELD } from '../modules/network-blocker/hold';
 import type { NetworkHold } from '../modules/network-blocker/hold';
+import { streamedRecordsSinceEpoch } from '../modules/persistence/epoch';
+import { readStoredClearEpoch } from '../modules/persistence/record-storage';
 import { kernelConfigToInitResponse } from '../transports/init-output';
-import type { ConsentSnapshot } from '../types';
-import { assembleConsentRuntime } from './assemble';
+import type { ConsentSnapshot, HydrationRecords } from '../types';
+import { assembleConsentRuntime, storageFor } from './assemble';
 import { afterModuleLoaded } from './lazy-module';
 import type * as ProviderUpdateModule from './provider-update';
 import type { ProviderUpdateHost } from './provider-update';
@@ -214,6 +216,27 @@ const settle = function settle(
 	settled.status = 'pending';
 	recorded.settled = settled;
 	return settled;
+};
+
+/** Layout effects can adopt a streamed seed before persistence mounts. */
+const filterStreamedRecords = function filterStreamedRecords(
+	kernel: InternalKernel,
+	records: HydrationRecords | undefined,
+	options: ConsentRuntimeOptions
+): HydrationRecords | undefined {
+	if (kernel.filterStreamedRecords) {
+		return kernel.filterStreamedRecords(records);
+	}
+	const { persistence } = options;
+	if (!records || persistence === false) {
+		return records;
+	}
+	const now = typeof persistence === 'object' ? persistence.now : undefined;
+	const epoch = readStoredClearEpoch(
+		storageFor(options),
+		now?.() ?? Date.now()
+	);
+	return epoch ? streamedRecordsSinceEpoch(records, epoch) : records;
 };
 
 /**
@@ -437,17 +460,16 @@ export const createConsentProviderRuntime =
 							if (!response) {
 								return;
 							}
-							if (
-								main.runtime.kernel.getRecordsGeneration() !==
-								streamedRecordsGeneration
-							) {
+							const kernel = main.runtime.kernel as InternalKernel;
+							if (kernel.getRecordsGeneration() === streamedRecordsGeneration) {
+								response.records = filterStreamedRecords(
+									kernel,
+									response.records,
+									main.view
+								);
+							} else {
 								response.records = undefined;
 								response.subjectId = undefined;
-							} else if (response.records) {
-								const { filterStreamedRecords } = main.runtime
-									.kernel as InternalKernel;
-								response.records =
-									filterStreamedRecords?.(response.records) ?? response.records;
 							}
 							// The runtime's own overrides win over the server's, as
 							// they do when the streamed init applies the config.
@@ -460,17 +482,17 @@ export const createConsentProviderRuntime =
 							}
 							initApplied = true;
 							if (!started) {
-								adoptedPrefetch = config;
+								adoptedPrefetch = {
+									...config,
+									initialRecords: response.records,
+								};
 							}
 							// Before the banner is interactive: a choice made on it
 							// carries the journey the server started.
 							main.adoptJourney(
 								config.journey === null ? null : config.journey?.id
 							);
-							(main.runtime.kernel as InternalKernel).adoptInit(
-								response,
-								started
-							);
+							kernel.adoptInit(response, started);
 						},
 						settled: settle(
 							initial.prefetch as PromiseLike<RuntimePrefetch | undefined>

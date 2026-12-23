@@ -40,14 +40,17 @@ supplied records. The same rules apply if a streamed banner adopts those
 records before the runtime starts.
 
 When a `prefetch` promise supplies records after browser storage loads,
-the runtime keeps the latest decision for each category. A newer browser
+the runtime checks again for a clear. It ignores records that identify
+a different visitor from the one whose choices it loaded. For the same
+visitor, it keeps the latest decision for each category. A newer browser
 choice can then replace an older server decision, even when the provider
 still needs to fetch the policy.
 
-Each runtime reads `mode`,
-`prefetch`, `persistence`, `storageConfig`, `clearOnRevocation`, `i18n` and
-`experiment` once, when it mounts. Outside production, changing any of
-them except `prefetch` logs a warning. Remount the provider to change them. `scripts`, `vendors`, `networkBlocker`,
+The provider keeps its original `persistence`, `storageConfig` and
+`clearOnRevocation` settings across restarts. Remount the provider to
+change where it stores consent or which data it deletes on revocation.
+Each runtime reads `mode`, `i18n` and `experiment` once. Outside production,
+changing these settings logs a warning. `scripts`, `vendors`, `networkBlocker`,
 `iframeBlocker`, `consentCategories`, `overrides`, `user`, `callbacks` and
 `enabled` apply when they change.
 

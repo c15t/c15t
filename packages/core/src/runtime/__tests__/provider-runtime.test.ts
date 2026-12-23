@@ -1107,6 +1107,117 @@ describe('a streamed prefetch', () => {
 		}
 	);
 
+	test.each([
+		'before start',
+		'after start',
+		'init',
+		'baseline',
+		'stored grant',
+		'policy only',
+	] as const)(
+		'a clear in another layout wins when the stream applies via %s',
+		async (path) => {
+			const resolution = RESOLVED_PREFETCH.initialPolicyResolution;
+			if (resolution?.status !== 'matched') {
+				throw new Error('Expected a matched policy');
+			}
+			const now = Date.now();
+			const config = {
+				initialPolicyResolution: path === 'baseline' ? undefined : resolution,
+				initialRecords: choiceRecords(
+					{ marketing: true },
+					{
+						confirmedAt: now - 1000,
+						fingerprint: resolution.fingerprints.choice,
+						now,
+					}
+				),
+			};
+			const persistence = { storageConfig: { storageKey: 'layout' } };
+			const other = create({ persistence, prefetch: RESOLVED_PREFETCH });
+			other.start();
+			if (path === 'stored grant' || path === 'policy only') {
+				await other.kernel.commands.save('all');
+			}
+			const stream = Promise.withResolvers<RuntimePrefetch>();
+			const onBeforeLoad = vi.fn();
+			const permissions: boolean[] = [];
+			const runtime = create(
+				{
+					callbacks: {
+						onPermissionsChanged: ({ snapshot }) => {
+							permissions.push(
+								snapshot.effectivePermissions.marketing === true
+							);
+						},
+					},
+					mode: custom({
+						init: vi.fn().mockResolvedValue({
+							policyResolution: writePolicyResolutionWire(resolution),
+						}),
+					}),
+					persistence,
+					prefetch: stream.promise,
+					scripts: [
+						{
+							callbackOnly: true,
+							category: 'marketing',
+							id: 'marketing',
+							onBeforeLoad,
+						},
+					],
+				},
+				streaming
+			);
+			if (path !== 'before start') {
+				runtime.start();
+			}
+			other.clearRecords();
+			if (path === 'before start' || path === 'after start') {
+				runtime.streamed?.adopt(config);
+			}
+			stream.resolve(path === 'policy only' ? RESOLVED_PREFETCH : config);
+			runtime.start();
+			await vi.waitFor(() =>
+				expect(runtime.kernel.getSnapshot().policyPending).toBe(false)
+			);
+			expect(permissions).not.toContain(true);
+			expect(runtime.kernel.getSnapshot().explicitChoice).toBeNull();
+			expect(onBeforeLoad).not.toHaveBeenCalled();
+		}
+	);
+
+	test('a records-only stream cannot transfer a browser choice to another subject', async () => {
+		const previous = create({ prefetch: RESOLVED_PREFETCH });
+		previous.start();
+		await previous.kernel.commands.save('none');
+		const { subject, explicitChoice } = previous.kernel.getSnapshot();
+		previous.dispose();
+		const now = Date.now();
+		const transport = createTransport();
+		const runtime = create(
+			{
+				mode: custom(transport),
+				prefetch: Promise.resolve({
+					initialRecords: choiceRecords(
+						{ marketing: true },
+						{
+							confirmedAt: now - 1000,
+							now,
+							subjectId: 'different_subject',
+						}
+					),
+				}),
+			},
+			streaming
+		);
+		runtime.start();
+		expect(runtime.kernel.getSnapshot().subject).toEqual(subject);
+		await vi.waitFor(() => expect(transport.init).toHaveBeenCalledOnce());
+		expect(runtime.kernel.getSnapshot().subject).toEqual(subject);
+		expect(runtime.kernel.getSnapshot().explicitChoice).toEqual(explicitChoice);
+	});
+
 	test('records cleared while it streams are not brought back', async () => {
 		const transport = createTransport();
 		const stream = Promise.withResolvers<RuntimePrefetch>();
