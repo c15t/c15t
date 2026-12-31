@@ -222,6 +222,26 @@ test('watch emits aliases and preserves identity through edits and compiler reco
 		.toBe(false);
 }, 30_000);
 
+test('an alias finds a target the compiler names with backslashes', async () => {
+	// Rspack names assets in subdirectories this way on Windows.
+	const assets = [{ name: 'nested\\state.js' }];
+	const emitted: string[] = [];
+	const context = {
+		compilation: {
+			emitAsset: (filename: string) => emitted.push(filename),
+			errors: [],
+			getAsset: (name: string) => assets.find((asset) => asset.name === name),
+			getAssets: () => assets,
+		},
+		sources: { RawSource: Object },
+	};
+	await publicEntryAliases({ 'state.js': './nested/state.js' }).setup({
+		processAssets: (_stage: unknown, run: (value: typeof context) => void) =>
+			run(context),
+	} as unknown as Parameters<RsbuildPlugin['setup']>[0]);
+	expect(emitted).toEqual(['state.js']);
+});
+
 test('a missing alias target fails the production build', async () => {
 	const { config, cwd, source } = fixture();
 	writeFileSync(source, fixtureSource(1));

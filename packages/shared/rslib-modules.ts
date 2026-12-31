@@ -43,8 +43,12 @@ export const publicEntryAliases = function publicEntryAliases(
 				if (compilation.errors.length > 0) {
 					return;
 				}
+				// On Windows, assets in subdirectories are named `config\index.js`.
+				const emitted = new Set(
+					compilation.getAssets().map(({ name }) => name.replaceAll('\\', '/'))
+				);
 				for (const [filename, target] of Object.entries(aliases)) {
-					if (!compilation.getAsset(target.replace(/^\.\//u, ''))) {
+					if (!emitted.has(target.replace(/^\.\//u, ''))) {
 						throw new Error(`Missing public entry target: ${target}`);
 					}
 					compilation.emitAsset(
