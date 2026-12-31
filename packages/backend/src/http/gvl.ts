@@ -277,13 +277,39 @@ export const narrowToDeclaredScope = function narrowToDeclaredScope(
 	);
 };
 
+/** A cache read that throws counts as a miss. */
+const readCachedGvl = async function readCachedGvl(
+	cache: CacheAdapter | undefined,
+	key: string
+): Promise<GlobalVendorList | null> {
+	try {
+		return (await cache?.get<GlobalVendorList>(key)) ?? null;
+	} catch {
+		return null;
+	}
+};
+
+/** A cache write that throws costs the next request a fetch, nothing more. */
+const cacheGvl = async function cacheGvl(
+	options: GvlOptions,
+	key: string,
+	gvl: GlobalVendorList
+): Promise<void> {
+	try {
+		await options.cache?.set(key, gvl, options.ttlMs ?? DEFAULT_TTL_MS);
+	} catch {
+		// The list just fetched is still served.
+	}
+};
+
 /**
  * Fetches the vendor list for a language, from cache where possible.
  *
  * Returns null rather than throwing when the upstream is unavailable. A
  * missing GVL degrades the IAB experience; a thrown error would fail `/init`
  * entirely and leave the visitor with no consent UI at all — strictly worse,
- * and on the critical rendering path.
+ * and on the critical rendering path. For the same reason a broken cache only
+ * costs a fetch.
  *
  * `declaredVendorIds` is the {@link VENDOR_SCOPE_HEADER} scope for this one
  * request. It narrows the result after the cache lookup and never enters the
@@ -311,7 +337,7 @@ export const resolveGvl = async function resolveGvl(
 	const endpoint = options.endpoint ?? DEFAULT_ENDPOINT;
 	const key = gvlCacheKey(endpoint, primary, options.vendorIds);
 
-	const cached = await options.cache?.get<GlobalVendorList>(key);
+	const cached = await readCachedGvl(options.cache, key);
 	if (cached) {
 		// Narrowed per request, from a cached document that stays at the
 		// configured width. Two clients sharing this entry never see each
@@ -350,7 +376,7 @@ export const resolveGvl = async function resolveGvl(
 			// Narrow before caching, so a wide allowlist never leaves a full
 			// document in the cache under a key that promises a scoped one.
 			const resolved = narrowToVendorIds(parsed.output, vendorIds);
-			await options.cache?.set(key, resolved, options.ttlMs ?? DEFAULT_TTL_MS);
+			await cacheGvl(options, key, resolved);
 			return resolved;
 		} catch {
 			return null;

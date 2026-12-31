@@ -184,6 +184,41 @@ describe('resolveGvl', () => {
 		);
 	});
 
+	it('loads the list past a cache whose reads throw', async () => {
+		// A Redis or KV outage must cost a fetch, not the visitor's consent UI.
+		const { fetchImpl, urls } = recordUrl(LIST);
+		const cache: CacheAdapter = {
+			...memoryCache(),
+			get: () => Promise.reject(new Error('cache down')),
+		};
+
+		const gvl = await resolveGvl('en', {
+			cache,
+			endpoint: 'https://gvl-cache-read.test',
+			fetch: fetchImpl,
+		});
+
+		assert.deepStrictEqual(servedKeys(gvl), ['7', '41', '672', '999']);
+		assert.strictEqual(urls.length, 1);
+	});
+
+	it('serves the fetched list when the cache cannot store it', async () => {
+		const { fetchImpl, urls } = recordUrl(LIST);
+		const cache: CacheAdapter = {
+			...memoryCache(),
+			set: () => Promise.reject(new Error('cache full')),
+		};
+
+		const gvl = await resolveGvl('en', {
+			cache,
+			endpoint: 'https://gvl-cache-write.test',
+			fetch: fetchImpl,
+		});
+
+		assert.deepStrictEqual(servedKeys(gvl), ['7', '41', '672', '999']);
+		assert.strictEqual(urls.length, 1);
+	});
+
 	it('rejects and does not cache a malformed document', async () => {
 		const cache = memoryCache();
 		const result = await resolveGvl('en', {

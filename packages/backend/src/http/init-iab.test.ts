@@ -212,6 +212,35 @@ describe('the /init route carries the list end to end', () => {
 		assert.deepStrictEqual(Object.keys(gvl?.vendors ?? {}), ['7', '41', '672']);
 		assert.strictEqual(urls.length, 1);
 	});
+
+	it('answers a covered visitor while the vendor list cache is down', async () => {
+		const down = () => Promise.reject(new Error('cache down'));
+		const { fetch } = listServer();
+		const app = harness.appWith({
+			gvl: {
+				cache: { delete: down, get: down, has: down, set: down },
+				endpoint: 'https://gvl-cache-down.test',
+				fetch,
+				vendorIds: [7, 41, 672],
+			},
+			manifest,
+			trustedOrigins: ['https://app.example.com'],
+		});
+
+		const init = await harness.json(
+			'GET',
+			'/init',
+			undefined,
+			{ 'x-c15t-country': 'DE' },
+			app
+		);
+
+		assert.strictEqual(init.status, 200);
+		assert.deepStrictEqual(
+			Object.keys((init.body as GvlBody).gvl?.vendors ?? {}),
+			['7', '41', '672']
+		);
+	});
 });
 /** A cache one test owns, so two `/init` calls can share one upstream fetch. */
 const sharedCache = (): CacheAdapter => {
